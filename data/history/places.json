@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "baseline": "《第一关_四渡赤水_历史内容基线 v0.1》",
+  "global_notes": [
+    "未经地理核对，不输出精确行军路径、渡河时间与兵力动画",
+    "本表 terrain_position 仅用于概略教学地形模型上的空间关系示意，为局部模型坐标，不是经纬度",
+    "所有点位为示意位置，待对照经审图权威地图（GS（2021）3573等）核准后更新"
+  ],
+  "places": [
+    {
+      "id": "erlangtan",
+      "name": "二郎滩",
+      "aliases": [],
+      "on_river": true,
+      "river_bank": "east_schematic",
+      "terrain_position": { "u": 0.54, "v": 0.40, "note": "示意位置" },
+      "fact_refs": ["H-03", "H-04"],
+      "source_ids": ["S02", "S01", "S03"],
+      "display_note": "部署电报拟定渡河地段东端之一（“拟于21日夜由二郎滩至林滩地段渡至赤水东岸”）；年表记为四渡实际渡河地之一"
+    },
+    {
+      "id": "taipingdu",
+      "name": "太平渡",
+      "aliases": [],
+      "on_river": true,
+      "river_bank": "west_schematic",
+      "terrain_position": { "u": 0.40, "v": 0.56, "note": "示意位置" },
+      "fact_refs": ["H-04"],
+      "source_ids": ["S01", "S03"],
+      "display_note": "年表记为四渡实际渡河地之一（“由二郎滩、太平渡等地”）"
+    },
+    {
+      "id": "jiuxikou",
+      "name": "九溪口",
+      "aliases": [],
+      "on_river": true,
+      "river_bank": "east_schematic",
+      "terrain_position": { "u": 0.63, "v": 0.62, "note": "示意位置" },
+      "fact_refs": ["H-05"],
+      "source_ids": ["S04"],
+      "display_note": "四渡赤水期间军委纵队经过（纪念馆记载）；今地名资料指向习水县隆兴镇滨江村，不代表精确历史桥位"
+    },
+    {
+      "id": "lintan",
+      "name": "林滩",
+      "aliases": ["淋滩"],
+      "on_river": true,
+      "river_bank": "east_schematic",
+      "terrain_position": { "u": 0.45, "v": 0.72, "note": "示意位置" },
+      "fact_refs": ["H-03"],
+      "source_ids": ["S02"],
+      "display_note": "部署电报拟定渡河地段西端之一（原文写法“林滩”）；“淋滩”为地名介绍常用写法，别名待地方史料核实"
+    }
+  ]
+}

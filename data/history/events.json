@@ -1,0 +1,50 @@
+{
+  "schema_version": "0.1",
+  "baseline": "《第一关_四渡赤水_历史内容基线 v0.1》",
+  "timeline_rules": [
+    "3月20日行动部署与3月21～22日实际渡河是不同事件，时间轴上不可合并",
+    "H-06南渡乌江属于后续事件，第一关只作时间轴提示，不展开内容"
+  ],
+  "events": [
+    {
+      "id": "ev_third_crossing",
+      "date_label": "1935年3月16日—17日",
+      "title": "第三次渡赤水河（背景）",
+      "content": "中央红军由茅台及附近地区第三次渡赤水河",
+      "fact_ids": ["H-01"],
+      "source_ids": ["S01", "S02"],
+      "stage_role": "background",
+      "category": "document_record"
+    },
+    {
+      "id": "ev_deployment",
+      "date_label": "1935年3月20日17时",
+      "title": "四渡赤水河行动部署发出",
+      "content": "部署提出秘密、迅速地折而东向，拟于21日夜由二郎滩至林滩地段渡至赤水东岸。此为部署意图，不是执行结果。",
+      "fact_ids": ["H-02", "H-03"],
+      "source_ids": ["S02"],
+      "stage_role": "plan",
+      "category": "document_record"
+    },
+    {
+      "id": "ev_fourth_crossing",
+      "date_label": "1935年3月21日—22日",
+      "title": "第四次渡赤水河（实施）",
+      "content": "中央红军由二郎滩、太平渡等地第四次渡赤水河",
+      "fact_ids": ["H-04"],
+      "source_ids": ["S01", "S03"],
+      "stage_role": "execution",
+      "category": "party_history_compilation"
+    },
+    {
+      "id": "ev_uxijiang",
+      "date_label": "1935年3月31日",
+      "title": "南渡乌江（后续事件）",
+      "content": "中央红军主力南渡乌江。本事件属于后续事件，第一关仅作时间轴提示，不展开。",
+      "fact_ids": ["H-06"],
+      "source_ids": ["S01"],
+      "stage_role": "aftermath",
+      "category": "party_history_compilation"
+    }
+  ]
+}

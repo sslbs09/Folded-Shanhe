@@ -1,0 +1,261 @@
+{
+  "events": [
+    {
+      "payload": {
+        "mode": "created"
+      },
+      "t": 0.36,
+      "type": "session_start",
+      "wallclock": "2026-11-20 01:21:35"
+    },
+    {
+      "payload": {
+        "xr_mode": false
+      },
+      "t": 0.929,
+      "type": "session_start",
+      "wallclock": "2026-11-20 01:21:36"
+    },
+    {
+      "payload": {
+        "fast": true
+      },
+      "t": 0.931,
+      "type": "map_unfold_started",
+      "wallclock": "2026-11-20 01:21:36"
+    },
+    {
+      "payload": {},
+      "t": 1.902,
+      "type": "map_unfold_completed",
+      "wallclock": "2026-11-20 01:21:36"
+    },
+    {
+      "payload": {
+        "name": "二郎滩",
+        "place": "erlangtan"
+      },
+      "t": 1.919,
+      "type": "locate_place",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "name": "太平渡",
+        "place": "taipingdu"
+      },
+      "t": 1.922,
+      "type": "locate_place",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "name": "九溪口",
+        "place": "jiuxikou"
+      },
+      "t": 1.924,
+      "type": "locate_place",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "name": "林滩",
+        "place": "lintan"
+      },
+      "t": 1.925,
+      "type": "locate_place",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "doc": "D-deployment",
+        "source_ids": [
+          "S02"
+        ],
+        "title": "行动部署电报（关键摘录）"
+      },
+      "t": 1.932,
+      "type": "read_archive",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "doc": "D-chronicle",
+        "source_ids": [
+          "S01",
+          "S03"
+        ],
+        "title": "长征胜利90周年年表（摘）"
+      },
+      "t": 1.938,
+      "type": "read_archive",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "doc": "D-jiuxikou",
+        "source_ids": [
+          "S04"
+        ],
+        "title": "九溪口渡口资料卡（摘）"
+      },
+      "t": 1.944,
+      "type": "read_archive",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "doc": "D-mapnotice",
+        "source_ids": [
+          "S05"
+        ],
+        "title": "地图使用说明卡"
+      },
+      "t": 1.952,
+      "type": "read_archive",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "correct": true,
+        "item": "E-01"
+      },
+      "t": 1.964,
+      "type": "evidence_answer",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "correct": true,
+        "item": "E-02"
+      },
+      "t": 1.976,
+      "type": "evidence_answer",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "correct": true,
+        "item": "E-03"
+      },
+      "t": 1.987,
+      "type": "evidence_answer",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "correct": true,
+        "item": "E-04"
+      },
+      "t": 1.997,
+      "type": "evidence_answer",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "correct": true,
+        "item": "E-05"
+      },
+      "t": 2.008,
+      "type": "evidence_answer",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "correct": true,
+        "item": "E-06"
+      },
+      "t": 2.019,
+      "type": "evidence_answer",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "completed": true,
+        "correct": 6,
+        "task": "evidence",
+        "total": 6
+      },
+      "t": 2.021,
+      "type": "task_progress",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "chosen": "plan",
+        "correct": true,
+        "item": "R-01"
+      },
+      "t": 2.024,
+      "type": "review_answer",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "chosen": "execution",
+        "correct": true,
+        "item": "R-02"
+      },
+      "t": 2.027,
+      "type": "review_answer",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "completed": true,
+        "correct": 2,
+        "task": "review",
+        "total": 2
+      },
+      "t": 2.038,
+      "type": "task_progress",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "correct": 2,
+        "total": 2
+      },
+      "t": 2.04,
+      "type": "review_completed",
+      "wallclock": "2026-11-20 01:21:37"
+    },
+    {
+      "payload": {
+        "task": "review"
+      },
+      "t": 2.042,
+      "type": "task_completed",
+      "wallclock": "2026-11-20 01:21:37"
+    }
+  ],
+  "session_id": "2026-11-19_17-21-35_360",
+  "summary": {
+    "event_count": 24,
+    "events_by_type": {
+      "evidence_answer": 6,
+      "locate_place": 4,
+      "map_unfold_completed": 1,
+      "map_unfold_started": 1,
+      "read_archive": 4,
+      "review_answer": 2,
+      "review_completed": 1,
+      "session_start": 2,
+      "task_completed": 1,
+      "task_progress": 2
+    },
+    "session_id": "2026-11-19_17-21-35_360",
+    "tasks": {
+      "evidence": {
+        "completed": true,
+        "correct": 6,
+        "total": 6
+      },
+      "review": {
+        "completed": true,
+        "correct": 2,
+        "total": 2
+      }
+    }
+  }
+}

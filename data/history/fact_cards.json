@@ -1,0 +1,72 @@
+{
+  "schema_version": "0.1",
+  "baseline": "《第一关_四渡赤水_历史内容基线 v0.1》核心事实卡，逐字收录，不得扩写",
+  "categories": {
+    "document_record": "历史文献直接记载",
+    "party_history_compilation": "后世权威党史编纂",
+    "map_schematic": "地图示意",
+    "teaching_assumption": "教学假设（推演/示意）"
+  },
+  "fact_cards": [
+    {
+      "id": "H-01",
+      "content": "1935年3月16日至17日，中央红军由茅台及附近地区第三次渡赤水河",
+      "level": "已核实",
+      "source_ids": ["S01", "S02"],
+      "category": "document_record",
+      "review_status": "已依据S01/S02核对",
+      "kind": "event"
+    },
+    {
+      "id": "H-02",
+      "content": "1935年3月20日17时，四渡赤水河行动部署发出",
+      "level": "已核实",
+      "source_ids": ["S02"],
+      "category": "document_record",
+      "review_status": "已依据S02核对（中央档案馆所存部署电报）",
+      "kind": "event"
+    },
+    {
+      "id": "H-03",
+      "content": "部署提出秘密、迅速地折而东向，拟于21日夜由二郎滩至林滩地段渡至赤水东岸",
+      "level": "已核实其部署意图，不可直接改写成逐部实际行动结果",
+      "source_ids": ["S02"],
+      "category": "document_record",
+      "review_status": "已依据S02核对；此为部署意图，非执行结果",
+      "kind": "document_quote"
+    },
+    {
+      "id": "H-04",
+      "content": "1935年3月21日至22日，中央红军由二郎滩、太平渡等地第四次渡赤水河",
+      "level": "已核实",
+      "source_ids": ["S01", "S03"],
+      "category": "party_history_compilation",
+      "review_status": "已依据S01/S03核对",
+      "kind": "event"
+    },
+    {
+      "id": "H-05",
+      "content": "四渡赤水期间，军委纵队经过九溪口；九溪口今地名资料指向贵州省遵义市习水县隆兴镇滨江村",
+      "level": "纪念馆记载，可用作地点关联，不代表精确历史桥位",
+      "source_ids": ["S04"],
+      "category": "party_history_compilation",
+      "review_status": "纪念馆记载；今地名指向仅作关联，不作桥位断言",
+      "kind": "place_fact"
+    },
+    {
+      "id": "H-06",
+      "content": "1935年3月31日，中央红军主力南渡乌江",
+      "level": "已核实，属于后续事件，不在第一关3月22日以前的状态中提前呈现",
+      "source_ids": ["S01"],
+      "category": "party_history_compilation",
+      "review_status": "已核对；仅作时间轴后续提示，第一关不展开",
+      "kind": "event"
+    }
+  ],
+  "important_distinctions": [
+    "3月20日行动部署与3月21～22日实际渡河是不同事件，不可在时间轴上合并",
+    "已核对的“主要渡口”不等于“每名指挥员/每个军团的实际渡河分秒与位置”均已核对",
+    "“林滩 / 淋滩”在公开材料有不同写法；原电文用“林滩”，地名介绍常用“淋滩”。优先保留史料原文写法，在地点别名表中关联，待地方史料核实后再定注释",
+    "中国地图出版集团公开《中央红军四渡赤水河与南渡乌江示意图》审图号 GS（2021）3573；页面“时间：1930年”与正文1935年明显矛盾，不导入该元数据为真实年份"
+  ]
+}

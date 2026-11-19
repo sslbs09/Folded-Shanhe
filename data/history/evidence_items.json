@@ -1,0 +1,61 @@
+{
+  "schema_version": "0.1",
+  "baseline": "《第一关_四渡赤水_历史内容基线 v0.1》",
+  "instructions": "把每条材料标注为四类之一：历史文献直接记载 / 后世权威党史编纂 / 地图示意 / 教学假设。每条材料的判定依据须能追溯到来源编号。",
+  "categories": [
+    { "id": "document_record", "label": "历史文献直接记载", "color": "#C8A24B", "hint": "档案电报、年表原始记载等一手文献文字" },
+    { "id": "party_history_compilation", "label": "后世权威党史编纂", "color": "#7A9E9F", "hint": "党史部门、纪念馆等后世编纂/研究资料" },
+    { "id": "map_schematic", "label": "地图示意", "color": "#8C6E4E", "hint": "经审图公开示意图的图示内容" },
+    { "id": "teaching_assumption", "label": "教学假设（推演/示意）", "color": "#9E7A9F", "hint": "为教学演示制作的示意与推演，不是史实记录" }
+  ],
+  "items": [
+    {
+      "id": "E-01",
+      "text": "部署电报提出：秘密、迅速地折而东向，拟于21日夜由二郎滩至林滩地段渡至赤水东岸。",
+      "expected": "document_record",
+      "rationale": "该句为部署电报的文字记载（载于S02对中央档案馆所存部署电报的介绍）。注意：这是部署意图，不是逐部执行结果。",
+      "source_ids": ["S02"],
+      "fact_refs": ["H-02", "H-03"]
+    },
+    {
+      "id": "E-02",
+      "text": "年表记载：1935年3月21日至22日，中央红军由二郎滩、太平渡等地第四次渡赤水河。",
+      "expected": "party_history_compilation",
+      "rationale": "该句出自中央党史和文献研究院年表（S01）及中国军网文章（S03），属后世权威党史编纂成果。",
+      "source_ids": ["S01", "S03"],
+      "fact_refs": ["H-04"]
+    },
+    {
+      "id": "E-03",
+      "text": "《中央红军四渡赤水河与南渡乌江示意图》（审图号GS（2021）3573）以图示方式呈现渡河地点与方向。",
+      "expected": "map_schematic",
+      "rationale": "该图为经审图的公开示意图（S05），其图示内容属地图示意。注意：图页元数据“时间：1930年”与正文1935年矛盾，本项目不导入该元数据。",
+      "source_ids": ["S05"],
+      "fact_refs": []
+    },
+    {
+      "id": "E-04",
+      "text": "本教学模型将二郎滩与太平渡绘为赤水河两岸相邻渡口，仅用于空间关系演示。",
+      "expected": "teaching_assumption",
+      "rationale": "渡口相对位置为本项目制作的概略示意，未经地理核准，属教学假设/示意，不得当作史实地图。",
+      "source_ids": [],
+      "fact_refs": []
+    },
+    {
+      "id": "E-05",
+      "text": "四渡赤水期间，军委纵队经过九溪口；九溪口今地名资料指向习水县隆兴镇滨江村。",
+      "expected": "party_history_compilation",
+      "rationale": "出自四渡赤水纪念馆研究文章（S04），属后世编纂/研究性质资料（纪念馆记载），不是一手电报文献；“今地名指向”仅作地点关联，不代表精确历史桥位。",
+      "source_ids": ["S04"],
+      "fact_refs": ["H-05"]
+    },
+    {
+      "id": "E-06",
+      "text": "在概略地形上推演：21日夜间部队自二郎滩至林滩地段逐次东渡的先后顺序。",
+      "expected": "teaching_assumption",
+      "rationale": "逐次渡河顺序为教学推演，基线明确不得把部署改写成逐部实际行动结果，故只能标注为教学假设。",
+      "source_ids": ["S02"],
+      "fact_refs": ["H-03"]
+    }
+  ]
+}
