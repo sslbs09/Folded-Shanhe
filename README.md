@@ -22,8 +22,8 @@
 # 方式一：编辑器打开
 Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 
-# 方式二：直接运行（无头显机器推荐加 --xr-mode off 避免 OpenXR 探测等待）
-Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --xr-mode off
+# 方式二：直接运行（有头显自动进 XR，无头显自动回退桌面调试，无需参数）
+Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 ```
 
 ### 桌面调试操作
@@ -40,7 +40,7 @@ Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --xr-mode of
 ### 自动验收（P0 自检，无需显示器）
 
 ```bash
-Godot_v4.7.2-stable_win64_console.exe --headless --xr-mode off --path E:\ZCODE\work\FOLDED-SHANHE-VR -- --autotest
+Godot_v4.7.2-stable_win64_console.exe --headless --path E:\ZCODE\work\FOLDED-SHANHE-VR -- --autotest
 # 输出 AUTOTEST_PASS / AUTOTEST_FAIL，退出码 0/1
 ```
 

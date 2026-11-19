@@ -44,7 +44,7 @@ toggle_pointer_lock={
 
 [xr]
 
-openxr/enabled=true
+openxr/enabled=false
 shaders/enabled=true
 
 [rendering]

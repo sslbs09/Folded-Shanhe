@@ -36,6 +36,7 @@ var _board_dirty := false
 var _autotest := false
 var _screenshots := false
 var _shot_dir := ""
+var _autoquit := 0.0
 
 func _ready() -> void:
 	_parse_args()
@@ -50,12 +51,19 @@ func _parse_args() -> void:
 			_screenshots = true
 		elif a.begins_with("--shot-dir="):
 			_shot_dir = a.substr("--shot-dir=".length())
+		elif a.begins_with("--autoquit="):
+			_autoquit = float(a.substr("--autoquit=".length()))
 
 func _detect_mode() -> void:
+	# 运行时初始化 OpenXR（xr/openxr/enabled=false）：
+	# 引擎启动期的 OpenXR 自动探测在没有运行时的机器上会挂起（含窗口模式），
+	# 因此改为游戏代码里主动 initialize：失败立即回退桌面模式。
 	var xr_iface := XRServer.find_interface("OpenXR")
-	is_xr = xr_iface != null and xr_iface.is_initialized()
-	if is_xr:
+	if xr_iface != null and xr_iface.initialize():
+		is_xr = true
 		get_viewport().use_xr = true
+	print("[BOOT] 0/6 模式判定：%s（OpenXR 接口存在=%s）" %
+		["XR" if is_xr else "桌面调试", xr_iface != null])
 
 # ---------------------------------------------------------------- 装配
 
@@ -168,6 +176,11 @@ func _build_everything() -> void:
 		await _run_autotest()
 	elif _screenshots:
 		await _run_screenshots()
+	elif _autoquit > 0.0:
+		# 窗口模式健康自检：运行 N 秒后自动退出（验证启动不挂起）
+		await get_tree().create_timer(_autoquit).timeout
+		print("[AUTOQUIT] 运行 %s 秒后正常退出" % _autoquit)
+		get_tree().quit(0)
 
 func _find_doc_anchor(id: String) -> Marker3D:
 	for entry in room.doc_anchors:
