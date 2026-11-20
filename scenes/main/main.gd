@@ -10,6 +10,7 @@ extends Node3D
 ##
 ## 命令行（-- 之后传递）：
 ##   --autotest                 无头自动验收，退出码 0=通过 1=失败
+##   --hovercheck               真实窗口+真实输入管线回归测试（悬停/E/左键/指针锁定，v0.2.1 P0）
 ##   --screenshots --shot-dir=X 渲染各关键画面并存 PNG（需真实渲染器，不能 headless）
 
 var room: RoomBuilder
@@ -39,6 +40,7 @@ var _practice_logged := false
 
 var _autotest := false
 var _screenshots := false
+var _hovercheck := false
 var _shot_dir := ""
 var _autoquit := 0.0
 
@@ -51,6 +53,8 @@ func _parse_args() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--autotest":
 			_autotest = true
+		elif a == "--hovercheck":
+			_hovercheck = true
 		elif a == "--screenshots":
 			_screenshots = true
 		elif a.begins_with("--shot-dir="):
@@ -192,6 +196,8 @@ func _build_everything() -> void:
 
 	if _autotest:
 		await _run_autotest()
+	elif _hovercheck:
+		await _run_hovercheck()
 	elif _screenshots:
 		await _run_screenshots()
 	elif _autoquit > 0.0:
@@ -701,6 +707,94 @@ func _run_autotest() -> void:
 	for x in fails:
 		print("[FAIL] ", x)
 	print("AUTOTEST_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+# ---------------------------------------------------------------- 真实输入路径回归测试（v0.2.1 P0）
+
+func _press_key(k: int) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = k
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	var up := InputEventKey.new()
+	up.physical_keycode = k
+	up.pressed = false
+	Input.parse_input_event(up)
+
+func _press_mouse(b: MouseButton) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = b
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	var up := InputEventMouseButton.new()
+	up.button_index = b
+	up.pressed = false
+	Input.parse_input_event(up)
+
+## 与 autotest 的本质区别：不跳过 _process、不直调面板 API——
+## 事件经 Input.parse_input_event 进入引擎输入队列，走与硬件输入完全相同的
+## _unhandled_input/_process 处理链（悬停更新、Esc 关面板、左键锁定准星、E/左键交互）。
+func _run_hovercheck() -> void:
+	var fails: Array = []
+	print("[HOVER] === 真实输入路径回归测试开始 ===")
+	await get_tree().create_timer(1.2).timeout   # 等待开场导入面板自动打开
+
+	# H1 Esc 关闭教学导入面板（真实按键 → _handle_escape → _on_panel_closed）
+	_press_key(KEY_ESCAPE)
+	await get_tree().create_timer(0.4).timeout
+	if intro.is_open():
+		fails.append("H1 Esc 未关闭导入面板")
+	if ui_blocked:
+		fails.append("H1 ui_blocked 未复位")
+
+	# H2 左键锁定准星（真实点击 → DesktopController._unhandled_input → MOUSE_MODE_CAPTURED）
+	_press_mouse(MOUSE_BUTTON_LEFT)
+	await get_tree().create_timer(0.4).timeout
+	if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
+		fails.append("H2 左键未锁定准星（mode=%d）" % Input.get_mouse_mode())
+	# 锁定后 desktop 会用 _pitch 回写相机姿态——测试接管：禁用 desktop 再摆机位（与 _shot 同款）
+	desktop.enabled = false
+	var ad: Node = docs[0]
+	var ap: Vector3 = ad.global_position
+	desktop.camera.global_transform = _cam_at(ap + Vector3(0.25, 0.80, 0.75), ap)
+
+	# H3 悬停提示出现——只能由 _process 每帧 update_hover 产生（get_rid 缺陷曾在次处每帧中断）
+	var prompt_ok := false
+	for i in range(40):
+		await get_tree().process_frame
+		if hud.prompt_label.text != "":
+			prompt_ok = true
+			break
+	if not prompt_ok:
+		print("[HOVER] diag: cam=", desktop.camera.global_position,
+			" probe=", interact_sys.update_hover(desktop.camera))
+		fails.append("H3 悬停提示未出现（_process→update_hover 真实路径失败）")
+
+	# H4 E 键交互 → 档案阅读面板打开（interact 动作 → try_interact → on_interact）
+	_press_key(KEY_E)
+	await get_tree().create_timer(0.5).timeout
+	if not reader.is_open():
+		fails.append("H4 E 键未触发档案阅读")
+
+	# H5 Esc 关闭阅读面板并恢复准星锁定
+	_press_key(KEY_ESCAPE)
+	await get_tree().create_timer(0.4).timeout
+	if reader.is_open():
+		fails.append("H5 Esc 未关闭阅读面板")
+
+	# H6 已锁定状态左键点击对折地图 → 触发展开（interact=LMB → try_interact）
+	var mp: Vector3 = viewer.paper_area.global_position
+	desktop.camera.global_transform = _cam_at(mp + Vector3(0.25, 0.80, 0.75), mp)
+	await get_tree().create_timer(0.3).timeout
+	_press_mouse(MOUSE_BUTTON_LEFT)
+	await get_tree().create_timer(0.5).timeout
+	if viewer.can_unfold():
+		fails.append("H6 左键未触发地图展开")
+
+	print("=== 真实输入路径测试结束：%s ===" % ("全部通过" if fails.is_empty() else "存在失败"))
+	for x in fails:
+		print("[HFAIL] ", x)
+	print("HOVERCHECK_%s" % ("PASS" if fails.is_empty() else "FAIL"))
 	get_tree().quit(0 if fails.is_empty() else 1)
 
 # ---------------------------------------------------------------- 截图采集

@@ -17,7 +17,8 @@ func update_hover(cam: Camera3D, max_dist := 3.4) -> String:
 	var params := PhysicsRayQueryParameters3D.create(from, to, 2)
 	params.collide_with_areas = true
 	params.collide_with_bodies = false
-	params.exclude = [cam.get_rid()]
+	# 不排除相机：exclude 只接受物理对象 RID（CollisionObject3D.get_rid()），
+	# Camera3D 不是碰撞体且 Godot 4.7.2 的 Camera3D 无 get_rid()（原调用致实机每帧报错、悬停/交互失效，P0 修复）。
 	var hit := cam.get_world_3d().direct_space_state.intersect_ray(params)
 	if hit.has("collider"):
 		var col: Variant = hit["collider"]
