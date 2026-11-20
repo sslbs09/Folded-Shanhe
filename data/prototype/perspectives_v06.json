@@ -1,0 +1,116 @@
+{
+  "schema_version": "0.1-pre",
+  "status": "V06 预研原型数据（未审定，不进正式基线）",
+  "baseline_note": "S01–S07/H-01–H-06 引用自已审定基线《第一关_四渡赤水_历史内容基线_v0.1》；T-xx 为本轮调查新增预研来源，须经教师与史实审核后才能升格。",
+  "perspectives": [
+    { "id": "soldier", "name": "普通红军战士", "note": "只知道自己部队的命令与眼前所见；不知道全局部署" },
+    { "id": "commander", "name": "红军指挥员", "note": "掌握军委部署与军委二局侦获的敌情" },
+    { "id": "kmt", "name": "国民党军指挥官", "note": "依靠空中侦察与地方政府报告，情报手段可靠性差" }
+  ],
+  "evidence_grades": {
+    "primary_unverified": "原始档案（全文未取得，仅有权威转述）",
+    "party_history": "后世权威党史编纂（可引用）",
+    "memorial": "纪念馆研究文章",
+    "memoir": "亲历回忆（回忆性质，须标注）",
+    "scholarship": "学术研究（方法论参考）",
+    "teaching_fabrication": "教学拟制（为教学设计的合理推断，不是史料）"
+  },
+  "research_sources": [
+    { "id": "T-01", "name": "人民网党史频道：四渡赤水战役——中央红军战略转移的决定性胜利", "url": "https://dangshi.people.com.cn/n1/2016/1008/c85037-28758648.html", "usage": "3月20日下午中革军委行动部署引文“我野战军决秘密、迅速、出其不意……”", "grade": "party_history" },
+    { "id": "T-02", "name": "《追寻四渡赤水》：工兵连连长王耀南回忆（每渡的渡船浮桥依靠群众支援）", "url": "待补充纸质书/馆藏定位", "usage": "战士与工兵视角的渡河细节", "grade": "memoir" },
+    { "id": "T-03", "name": "《四渡赤水战役亲历记》（2023年整理，51位老同志回忆汇编）", "url": "待补充出版信息", "usage": "亲历者视角汇编", "grade": "memoir" },
+    { "id": "T-04", "name": "四渡赤水纪念馆：《四渡赤水中的无线电技术侦察》（2019）", "url": "https://www.sdcs1935.com/", "usage": "军委二局侦察支撑作战", "grade": "memorial" },
+    { "id": "T-05", "name": "共产党员网：《军委情报二局与“四渡赤水出奇兵”》（2012）", "url": "https://news.12371.cn/", "usage": "红军以电台冒用身份发假电令调动周浑元、吴奇伟纵队；国民党军情报手段=空中侦察+地方政府报告、可靠性差", "grade": "party_history" },
+    { "id": "T-06", "name": "国家保密局：《四渡赤水与保密工作》（2017）", "url": "https://www.gjbmj.gov.cn/n1/2017/0228/c409093-29114003.html", "usage": "红军截获蒋介石古蔺地区“聚歼”电报；龙云1935年2月7日“作战方略”电令", "grade": "party_history" },
+    { "id": "T-07", "name": "《蒋介石日记视角下的四渡赤水》", "url": "待补充出处", "usage": "对方统帅视角回顾（日记属事后记录，须标注）", "grade": "memoir" },
+    { "id": "T-08", "name": "苟坝会议“不进攻”电令相关党史文章（1935年3月10日，打鼓新场）", "url": "待补充", "usage": "教师背景：依据二局情报修正决策（超出第一关3.22时间窗，仅作背景）", "grade": "party_history" },
+    { "id": "T-09", "name": "Mulders, M. (2025). Future directions for history education in virtual reality", "url": "https://www.sciencedirect.com/science/article/pii/S2949678025000224", "usage": "方法论：VR 临场感支持历史同理心，须与反思任务配对", "grade": "scholarship" },
+    { "id": "T-10", "name": "Virtual reality for the promotion of historical empathy: A mixed-methods analysis (2022)", "url": "https://www.researchgate.net/publication/363528734", "usage": "方法论：沉浸+后续写作任务的设计范式", "grade": "scholarship" }
+  ],
+  "events": [
+    {
+      "id": "E1",
+      "date_label": "1935年3月16日—17日",
+      "title": "第三次渡赤水河（西进）",
+      "baseline_refs": ["H-01", "ev_third_crossing"],
+      "info": {
+        "soldier": [
+          { "text": "本部队夜间渡河：行军疲惫、河水冰冷，依靠渡船与浮桥过河", "grade": "memoir", "ref": "T-02", "certainty": "亲历细节因人而异，仅作示意" },
+          { "text": "能看见本连队工兵架桥、沿岸群众送门板船板支援", "grade": "memoir", "ref": "T-02", "certainty": "回忆录记载的普遍细节" },
+          { "text": "不知道全军下一步总意图，只按本部行军命令行动", "grade": "teaching_fabrication", "ref": "军队通信层级常识", "certainty": "拟制：基于编制常识的合理推断，不是史料" }
+        ],
+        "commander": [
+          { "text": "掌握军委渡河部署与各部行进序列", "grade": "party_history", "ref": "S01/S02/H-01", "certainty": "部署文件已核对" },
+          { "text": "掌握军委二局侦获的敌军调动情报", "grade": "party_history", "ref": "T-04/T-05", "certainty": "二局活动为后世权威记述，逐日情报内容未公开全文" }
+        ],
+        "kmt": [
+          { "text": "空中侦察报告：红军主力西渡赤水、向古蔺方向运动", "grade": "party_history", "ref": "T-05", "certainty": "空侦为其主要情报手段（后世权威记述）" },
+          { "text": "蒋介石判断红军将北渡长江，令川黔军沿赤水河筑碉堡、追剿军压上", "grade": "party_history", "ref": "T-06/T-07", "certainty": "后世研究与日记回顾，原电令档案未公开取得" }
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "date_label": "1935年3月20日17时",
+      "title": "四渡赤水河行动部署发出",
+      "baseline_refs": ["H-02", "H-03", "ev_deployment"],
+      "info": {
+        "soldier": [
+          { "text": "不知道这份部署的存在；当夜只接到本部‘折而东向、准备渡河’的行军命令", "grade": "teaching_fabrication", "ref": "军队通信层级常识", "certainty": "拟制：部署电报为军委级文件，下达至各部需逐级转译，战士只知本部命令" },
+          { "text": "能感觉到‘突然掉头向东’的反常：来时向西、如今又向东", "grade": "teaching_fabrication", "ref": "行军方向事实（H-03）+日常经验", "certainty": "拟制：反常感为教学设计，用于引出‘服从与理解’的讨论" }
+        ],
+        "commander": [
+          { "text": "部署电报全文：秘密、迅速地折而东向，拟于21日夜由二郎滩至林滩地段渡至赤水东岸", "grade": "primary_unverified", "ref": "S02/H-02/H-03", "certainty": "关键摘录已核对；全文、标点、词形待权威版本" },
+          { "text": "部署的依据之一：此前截获蒋介石古蔺地区‘聚歼’电报，必须抢在合围前东返", "grade": "party_history", "ref": "T-06", "certainty": "截获事实为权威记述，电文细节未全文公开" }
+        ],
+        "kmt": [
+          { "text": "未察觉红军即将东返：空侦显示红军仍集结于赤水河西", "grade": "teaching_fabrication", "ref": "T-05（其情报手段）+H-04（实际行动）", "certainty": "拟制：3月20日当天的敌军具体判断无原始档案，仅可由事后结果反推" },
+          { "text": "各级仍在执行‘聚歼于古蔺地区’的既定方案", "grade": "party_history", "ref": "T-06", "certainty": "方案存在为权威记述" }
+        ]
+      }
+    },
+    {
+      "id": "E3",
+      "date_label": "1935年3月21日夜—22日",
+      "title": "第四次渡赤水河（东返）",
+      "baseline_refs": ["H-04", "ev_fourth_crossing"],
+      "info": {
+        "soldier": [
+          { "text": "本部队由二郎滩、太平渡等渡口夜间东渡：渡口拥挤、灯火管制、渡船与浮桥并用", "grade": "memoir", "ref": "T-02/T-03/H-04", "certainty": "渡河为年表事实；现场细节为回忆录示意" },
+          { "text": "仍不知道这是‘四渡’、也不知道全局意义——对战士而言只是又一次渡河", "grade": "teaching_fabrication", "ref": "H-04+编制常识", "certainty": "拟制" }
+        ],
+        "commander": [
+          { "text": "掌握各部渡河进展，并依据二局情报掌握追兵位置——包括必要时以电台冒用身份发假电令调动周浑元、吴奇伟纵队", "grade": "party_history", "ref": "S01/S03/T-05", "certainty": "冒发电令为权威记述，具体电文未全文公开" }
+        ],
+        "kmt": [
+          { "text": "周浑元、吴奇伟两纵队主力仍按（被冒用的）电令向西/南追击，与红军东渡方向错开", "grade": "party_history", "ref": "T-05", "certainty": "被调动的事实为权威记述" },
+          { "text": "3月21日夜的空侦与地方报告未能及时拼出‘红军已东渡’的完整图景", "grade": "teaching_fabrication", "ref": "T-05（手段）+结果反推", "certainty": "拟制：当日具体侦获内容无原始档案" }
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "date_label": "1935年3月22日之后",
+      "title": "东渡成功·追击扑空（结果对照）",
+      "baseline_refs": ["H-04", "H-06提示后续", "S01"],
+      "info": {
+        "soldier": [
+          { "text": "脱离追兵范围，能感受到‘又甩开了敌人’，并得到沿岸群众的接应", "grade": "memoir", "ref": "T-02/T-03", "certainty": "回忆录普遍记述" }
+        ],
+        "commander": [
+          { "text": "全军东渡成功，跳出合围；后续为南渡乌江（H-06，本关不展开）", "grade": "party_history", "ref": "S01/H-04", "certainty": "年表事实" }
+        ],
+        "kmt": [
+          { "text": "发现红军已东渡赤水，各路‘追剿’扑空——此前西向部署全部落空", "grade": "party_history", "ref": "T-05/T-07", "certainty": "结果为权威记述；蒋氏事后反应见日记回顾（事后记录，须标注）" }
+        ]
+      }
+    }
+  ],
+  "reflection_questions": [
+    "战士在 E2 完全不知道总部署——这种‘不可见’是缺陷还是组织运转的正常状态？依据是什么级别的资料？",
+    "指挥员的‘出奇’建立在哪些信息条件上（部署+二局侦察）？如果没有二局，同样的部署还成立吗？",
+    "国民党军的情报手段（空侦+地方报告）为什么拼不出红军东渡的图景？这如何印证‘判断要从掌握的实际出发’？",
+    "本表中哪些条目是史料、哪些是教学拟制？你是怎么区分的？（引用编号作答）"
+  ],
+  "uncertainty_policy": "允许并显式呈现三种状态：史料支持（可引用编号）/ 合理推断（标注拟制与依据）/ 资料缺失（不填充、不虚构）。禁止呈现任何历史人物的内心活动与对话。"
+}
