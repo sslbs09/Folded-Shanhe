@@ -17,14 +17,16 @@
 
 | 模块 | 状态 | 说明 |
 | --- | --- | --- |
-| `project.godot` xr/openxr/enabled=true + shaders/enabled | ✅ 已配置 | 有运行时的机器启动即进 XR；无运行时回退桌面 |
-| 模式自动探测（main.gd `_detect_mode`） | ✅ 已实现 | `XRServer.find_interface("OpenXR")` + `use_xr` 切换 |
+| `project.godot` xr/openxr/enabled=false + shaders/enabled | ✅ 已配置（v0.1.1 起） | 避免引擎启动期探测在无运行时机器挂起 |
+| 模式自动探测（main.gd `_detect_mode`） | ✅ 已实现 | 运行时 `XRServer.find_interface("OpenXR").initialize()` 成功才进 XR，失败即回退桌面 |
 | `XRRig`（XROrigin3D + XRCamera + 双 XRController3D） | ✅ 已实现，**未实机验证** | aim 姿势、激光指示线 |
 | 抓取（grip 球形查询 + reparent） | ✅ 已实现，**未实机验证** | 地图/档案卡 `grabbable=true`；松手保持世界位姿 |
 | 扳机射线交互 | ✅ 已实现，**未实机验证** | 与桌面共用 `Interactable.on_interact` |
 | 摇杆移动 + 45° 快转 | ✅ 已实现，**未实机验证** | 绕头显位置旋转，减少眩晕 |
 | 右摇杆旋转地形 / 左摇杆缩放地形 | ✅ 已实现，**未实机验证** | 与桌面共用 `TerrainViewer` |
-| XR 世界空间 UI 面板 | ❌ 未实现（P1） | 当前 UI 为屏幕 CanvasLayer（头显内不可见，供教师显示器观察）；计划改为世界空间面板（激光选取） |
+| XR 世界空间 UI 面板 | ❌ 未实现（P1） | 当前 UI 为屏幕 CanvasLayer（头显内不可见，供教师显示器/投屏观察）；教学导入、任务A/B/C、证据分类六面板均在此列，计划改为世界空间面板（激光选取） |
+| XR 内文字输入（任务C 开放题） | ❌ 未实现（P1） | TextEdit 依赖物理键盘；头显内需虚拟键盘方案。**桌面/投屏模式不受影响，已验证** |
+| VR 画面投屏 | ⚠️ 部分 | 桌面窗口即投屏画面（已验证）；头显内画面的 Mirror 输出待实机验证，不作宣称 |
 
 ## 3. 实机验证计划（取得头显后）
 

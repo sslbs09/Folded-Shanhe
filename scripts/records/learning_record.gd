@@ -67,6 +67,94 @@ func get_summary() -> Dictionary:
 		"tasks": tasks,
 	}
 
+## 取某类型最近一条事件（开放题回答、任务B提交等状态回显用）
+func find_last(type: String) -> Dictionary:
+	for i in range(_events.size() - 1, -1, -1):
+		if str(_events[i].get("type", "")) == type:
+			return _events[i]
+	return {}
+
+## ---------- 教学成果检查（阶段4 学习评价） ----------
+## 四项可检查学习成果（对应 teaching_flow.evaluation_checks）：
+##  1. plan_vs_execution        分清计划与实际行动（任务A 判别+纠正全对）
+##  2. cite_correct_source      能引用正确史料（证据分类完成 且 任务B末次提交引用正确）
+##  3. terrain_place_match      完成地形与资料对应（任务B 提交成功）
+##  4. evidence_based_explanation 提交有依据的解释（任务C 书面作答；引用标记仅作教师参考）
+func build_teaching_checks() -> Dictionary:
+	var rv := get_task_progress("review")
+	var ev := get_task_progress("evidence")
+	var lo := get_task_progress("locate")
+	var es := get_task_progress("essay")
+	var last_locate: Dictionary = find_last("locate_submit")
+	var last_essay: Dictionary = find_last("essay_submitted")
+	var checks := {
+		"plan_vs_execution": bool(rv.get("completed", false)) and int(rv.get("correct", 0)) == int(rv.get("total", 0)) and int(rv.get("total", 0)) > 0,
+		"cite_correct_source": bool(ev.get("completed", false)) and bool(last_locate.get("payload", {}).get("correct", false)),
+		"terrain_place_match": bool(lo.get("completed", false)),
+		"evidence_based_explanation": bool(es.get("completed", false)),
+	}
+	var details := {
+		"review": rv, "evidence": ev, "locate": lo, "essay": es,
+		"essay_chars": int(last_essay.get("payload", {}).get("chars", 0)),
+		"essay_cites_sources": bool(last_essay.get("payload", {}).get("cites", false)),
+		"locate_submissions": _count_type("locate_submit"),
+	}
+	return {"checks": checks, "details": details}
+
+func _count_type(type: String) -> int:
+	var n := 0
+	for e in _events:
+		if str(e.get("type", "")) == type:
+			n += 1
+	return n
+
+## 导出“可供教师查看的学习结果”包（含四项成果、作答原文、错误类型、研讨题、评分依据）。
+## 诚实边界：开放题不自动判定思想认同；不虚构课堂规模与提升比例。
+func export_learning_result() -> String:
+	var tf: Dictionary = HistoryData.teaching_flow
+	var meta: Dictionary = tf.get("meta", {})
+	var tc: Dictionary = build_teaching_checks()
+	var answer_types := ["review_answer", "review_correction", "review_completed",
+		"evidence_answer", "locate_submit", "essay_submitted", "teaching_intro_viewed"]
+	var answers: Array = []
+	for e in _events:
+		if str(e.get("type", "")) in answer_types:
+			answers.append({"wallclock": e.get("wallclock", ""),
+				"type": e.get("type", ""), "payload": e.get("payload", {})})
+	var doc := {
+		"generated": Time.get_datetime_string_from_system(false, true),
+		"module": "《%s》%s" % [str(meta.get("work_title", "")), str(meta.get("module_title", ""))],
+		"course_meta": {
+			"target_course": str(meta.get("target_course", "")),
+			"target_theme": str(meta.get("target_theme", "")),
+			"chapter_note": str(meta.get("chapter_note", "")),
+		},
+		"session_id": session_id,
+		"teaching_checks": tc,
+		"evaluation_labels": tf.get("evaluation_checks", {}).get("checks", []),
+		"tasks": _task_state.duplicate(true),
+		"answers": answers,
+		"discussion_questions": tf.get("stage3_discussion", {}).get("questions", []),
+		"rubric": tf.get("rubric", {}).get("items", []),
+		"integrity_note": "开放题仅记录回答原文与引用标记，系统不采用大模型自动判定思想认同程度；" +
+			"不虚构课堂使用规模与学习提升比例；未经正式课程部署证据不得作相关宣称。",
+		"summary": get_summary(),
+	}
+	DirAccess.make_dir_recursive_absolute(RECORD_DIR)
+	var path := "%steaching_result_%s.json" % [RECORD_DIR, session_id]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_warning("[LearningRecord] 教学结果导出失败: %s" % path)
+		return ""
+	f.store_string(JSON.stringify(doc, "  "))
+	f.close()
+	var fl := FileAccess.open(RECORD_DIR + "teaching_result_latest.json", FileAccess.WRITE)
+	if fl != null:
+		fl.store_string(JSON.stringify(doc, "  "))
+		fl.close()
+	log_event("teaching_result_exported", {"path": path})
+	return path
+
 ## 落盘为 JSON 文件；同时维护 latest.json 便于教师端直接读取
 func save() -> bool:
 	DirAccess.make_dir_recursive_absolute(RECORD_DIR)

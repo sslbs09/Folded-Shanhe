@@ -18,6 +18,9 @@ var hud: HUD
 var reader: ReaderPanel
 var evidence: EvidencePanel
 var review: ReviewPanel
+var intro: IntroPanel
+var locate: LocatePanel
+var essay: EssayPanel
 var timeline: TimelineBoard
 var result_board: ResultBoard
 var docs: Array = []                 # ArchiveDocument 数组
@@ -32,6 +35,7 @@ var _was_locked := false
 var _orbiting := false
 var _terrain_logged := false
 var _board_dirty := false
+var _practice_logged := false
 
 var _autotest := false
 var _screenshots := false
@@ -141,6 +145,17 @@ func _build_everything() -> void:
 	review.answered.connect(func(_i: String, _c: bool) -> void: _mark_board_dirty())
 	review.completed.connect(_on_review_done)
 	review.closed.connect(_on_panel_closed)
+	intro = IntroPanel.new()
+	ui_layer.add_child(intro)
+	intro.started_practice.connect(_on_intro_started)
+	intro.closed.connect(_on_panel_closed)
+	locate = LocatePanel.new()
+	ui_layer.add_child(locate)
+	locate.bind_viewer(viewer)
+	locate.closed.connect(_on_panel_closed)
+	essay = EssayPanel.new()
+	ui_layer.add_child(essay)
+	essay.closed.connect(_on_panel_closed)
 
 	# 7. 控制器
 	print("[BOOT] 6/6 控制器与UI装配…")
@@ -163,13 +178,16 @@ func _build_everything() -> void:
 		add_child(desktop)
 		desktop.setup_spawn(room.spawn_anchor.global_transform)
 
-	# 8. 记录与开场
+	# 8. 记录与开场（阶段1 教师导入：桌面模式自动弹出教学导入面板）
 	LearningRecord.event_logged.connect(_on_record_event)
 	LearningRecord.log_event("session_start", {"xr_mode": is_xr})
-	hud.set_mode("模式：%s ｜ 项目：折叠的山河·第一关（垂直切片 v0.1）" %
-		("XR（OpenXR）" if is_xr else "桌面调试（未接头显）"))
-	hud.set_objective("走近档案工作台，拿起档案阅读（WASD 移动，点击画面锁定准星）")
-	hud.flash("欢迎来到档案研究室。\n先阅读工作台上的档案卡，然后与桌上的对折地图互动，展开三维河谷地形。", 4.5)
+	hud.set_mode("模式：%s ｜ 折叠的山河·第一关（思政课教学模块 v0.2）" %
+		("XR（OpenXR）" if is_xr else "桌面调试/投屏画面（未接头显）"))
+	hud.set_objective("阶段2 VR实践：读档案 → 展开地形 → 任务A/B/C + 证据分类 → 按 O 导出（F 可随时重看导入）")
+	if is_xr:
+		hud.flash("欢迎来到档案研究室。\n（XR：教学导入面板当前仅桌面窗口可见，头显内世界空间UI列入 P1）", 4.5)
+	elif not _autotest and not _screenshots:
+		_open_intro()
 	_boot_done = true
 
 	if _autotest:
@@ -282,12 +300,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_ESCAPE:
 				_handle_escape()
+			KEY_F:
+				if not ui_blocked:
+					_open_intro()
 			KEY_T:
 				if not ui_blocked:
 					_open_evidence()
 			KEY_R:
 				if not ui_blocked:
 					_open_review()
+			KEY_B:
+				if not ui_blocked:
+					_open_locate()
+			KEY_C:
+				if not ui_blocked:
+					_open_essay()
+			KEY_O:
+				_export_result()
 			KEY_M:
 				if not ui_blocked and viewer.can_unfold():
 					viewer.start_unfold(false)
@@ -296,7 +325,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.flash("学习记录目录：%s" % LearningRecord.get_record_dir())
 
 func _handle_escape() -> void:
-	if reader.is_open():
+	if intro.is_open():
+		intro.close()
+	elif locate.is_open():
+		locate.close()
+	elif essay.is_open():
+		essay.close()
+	elif reader.is_open():
 		reader.close()
 	elif evidence.is_open():
 		evidence.close()
@@ -331,6 +366,50 @@ func _open_review() -> void:
 	review.open()
 	_enter_ui()
 
+func _open_intro() -> void:
+	if intro.is_open():
+		return
+	_was_locked = Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
+	intro.open()
+	_enter_ui()
+
+func _open_locate() -> void:
+	if locate.is_open():
+		return
+	_was_locked = Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
+	locate.open()
+	_enter_ui()
+
+func _open_essay() -> void:
+	if essay.is_open():
+		return
+	_was_locked = Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
+	essay.open()
+	_enter_ui()
+	hud.set_prompt("")
+
+func _export_result() -> void:
+	var path := LearningRecord.export_learning_result()
+	_mark_board_dirty()
+	if path != "":
+		hud.set_task_done(8)
+		hud.flash("学习结果包已导出（四项可检查成果+作答+研讨题）：\n%s" % path, 6.0)
+	else:
+		hud.flash("学习结果导出失败：检查磁盘写入权限（user:// 目录）", 5.0)
+
+func _on_intro_started() -> void:
+	hud.flash("阶段2 VR实践开始：\n① 读工作台档案 ② 展开对折地图 ③ 完成任务A（R）任务B（定位后B）任务C（C）与证据分类（T）\n全部完成后按 O 导出学习结果，并进入课堂研讨。", 7.0)
+
+## 任务A/B/C+证据分类完成后的阶段推进提示（阶段2→3/4）
+func _practice_status() -> void:
+	var done: bool = LearningRecord.is_task_completed("review") \
+		and LearningRecord.is_task_completed("locate") \
+		and LearningRecord.is_task_completed("essay") \
+		and LearningRecord.is_task_completed("evidence")
+	if done and not _practice_logged:
+		_practice_logged = true
+		hud.flash("阶段2 VR实践完成！\n按 O 导出学习结果（阶段4）；课堂研讨题见教学导入面板（F）与导出文件（阶段3）。", 7.0)
+
 func _enter_ui() -> void:
 	ui_blocked = true
 	if desktop != null:
@@ -356,7 +435,7 @@ func _log_terrain_once() -> void:
 	LearningRecord.log_event("terrain_manipulated", {})
 
 func _on_unfold_finished() -> void:
-	hud.set_objective("操作沙盘（右键拖动旋转 / 滚轮缩放），点击渡口标记定位：二郎滩 · 太平渡 · 九溪口 · 林滩")
+	hud.set_objective("任务B：点击渡口标记定位（二郎滩·太平渡·九溪口·林滩），按 B 提交“渡口+史料依据”；任务A 按 R，任务C 按 C")
 	hud.flash("地图已展开为概略三维河谷地形。\n注意：这是教学示意模型，不是1935年精确地貌复原。", 4.0)
 
 func _on_place_focused(_place_id: String) -> void:
@@ -365,21 +444,21 @@ func _on_place_focused(_place_id: String) -> void:
 		return
 	var note := str(p.get("display_note", ""))
 	var cite := HistoryData.sources_citation(p.get("source_ids", []))
-	hud.flash("%s（示意位置）\n%s\n%s" % [str(p.get("name", "")), note, cite], 5.5)
-	hud.set_task_done(3)
+	hud.flash("%s（示意位置）\n%s\n%s\n按 B 提交此渡口作为任务B的定位结果。" %
+		[str(p.get("name", "")), note, cite], 5.5)
 
 func _on_evidence_answered(item_id: String, correct: bool) -> void:
 	LearningRecord.log_event("evidence_answer", {"item": item_id, "correct": correct})
 	_mark_board_dirty()
 
 func _on_evidence_done(correct: int, total: int) -> void:
-	hud.set_task_done(4)
-	hud.flash("证据分类完成：正确 %d / %d。\n记录已写入学习结果区域。" % [correct, total], 4.0)
+	hud.set_task_done(7)
+	hud.flash("证据分类完成：正确 %d / %d。\n结果已写入学习结果展板。" % [correct, total], 4.0)
+	_practice_status()
 	_mark_board_dirty()
 
 func _on_review_done(correct: int, total: int) -> void:
-	hud.set_task_done(5)
-	hud.flash("复盘完成：正确 %d / %d。\n结论已展示：部署 ≠ 执行。" % [correct, total], 4.0)
+	hud.flash("任务A完成：正确 %d / %d（判别 + 错误陈述纠正）。\n结论：部署 ≠ 执行。" % [correct, total], 4.0)
 	_mark_board_dirty()
 
 func _mark_board_dirty() -> void:
@@ -387,15 +466,26 @@ func _mark_board_dirty() -> void:
 
 func _on_record_event(entry: Dictionary) -> void:
 	match str(entry.get("type", "")):
-		"read_archive":
+		"teaching_intro_viewed":
 			hud.set_task_done(0)
 			_mark_board_dirty()
-		"map_unfold_completed":
+		"read_archive":
 			hud.set_task_done(1)
-		"terrain_manipulated":
+			_mark_board_dirty()
+		"map_unfold_completed":
 			hud.set_task_done(2)
-		"locate_place":
-			pass
+		"terrain_manipulated":
+			hud.set_task_done(3)
+		"task_completed":
+			match str(entry.get("payload", {}).get("task", "")):
+				"task_a": hud.set_task_done(4)
+				"task_b": hud.set_task_done(5)
+				"task_c": hud.set_task_done(6)
+			_practice_status()
+			_mark_board_dirty()
+		"teaching_result_exported":
+			hud.set_task_done(8)
+			_mark_board_dirty()
 		_:
 			pass
 
@@ -413,10 +503,10 @@ func _run_autotest() -> void:
 	var fails: Array = []
 	print("=== 《折叠的山河》第一关 自动验收开始 ===")
 
-	# A1 历史数据审计
+	# A1 历史数据审计（含教学流程数据引用链）
 	var problems := HistoryData.get_audit_problems()
-	if problems.is_empty():
-		print("[PASS] A1 历史数据审计：事实卡 %d · 地点 %d · 事件 %d · 证据条目 %d · 档案卡 %d，来源 %d 项，引用链完整" % [
+	if problems.is_empty() and HistoryData.teaching_flow.has("stage1_intro"):
+		print("[PASS] A1 历史数据审计：事实卡 %d · 地点 %d · 事件 %d · 证据条目 %d · 档案卡 %d，来源 %d 项，教学流程（导入/任务B/任务C/研讨/评价/评分/投屏）引用链完整" % [
 			HistoryData.fact_cards.size(), HistoryData.places.size(), HistoryData.events.size(),
 			HistoryData.evidence_items.size(), HistoryData.documents.size(), HistoryData.sources.get("sources", []).size()])
 	else:
@@ -429,7 +519,7 @@ func _run_autotest() -> void:
 		fails.append("A2 中文字体不可用")
 
 	# A3 场景装配
-	var need := [room, viewer, hud, reader, evidence, review, timeline, result_board, interact_sys, desktop if not is_xr else xr]
+	var need := [room, viewer, hud, reader, evidence, review, intro, locate, essay, timeline, result_board, interact_sys, desktop if not is_xr else xr]
 	var missing := 0
 	for n in need:
 		if n == null:
@@ -483,17 +573,25 @@ func _run_autotest() -> void:
 	else:
 		fails.append("A7 证据分类任务状态异常：" + str(ev))
 
-	# A8 复盘任务
+	# A8 任务A：判别（计划vs执行）+ 错误陈述纠正，两部分全对
 	review.open()
 	var q: Dictionary = HistoryData.review_task.get("question", {})
 	for st in q.get("statements", []):
 		review._answer(str(st.get("id", "")), str(st.get("expected", "")))
+	var corr_items: Array = HistoryData.review_task.get("corrections", {}).get("items", [])
+	for it in corr_items:
+		var pick := ""
+		for op in it.get("options", []):
+			if op.get("correct", false):
+				pick = str(op.get("id", ""))
+		review._answer_correction(str(it.get("id", "")), pick)
 	review._show_conclusion()
 	var rv := LearningRecord.get_task_progress("review")
-	if rv.get("completed", false):
-		print("[PASS] A8 复盘完成（部署 vs 执行），结论屏已展示")
+	if rv.get("completed", false) and int(rv.get("total", 0)) == q.get("statements", []).size() + corr_items.size() \
+			and int(rv.get("correct", 0)) == int(rv.get("total", 0)):
+		print("[PASS] A8 任务A完成：判别 %d + 错误陈述纠正 %d 全对，结论屏已展示" % [q.get("statements", []).size(), corr_items.size()])
 	else:
-		fails.append("A8 复盘任务状态异常：" + str(rv))
+		fails.append("A8 任务A状态异常：" + str(rv))
 
 	# A9 学习记录落盘
 	await _wait_until(func() -> bool: return FileAccess.file_exists("user://learning_records/latest.json"), 5.0)
@@ -512,6 +610,92 @@ func _run_autotest() -> void:
 			fails.append("A9 记录缺事件类型：" + str(missing_types))
 	else:
 		fails.append("A9 学习记录文件不存在")
+
+	# ---- 教学闭环（V4）：阶段1导入 / 任务B / 任务C / 结果导出 / 清单状态 ----
+
+	# A10 阶段1 教学导入：数据齐备、面板可开、查看留痕
+	intro.open()
+	var intro_count: int = LearningRecord.get_summary().get("events_by_type", {}).get("teaching_intro_viewed", 0)
+	if intro.has_content() and intro_count == 0:
+		intro._start()   # 触发“开始VR实践”：写入 teaching_intro_viewed
+		intro_count = LearningRecord.get_summary().get("events_by_type", {}).get("teaching_intro_viewed", 0)
+	if intro.has_content() and intro_count >= 1 \
+			and HistoryData.teaching_flow.get("stage1_intro", {}).get("questions", []).size() >= 3:
+		print("[PASS] A10 教学导入面板（阶段1）：目标/背景/导入问题 %d 项齐备，查看记录已写入" %
+			HistoryData.teaching_flow.get("stage1_intro", {}).get("questions", []).size())
+	else:
+		fails.append("A10 教学导入异常：content=%s count=%d" % [intro.has_content(), intro_count])
+
+	# A11 任务B：先混入无关来源（记 wrong_citation），更正后提交成立
+	viewer.focus_place("erlangtan")
+	locate.open()
+	locate._clear_choices()
+	locate._toggle("S01")
+	locate._toggle("S07")   # 二郎滩未登记 S07 → 应判引用错误
+	locate._submit()
+	var first: Dictionary = LearningRecord.find_last("locate_submit").get("payload", {})
+	var err_first := str(first.get("error_type", "")) == "wrong_citation"
+	locate._clear_choices()
+	for sid in HistoryData.get_place("erlangtan").get("source_ids", []):
+		locate._toggle(str(sid))
+	locate._submit()
+	var lo := LearningRecord.get_task_progress("locate")
+	if err_first and lo.get("completed", false):
+		print("[PASS] A11 任务B：无关来源判为引用错误，更正（二郎滩→S02/S01/S03）后提交成立；错误类型留痕")
+	else:
+		fails.append("A11 任务B异常：err_first=%s progress=%s" % [err_first, str(lo)])
+	locate.close()
+
+	# A12 任务C：开放题提交作答原文与引用标记，且系统不作判定
+	essay.open()
+	essay._edit.text = "部署只是意图（S02、H-03），实际渡河以核实过的记载为准（S01、S03、H-04）；行动判断要从客观条件出发。"
+	essay._submit()
+	var es := LearningRecord.get_task_progress("essay")
+	var ep: Dictionary = LearningRecord.find_last("essay_submitted").get("payload", {})
+	if es.get("completed", false) and bool(ep.get("cites", false)) and not bool(ep.get("judged", true)) \
+			and str(ep.get("text", "")).find("客观条件") >= 0:
+		print("[PASS] A12 任务C：书面作答原文与引用标记已记录，未作自动判定")
+	else:
+		fails.append("A12 任务C异常：progress=%s payload=%s" % [str(es), str(ep)])
+	essay.close()
+
+	# A13 学习结果导出：四项可检查成果全部达成，附研讨题与评分依据
+	var shot_export := LearningRecord.export_learning_result()
+	var checks_ok := false
+	var dq_n := 0
+	var rb_n := 0
+	if shot_export != "" and FileAccess.file_exists(shot_export):
+		var fe := FileAccess.open(shot_export, FileAccess.READ)
+		var doc_e: Variant = JSON.parse_string(fe.get_as_text())
+		if doc_e is Dictionary:
+			var chk: Dictionary = doc_e.get("teaching_checks", {}).get("checks", {})
+			var all4 := true
+			for k in ["plan_vs_execution", "cite_correct_source", "terrain_place_match", "evidence_based_explanation"]:
+				if not bool(chk.get(k, false)):
+					all4 = false
+			dq_n = doc_e.get("discussion_questions", []).size()
+			rb_n = doc_e.get("rubric", []).size()
+			checks_ok = all4 and dq_n >= 3 and rb_n >= 3 \
+				and str(doc_e.get("integrity_note", "")).find("不虚构") >= 0
+	if checks_ok:
+		print("[PASS] A13 学习结果导出：四项成果全达成（研讨题 %d 条、评分依据 %d 条、诚实边界声明在档）" % [dq_n, rb_n])
+	else:
+		fails.append("A13 学习结果导出异常：checks_ok=%s 研讨=%d 评分=%d" % [checks_ok, dq_n, rb_n])
+
+	# A14 教学流程清单：HUD 勾选状态与实际记录一致（9 项中前 9 全勾）
+	viewer.rotate_model(0.05)
+	_log_terrain_once()
+	var marks_ok := true
+	for i in range(9):
+		if not hud.task_labels[i].text.begins_with("✓"):
+			marks_ok = false
+	if marks_ok:
+		print("[PASS] A14 教学清单闭环：导入/档案/展开/操作/任务A/B/C/证据/导出 9 项状态与实际记录一致")
+	else:
+		var states := []
+		for i in range(9):
+			states.append(hud.task_labels[i].text)
+		fails.append("A14 教学清单状态不齐：" + str(states))
 
 	print("=== 自动验收结束：%s ===" % ("全部通过" if fails.is_empty() else "存在失败"))
 	for x in fails:
@@ -568,9 +752,6 @@ func _run_screenshots() -> void:
 	if docs.size() > 0:
 		reader.open(docs[0].doc)
 		await get_tree().process_frame
-		print("[DBG] reader.visible=", reader.visible, " reader.size=", reader.size,
-			" reader.gpos=", reader.get_global_rect(),
-			" child0.size=", reader.get_child(0).get_global_rect() if reader.get_child_count() > 0 else Vector2.ZERO)
 		await get_tree().create_timer(0.4).timeout
 		await _shot(dir + "/08_reader_panel.png", _cam_at(Vector3(-2.9, 1.4, 1.6), Vector3(-2.9, 0.8, 0.6)))
 		reader.close()
@@ -590,5 +771,78 @@ func _run_screenshots() -> void:
 	await get_tree().create_timer(0.5).timeout
 	await _shot(dir + "/12_result_board.png", _cam_at(Vector3(4.6, 1.6, -0.8), Vector3(6.9, 1.75, -0.8)))
 
+	# ---- V4 教学模块画面 13–17 ----
+	# 13 阶段1 教学导入面板
+	intro.open()
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir + "/13_stage1_intro.png", _cam_at(Vector3(0, 1.6, 3.2), Vector3(0, 1.4, 0)))
+	intro.close()
+	# 14 任务A（判别 + 错误陈述纠正，滚到纠正区）
+	review.open()
+	await get_tree().create_timer(0.5).timeout
+	review.scroll_bottom()
+	await get_tree().process_frame
+	await _shot(dir + "/14_task_a_corrections.png", _cam_at(Vector3(0, 1.6, 3.2), Vector3(0, 1.4, 0)))
+	review.close()
+	# 15 任务B 提交面板（二郎滩 + 已勾选登记来源）
+	viewer.focus_place("erlangtan")
+	locate.open()
+	locate._clear_choices()
+	for sid in HistoryData.get_place("erlangtan").get("source_ids", []):
+		locate._toggle(str(sid))
+	hud.clear_flash()
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir + "/15_task_b_submit.png", _cam_at(Vector3(0, 1.6, 3.2), Vector3(0, 1.4, 0)))
+	locate.close()
+	# 16 任务C 开放题（示例文本，未提交状态）
+	essay.open()
+	essay._edit.text = "（示例回答）部署只是意图（S02、H-03），实际渡河以核实过的记载为准（S01、S03、H-04）；行动判断要从客观条件出发，而不是从计划和愿望出发。"
+	hud.clear_flash()
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir + "/16_task_c_essay.png", _cam_at(Vector3(0, 1.6, 3.2), Vector3(0, 1.4, 0)))
+	essay.close()
+	# 17 阶段4：静默完成全部教学任务后，导出并刷新学习结果展板
+	await _demo_complete_teaching()
+	hud.clear_flash()
+	await result_board.refresh()
+	await get_tree().create_timer(0.6).timeout
+	await _shot(dir + "/17_teaching_result_board.png", _cam_at(Vector3(4.6, 1.6, -0.8), Vector3(6.9, 1.75, -0.8)))
+
 	print("[DONE] 截图完成，目录：%s" % dir)
 	get_tree().quit(0)
+
+## 截图模式专用：按 API 走一遍完整教学闭环（与自动验收同一路径）
+func _demo_complete_teaching() -> void:
+	intro._start()
+	review.open()
+	var q: Dictionary = HistoryData.review_task.get("question", {})
+	for st in q.get("statements", []):
+		review._answer(str(st.get("id", "")), str(st.get("expected", "")))
+	for it in HistoryData.review_task.get("corrections", {}).get("items", []):
+		var pick := ""
+		for op in it.get("options", []):
+			if op.get("correct", false):
+				pick = str(op.get("id", ""))
+		review._answer_correction(str(it.get("id", "")), pick)
+	review._show_conclusion()
+	review.close()
+	evidence.open()
+	var guard := 0
+	while evidence.visible and guard < 20:
+		guard += 1
+		evidence._answer(str(evidence._cur_item.get("expected", "")))
+		evidence._advance()
+	viewer.focus_place("taipingdu")
+	locate.open()
+	locate._clear_choices()
+	locate._toggle("S01")
+	locate._toggle("S03")
+	locate._submit()
+	locate.close()
+	essay.open()
+	essay._edit.text = "计划与执行要分开核对：部署电报（S02/H-03）只说“拟于21日夜”，实际渡河记载（S01/S03/H-04）为21日至22日。判断从核实过的事实出发，而不是从愿望出发。"
+	essay._submit()
+	essay.close()
+	viewer.rotate_model(0.05)
+	_log_terrain_once()
+	LearningRecord.export_learning_result()

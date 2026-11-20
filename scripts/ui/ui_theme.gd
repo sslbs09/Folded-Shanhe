@@ -87,6 +87,54 @@ static func overlay(dim := 0.55) -> Array:
 	center.add_child(panel)
 	return [root, panel]
 
+## 将 ScrollContainer 内容宽度锁定为容器宽度：
+## ScrollContainer 默认给子节点“内容最小宽度”，autowrap 标签因此不收缩换行，
+## 长文本会把容器最小宽度撑到全文宽度，面板出现横向溢出。
+## 解法：把“可用宽度”递归设为所有换行标签的 custom_minimum_size.x，
+## 使容器最小宽度不再被全文顶起，换行真正生效。
+static func fix_scroll_width(scroll: ScrollContainer, content: Control, reserve := 26.0) -> void:
+	var f := func() -> void:
+		var w := maxf(scroll.size.x - reserve, 420.0)
+		content.custom_minimum_size.x = w
+		fit_wrap(content, w)
+	scroll.resized.connect(f)
+	f.call()
+
+## 递归为自动换行标签设置“实际可得宽度”作为最小宽度：
+## - 纵向容器：子节点占满 w（PanelContainer 另扣自身边框/内边距约 28）；
+## - 横向容器：扣除按钮等固定兄弟的最小宽度与间距余量后，
+##   换行标签均分剩余、容器兄弟均分剩余再扣自身装饰。
+static func fit_wrap(node: Control, w: float) -> void:
+	var kids := node.get_children()
+	var is_hbox := node is HBoxContainer
+	var fixed_min := 0.0
+	var n_cont := 0
+	var n_lab := 0
+	for c in kids:
+		if c is Label and (c as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+			n_lab += 1
+		elif c is Container:
+			n_cont += 1
+		else:
+			fixed_min += c.get_combined_minimum_size().x
+	var rest := w - fixed_min
+	if is_hbox and kids.size() > 0:
+		rest -= 20.0 * float(kids.size())
+	for c in kids:
+		if c is Label and (c as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+			var lw := w - 4.0
+			if is_hbox:
+				lw = rest / maxf(1.0, float(n_lab))
+			c.custom_minimum_size = Vector2(maxf(lw, 160.0), c.custom_minimum_size.y)
+		elif c is Container:
+			var pad := 28.0 if c is PanelContainer else 0.0
+			var cw: float
+			if is_hbox:
+				cw = rest / maxf(1.0, float(n_cont)) - pad
+			else:
+				cw = w - pad
+			fit_wrap(c, cw)
+
 ## CanvasLayer 直接子 Control 的锚定兜底：
 ## 部分场合（CanvasLayer 下）FULL_RECT 预设不产生实际尺寸，显式撑满视口。
 static func fill_canvaslayer_rect(c: Control) -> void:

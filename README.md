@@ -3,10 +3,15 @@
 广东生态工程职业学院 2026 年"数智新技艺"作品遴选活动 参赛作品
 纪念中国工农红军长征胜利 90 周年
 
-**作品定位**：历史档案与空间推演相结合的 VR 交互教学作品（不是普通长征 VR 展览）。
-本仓库为第一关垂直切片 v0.1。
+**作品定位**：可用于高校思政课堂的完整教学模块（不是普通长征 VR 展览）。
+本仓库为第一关教学模块 v0.2（按《教学定位纠偏_V4指令》由技术样机最小改动升级）。
 
-学习者扮演**当代历史资料研究者**：在虚拟档案研究室中阅读档案 → 展开"四渡赤水"示意地图为概略三维河谷地形 → 定位渡口地点 → 完成证据分类 → 复盘"部署 vs 执行"。
+拟应用课程：高职《毛泽东思想和中国特色社会主义理论体系概论》（拟应用主题：从四渡赤水理解实事求是、理论与实际相结合、具体问题具体分析；**章节对应与教学表述待思政教师审看确认**）。
+
+学习者扮演**当代历史资料研究者**，在虚拟档案研究室中完成 20 分钟四阶段教学闭环：
+**阶段1 教师导入 → 阶段2 VR实践（读档案 / 地图展开三维地形 / 任务A 时间与事件 / 任务B 史料与地形 / 任务C 理论联系 / 证据分类）→ 阶段3 课堂研讨 → 阶段4 学习评价（导出四项可检查学习成果）**。
+
+教师材料：`docs/教师使用说明.md`、`docs/学生任务与评价依据.md`、`docs/历史脚本_教师审看版.md`。
 
 ---
 
@@ -26,22 +31,24 @@ Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 ```
 
-### 桌面调试操作
+### 桌面调试 / 投屏操作（教学模块 v0.2）
 
 | 输入 | 功能 |
 | --- | --- |
-| 点击画面 | 锁定准星（Esc 释放） |
+| 点击画面 | 锁定准星（Esc 释放/关面板） |
 | WASD / 鼠标 | 移动 / 环视 |
 | E 或 左键 | 与准星目标交互（读档案 / 展开地图 / 定位渡口 / 开托盘 / 复盘屏） |
 | 右键拖动 | 旋转地形沙盘（展开后） |
 | 滚轮 | 缩放地形沙盘 |
-| T / R / M / L | 快捷打开：证据分类 / 复盘 / 展开地图 / 学习记录 |
+| **F / R / B / C / T** | 教学导入 / 任务A / 任务B提交 / 任务C / 证据分类 |
+| **O** | 导出学习结果包（阶段4，供教师核查四项成果） |
+| M / L | 展开地图 / 学习记录目录 |
 
-### 自动验收（P0 自检，无需显示器）
+### 自动验收（P0 + 教学闭环自检，无需显示器）
 
 ```bash
 Godot_v4.7.2-stable_win64_console.exe --headless --path E:\ZCODE\work\FOLDED-SHANHE-VR -- --autotest
-# 输出 AUTOTEST_PASS / AUTOTEST_FAIL，退出码 0/1
+# A1–A9 功能 + A10–A14 教学闭环；输出 AUTOTEST_PASS / AUTOTEST_FAIL，退出码 0/1
 ```
 
 ### 演示截图采集
@@ -53,14 +60,15 @@ Godot_v4.7.2-stable_win64_console.exe --xr-mode off --path E:\ZCODE\work\FOLDED-
 ## 3. 目录结构
 
 ```
-data/history/          历史数据（JSON，可独立替换审查）
+data/history/          历史与教学数据（JSON，可独立替换审查）
   ├ sources.json         S01–S07 来源登记
   ├ fact_cards.json      H-01–H-06 核心事实卡 + 重要区分条款
   ├ events.json          时间轴事件（部署≠执行 规则）
   ├ places.json          渡口地点（示意位置 + 别名注记）
   ├ documents.json       工作台档案卡内容
   ├ evidence_items.json  证据分类任务（6条，含判定依据）
-  └ review_task.json     复盘任务（部署 vs 执行）
+  ├ review_task.json     任务A（部署 vs 执行 判别 + 错误陈述纠正）
+  └ teaching_flow.json   教学流程（目标/导入/任务B/C/研讨/评价/评分/投屏）
 scenes/main/           main.tscn + main.gd（主控装配）
 scripts/
   ├ history/             HistoryData autoload（加载 + 审计）
@@ -71,7 +79,9 @@ scripts/
   ├ interaction/         Interactable / InteractionSystem / Desktop / XR 装具
   ├ room/                RoomBuilder / HUD / TimelineBoard / ResultBoard / WallBoard
   └ ui/                  UITheme / ReaderPanel / EvidencePanel / ReviewPanel
-docs/                  交付文档（启动方法 / 测试报告 / XR状态 / 来源清单 / 截图）
+                         / IntroPanel(导入) / LocatePanel(任务B) / EssayPanel(任务C)
+docs/                  交付文档（启动方法 / 测试报告 / XR状态 / 来源清单 / 截图
+                        / 教师使用说明 / 学生任务与评价依据 / 历史脚本审看版 / V4指令存档）
 assets/fonts/          思源黑体 CN Regular（SIL OFL 1.1 开源许可）
 ```
 

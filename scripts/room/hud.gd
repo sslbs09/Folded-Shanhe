@@ -14,7 +14,17 @@ var task_labels: Array = []
 var flash_label: Label
 var _flash_tween: Tween
 
-const TASK_NAMES := ["拿起档案并放大阅读", "展开地图为三维地形", "操作地形（旋转/缩放/观察河谷）", "史料地点定位关联", "完成证据分类", "完成复盘（部署vs执行）"]
+const TASK_NAMES := [
+	"阶段1 查看教学导入（F）",
+	"拿起档案并放大阅读",
+	"展开地图为三维地形",
+	"操作地形（旋转/缩放/观察河谷）",
+	"任务A 时间与事件（R）",
+	"任务B 史料与地形提交（B）",
+	"任务C 理论联系作答（C）",
+	"证据分类（T）",
+	"阶段4 导出学习结果（O）",
+]
 
 func _ready() -> void:
 	layer = 10
@@ -75,7 +85,7 @@ func _build() -> void:
 
 	# 底部左：操作说明
 	help_label = UITheme.body_label(
-		"点击画面锁定准星 ｜ WASD 移动 · 鼠标环视 ｜ E/左键 交互 · 右键拖动 旋转地形 · 滚轮 缩放地形\nEsc 释放鼠标 ｜ T 证据分类 ｜ R 复盘 ｜ L 学习记录", 13, Color(0.80, 0.80, 0.76))
+		"点击画面锁定准星 ｜ WASD 移动 · 鼠标环视 ｜ E/左键 交互 · 右键拖动 旋转 · 滚轮 缩放\nF 教学导入 ｜ R 任务A ｜ B 任务B ｜ C 任务C ｜ T 证据分类 ｜ M 展开地图 ｜ O 导出 ｜ L 记录目录 ｜ Esc 释放/关面板", 13, Color(0.80, 0.80, 0.76))
 	help_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	help_label.position = Vector2(14, -56)
 	help_label.mouse_filter = Control.MOUSE_FILTER_IGNORE

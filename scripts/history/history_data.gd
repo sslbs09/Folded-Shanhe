@@ -16,9 +16,10 @@ var places: Array = []                # 地点数组（示意位置）
 var events: Array = []                # 时间轴事件
 var evidence_items: Array = []        # 证据分类任务条目
 var evidence_categories: Array = []   # 四个分类定义
-var review_task: Dictionary = {}      # 复盘任务定义
+var review_task: Dictionary = {}      # 复盘任务定义（教学任务A）
 var documents: Array = []             # 工作台档案卡
 var important_distinctions: Array = []# 重要区分条款
+var teaching_flow: Dictionary = {}    # 教学流程数据（导入/任务B/C/研讨/评价/评分依据/投屏）
 var _audit_problems: Array = []
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func _load_all() -> void:
 	var evidence_doc := _read_json("evidence_items.json")
 	review_task = _read_json("review_task.json")
 	var docs_doc := _read_json("documents.json")
+	teaching_flow = _read_json("teaching_flow.json")
 
 	fact_cards = cards.get("fact_cards", [])
 	important_distinctions = cards.get("important_distinctions", [])
@@ -160,6 +162,43 @@ func _audit() -> bool:
 			for sid in st.get("source_ids", []):
 				if not known_sources.has(str(sid)):
 					_audit_problems.append("复盘陈述 %s 引用未登记来源 %s" % [st.get("id", "?"), sid])
+		# 任务A 错误陈述纠正：每题必须恰有一个正确纠正项，引用完整
+		for it in review_task.get("corrections", {}).get("items", []):
+			var n_correct := 0
+			for op in it.get("options", []):
+				if op.get("correct", false):
+					n_correct += 1
+			if n_correct != 1:
+				_audit_problems.append("纠正题 %s 正确项数量=%d（应为1）" % [it.get("id", "?"), n_correct])
+			for sid in it.get("source_ids", []):
+				if not known_sources.has(str(sid)):
+					_audit_problems.append("纠正题 %s 引用未登记来源 %s" % [it.get("id", "?"), sid])
+			for fid in it.get("fact_ids", []):
+				if get_fact_card(str(fid)).is_empty():
+					_audit_problems.append("纠正题 %s 引用不存在的事实卡 %s" % [it.get("id", "?"), fid])
+
+	# 教学流程数据：关键节点存在且引用链完整
+	if not teaching_flow.is_empty():
+		for key in ["meta", "stages", "stage1_intro", "task_b", "task_c", "stage3_discussion",
+				"evaluation_checks", "rubric", "projection"]:
+			if not teaching_flow.has(key):
+				_audit_problems.append("教学流程缺少节点: %s" % key)
+		var intro: Dictionary = teaching_flow.get("stage1_intro", {})
+		for sid in intro.get("source_ids", []):
+			if not known_sources.has(str(sid)):
+				_audit_problems.append("教学导入引用未登记来源 %s" % str(sid))
+		for fid in intro.get("fact_ids", []):
+			if get_fact_card(str(fid)).is_empty():
+				_audit_problems.append("教学导入引用不存在的事实卡 %s" % str(fid))
+		var disc: Dictionary = teaching_flow.get("stage3_discussion", {})
+		for sid in disc.get("source_ids", []):
+			if not known_sources.has(str(sid)):
+				_audit_problems.append("研讨题引用未登记来源 %s" % str(sid))
+		if teaching_flow.get("task_c", {}).get("questions", []).is_empty():
+			_audit_problems.append("教学任务C缺少开放题")
+		# 任务B 评分依据须与 places 登记来源一致（rubric 手工条目由教师审看；此处校验地点本身可枚举）
+		if places.is_empty():
+			_audit_problems.append("任务B无法执行：地点表为空")
 
 	for p in _audit_problems:
 		push_error("[HistoryData] 审计问题: " + str(p))
