@@ -143,7 +143,7 @@
           { "id": "P-E3-C-2", "text": "五军团此前按部署迟滞郭勋祺部、争取了渡河时间", "grade": "primary_published", "ref": "U-01", "certainty": "部署意图原文（U-01）；迟滞效果为记述", "review_status": "已核对（U-01）" }
         ],
         "kmt_guizhou": [
-          { "id": "P-E3-K1-1", "text": "21日夜至22日，空侦与地方报告未及时拼出“红军已全部东渡”的图景；围歼方案继续基于红军在西的判断", "grade": "teaching_fabrication", "ref": "T-05（手段）+E4结果反推", "certainty": "教学设定：当日具体侦获与上报内容无原始档案", "review_status": "教学设定+资料缺失" }
+          { "id": "P-E3-K1-1", "text": "21日夜至22日，空侦与地方报告未及时拼出“红军已全部东渡”的图景；围歼方案继续基于红军在西的判断", "grade": "teaching_fabrication", "ref": "T-05", "certainty": "教学设定：判断依据为国民党军情报手段（T-05）与E4结果反推；当日具体侦获与上报内容无原始档案", "review_status": "教学设定+资料缺失" }
         ],
         "kmt_field": [
           { "id": "P-E3-K2-1", "text": "周浑元、吴奇伟纵队与川黔各军仍按西向围歼方案行动，未在21—22日实施东岸拦截", "grade": "party_history", "ref": "T-05/H-04", "certainty": "红军东渡未遇拦截为行动事实；各部当日具体位置与命令未取得档案", "review_status": "待核对" }
@@ -161,7 +161,7 @@
           { "id": "P-E4-S-1", "text": "脱离追兵范围，沿岸群众接应与支援的体验持续", "grade": "memoir", "ref": "T-02", "certainty": "回忆录普遍记述", "review_status": "待核对" }
         ],
         "commander": [
-          { "id": "P-E4-C-1", "text": "全军东渡成功、跳出合围圈。下一阶段的行动部署属于后续事件（本推演在 E5 单独呈现，此处不提前展开）", "grade": "party_history", "ref": "S01/H-04", "certainty": "年表事实", "review_status": "已核对（基线）" }
+          { "id": "P-E4-C-1", "text": "全军东渡成功、跳出合围圈。下一阶段的行动部署属于后续事件（后续行动见本数据独立建模的后续事件，此处不提前展开）", "grade": "party_history", "ref": "S01/H-04", "certainty": "年表事实", "review_status": "已核对（基线）" }
         ],
         "kmt_guizhou": [
           { "id": "P-E4-K1-1", "text": "发现红军已东渡赤水，“聚歼于古蔺地区”方案落空；蒋介石再作新的围堵部署", "grade": "party_history", "ref": "T-05/T-07", "certainty": "结果为权威记述；蒋氏反应细节见日记回顾（事后记录，须标注）", "review_status": "待核对" }
