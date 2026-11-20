@@ -206,3 +206,75 @@ func _audit() -> bool:
 
 func get_audit_problems() -> Array:
 	return _audit_problems.duplicate()
+
+## ---------- V07 多视角推演数据审计（通用，供审定候选数据预检） ----------
+## 校验 data/prototype/perspectives_v07.json 形态的数据：
+##  1. 事件必备字段与唯一 id；2. 视角存在；3. 每条信息三件套（grade/ref/certainty/review_status）；
+##  4. 引用编号可定位（Sxx→基线来源表；U/T/D→数据自带索引）；5. 资料分级合法；
+##  6. 时间泄漏：早于 E5 的事件不得引用 E5/南渡乌江内容；7. 资料缺失条目存在（不允许自动补全）。
+func audit_perspectives_data(data: Dictionary) -> Array:
+	var problems: Array = []
+	if data.is_empty():
+		return ["多视角数据为空"]
+	var grades: Array = data.get("evidence_grades", {}).keys()
+	var known_sids := {}
+	if not sources.is_empty():
+		for s in sources.get("sources", []):
+			known_sids[str(s.get("id", ""))] = true
+	var known_extra := {}
+	for s in data.get("sources_index", []):
+		known_extra[str(s.get("id", ""))] = true
+	for k in data.get("teaching_assumption_refs", {}).keys():
+		known_extra[str(k)] = true
+	var valid_pids := {}
+	for p in data.get("perspectives", []):
+		valid_pids[str(p.get("id", ""))] = true
+	var seen_info_ids := {}
+	var has_missing := false
+	for ev in data.get("events", []):
+		var eid := str(ev.get("id", ""))
+		for key in ["date_label", "title", "time_lock", "info"]:
+			if not ev.has(key):
+				problems.append("%s 缺少字段 %s" % [eid, key])
+		var info_map: Dictionary = ev.get("info", {})
+		var view_count := 0
+		for pid in info_map:
+			if not valid_pids.has(pid):
+				problems.append("%s 存在未登记视角 %s" % [eid, pid])
+			view_count += 1
+			for it in info_map[pid]:
+				var iid := str(it.get("id", ""))
+				if iid == "":
+					problems.append("%s/%s 存在无 id 条目" % [eid, pid])
+				elif seen_info_ids.has(iid):
+					problems.append("条目 id 重复: %s" % iid)
+				seen_info_ids[iid] = true
+				var grade := str(it.get("grade", ""))
+				if grade == "" or not grades.has(grade):
+					problems.append("%s 分级非法: %s" % [iid, grade])
+				if str(it.get("certainty", "")) == "":
+					problems.append("%s 缺少确定性说明" % iid)
+				if str(it.get("review_status", "")) == "":
+					problems.append("%s 缺少审定状态" % iid)
+				for sid in str(it.get("ref", "")).split("/", false):
+					var token := sid.strip_edges()
+					if token == "":
+						continue
+					if token.begins_with("H-") or token.begins_with("ev_"):
+						if get_fact_card(token).is_empty() and get_event(token).is_empty():
+							problems.append("%s 引用不存在基线编号 %s" % [iid, token])
+					elif known_sids.has(token) or known_extra.has(token):
+						pass
+					else:
+						problems.append("%s 引用无法定位的来源 %s" % [iid, token])
+				var blob := str(it.get("text", "")) + str(it.get("ref", "")) + str(it.get("certainty", ""))
+				var is_late := eid != "E5"
+				if is_late and (blob.find("南渡乌江") >= 0 or blob.find("E5") >= 0 or blob.find("3月31日") >= 0):
+					problems.append("%s 泄漏后续事件（南渡乌江/E5）信息" % iid)
+				if str(it.get("certainty", "")).find("资料缺失") >= 0:
+					has_missing = true
+		if view_count < data.get("perspectives", []).size():
+			problems.append("%s 视角条目不全（%d/%d）" % [eid, view_count, data.get("perspectives", []).size()])
+	if not has_missing:
+		problems.append("未发现任何“资料缺失”显式条目——不允许用推断补满全部状态")
+	return problems

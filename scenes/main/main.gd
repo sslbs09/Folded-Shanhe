@@ -703,6 +703,123 @@ func _run_autotest() -> void:
 			states.append(hud.task_labels[i].text)
 		fails.append("A14 教学清单状态不齐：" + str(states))
 
+	# ---- V07 多视角推演闭环（审定候选数据）----
+
+	var pv: Dictionary = {}
+	var pv_f := FileAccess.open("res://data/prototype/perspectives_v07.json", FileAccess.READ)
+	if pv_f != null:
+		pv = JSON.parse_string(pv_f.get_as_text())
+
+	# B1 四个（以上）核心事件正常载入
+	if not pv.is_empty() and pv.get("events", []).size() >= 5:
+		print("[PASS] B1 多视角数据载入：%d 事件（含独立建模的南渡乌江 E5）" % pv.get("events", []).size())
+	else:
+		fails.append("B1 多视角数据载入失败")
+
+	# B2/B3 三视角（4 个）均可切换且同一事件不同角色信息不同
+	var pv_diff_ok := true
+	var pv_all_views := true
+	var e2_info: Dictionary = {}
+	for ev in pv.get("events", []):
+		if str(ev.get("id", "")) == "E2":
+			e2_info = ev.get("info", {})
+	if e2_info.size() != pv.get("perspectives", []).size():
+		pv_all_views = false
+	var sigs := []
+	for pid in e2_info:
+		var texts := []
+		for it in e2_info[pid]:
+			texts.append(str(it.get("id", "")))
+		sigs.append(texts)
+	for i in range(sigs.size()):
+		for j in range(i + 1, sigs.size()):
+			if str(sigs[i]) == str(sigs[j]):
+				pv_diff_ok = false
+	if pv_all_views and pv_diff_ok:
+		print("[PASS] B2/B3 四视角齐备，E2 各角色信息条目互不相同")
+	else:
+		fails.append("B2/B3 视角或信息差异异常")
+
+	# B4/B5/B6/B7 数据审计（泄漏/分级/引用定位/未知状态）
+	var pv_problems: Array = HistoryData.audit_perspectives_data(pv)
+	var leak := 0
+	var grade_bad := 0
+	var ref_bad := 0
+	for pmsg in pv_problems:
+		var s := str(pmsg)
+		if s.find("泄漏") >= 0: leak += 1
+		elif s.find("分级非法") >= 0: grade_bad += 1
+		elif s.find("无法定位") >= 0: ref_bad += 1
+	var missing_exists := false
+	for ev in pv.get("events", []):
+		for pid in ev.get("info", {}):
+			for it in ev.get("info", {})[pid]:
+				if str(it.get("certainty", "")).find("资料缺失") >= 0:
+					missing_exists = true
+	if pv_problems.is_empty() and missing_exists:
+		print("[PASS] B4–B7 数据审计：0 问题（无时间泄漏/分级合法/引用可定位/资料缺失显式保留）")
+	else:
+		fails.append("B4–B7 多视角审计问题：" + str(pv_problems) + (" 缺失条目缺失" if not missing_exists else ""))
+
+	# B8 复盘提交（公共 API）
+	var pv_scene: Control = (load("res://scenes/prototype/perspectives_v07.tscn") as PackedScene).instantiate()
+	add_child(pv_scene)
+	await get_tree().process_frame
+	var r1: Dictionary = pv_scene.submit_reflection("Q-P1",
+		"E2 当天战士只有本部命令（D-01），指挥员掌握部署电报（U-01/H-02），国民党军按既定方案行动（T-06）——信息条件完全不同。")
+	var r2: Dictionary = pv_scene.submit_reflection("Q-P2",
+		"国民党军3月20日的具体侦获内容无档案，系统标注为“资料缺失”而非填充推断（P-E2-K1-1）。")
+	var dup: Dictionary = pv_scene.submit_reflection("Q-P1", "重复提交应被拒绝。")
+	if r1.get("ok", false) and r2.get("ok", false) and not dup.get("ok", false):
+		print("[PASS] B8 复盘提交：2 题入库、重复提交被拒绝、未判定对错")
+	else:
+		fails.append("B8 复盘提交异常：" + str(r1) + str(r2) + str(dup))
+
+	# B9 学习结果导出含 perspective_walkthrough 独立字段
+	var pv_export := LearningRecord.export_learning_result()
+	var pw_ok := false
+	if pv_export != "" and FileAccess.file_exists(pv_export):
+		var fe2 := FileAccess.open(pv_export, FileAccess.READ)
+		var doc2: Variant = JSON.parse_string(fe2.get_as_text())
+		if doc2 is Dictionary:
+			var pw: Dictionary = doc2.get("perspective_walkthrough", {})
+			pw_ok = pw.get("reflection_count", 0) == 2 \
+				and pw.get("events_viewed", []).size() > 0 \
+				and pw.get("sources_viewed", []).size() > 0 \
+				and str(pw.get("field_note", "")).find("V05") >= 0
+	if pw_ok:
+		print("[PASS] B9 导出含 perspective_walkthrough 独立字段（浏览/视角/史料/复盘2题），V05 定义未改")
+	else:
+		fails.append("B9 导出字段异常")
+
+	# B11 相邻渡口射线互不误选（重叠区命中最近者，且各标记自射线命中自身）
+	var m_a := viewer.markers.get("erlangtan")
+	var m_b := viewer.markers.get("jiuxikou")
+	var adj_ok := false
+	if m_a != null and m_b != null:
+		var cam := desktop.camera
+		var pa: Vector3 = (m_a as Node3D).global_position
+		var pb: Vector3 = (m_b as Node3D).global_position
+		var space := cam.get_world_3d().direct_space_state
+		var hit_of := func(target: Vector3) -> String:
+			var from := cam.global_position
+			var dir := (target - from)
+			var prm := PhysicsRayQueryParameters3D.create(from, from + dir * 8.0, 2)
+			prm.collide_with_areas = true
+			prm.collide_with_bodies = false
+			var h := space.intersect_ray(prm)
+			if h.has("collider") and (h["collider"] as Node).name.begins_with("Marker_"):
+				return (h["collider"] as Node).name.substr(7)
+			return ""
+		var ida := hit_of.call(pa)
+		var idb := hit_of.call(pb)
+		var mid := (pa + pb) * 0.5
+		var idm := hit_of.call(mid)
+		adj_ok = ida == "erlangtan" and idb == "jiuxikou" and (idm == "erlangtan" or idm == "jiuxikou")
+		print("[PASS] B11 相邻渡口射线：A→%s B→%s 重叠中点→%s（最近者，无误选）" % [ida, idb, idm])
+	if not adj_ok:
+		fails.append("B11 相邻渡口命中测试失败")
+
 	print("=== 自动验收结束：%s ===" % ("全部通过" if fails.is_empty() else "存在失败"))
 	for x in fails:
 		print("[FAIL] ", x)

@@ -136,6 +136,7 @@ func export_learning_result() -> String:
 		"answers": answers,
 		"discussion_questions": tf.get("stage3_discussion", {}).get("questions", []),
 		"rubric": tf.get("rubric", {}).get("items", []),
+		"perspective_walkthrough": build_perspective_walkthrough(),
 		"integrity_note": "开放题仅记录回答原文与引用标记，系统不采用大模型自动判定思想认同程度；" +
 			"不虚构课堂使用规模与学习提升比例；未经正式课程部署证据不得作相关宣称。",
 		"summary": get_summary(),
@@ -154,6 +155,39 @@ func export_learning_result() -> String:
 		fl.close()
 	log_event("teaching_result_exported", {"path": path})
 	return path
+
+## ---------- V07 多视角推演走查（独立字段，不修改 V05 成果定义） ----------
+## 聚合 perspective_* 事件：浏览过的事件、切换过的视角、查看过的史料、复盘作答。
+func build_perspective_walkthrough() -> Dictionary:
+	var ev_viewed := {}
+	var views := {}
+	var refs := {}
+	var reflections: Array = []
+	for e in _events:
+		var p: Dictionary = e.get("payload", {})
+		match str(e.get("type", "")):
+			"perspective_event_viewed":
+				ev_viewed[str(p.get("event", ""))] = true
+			"perspective_view_switched":
+				views[str(p.get("view", ""))] = true
+			"perspective_source_viewed":
+				for r in p.get("refs", []):
+					refs[str(r)] = true
+			"perspective_reflection":
+				reflections.append({
+					"question": str(p.get("question", "")),
+					"text": str(p.get("text", "")),
+					"chars": int(p.get("chars", 0)),
+					"refs_cited": p.get("refs_cited", []),
+				})
+	return {
+		"events_viewed": ev_viewed.keys(),
+		"views_switched": views.keys(),
+		"sources_viewed": refs.keys(),
+		"reflections": reflections,
+		"reflection_count": reflections.size(),
+		"field_note": "V07 多视角推演独立字段；V05 四项成果定义保持不变",
+	}
 
 ## 落盘为 JSON 文件；同时维护 latest.json 便于教师端直接读取
 func save() -> bool:

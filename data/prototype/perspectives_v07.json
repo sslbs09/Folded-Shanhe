@@ -1,0 +1,207 @@
+{
+  "schema_version": "0.2-candidate",
+  "status": "V07 审定候选（史料核对已完成一轮，待教师/史实审看）",
+  "baseline_note": "S01–S07/H-01–H-06 引用自已审定基线 v0.1；U-xx 为本轮新核对来源；T-xx 为 V06 预研来源（保留）；D-xx 为教学拟制依据。",
+  "revision_log": [
+    {
+      "id": "R-01",
+      "issue": "V06 原型 E3（3.21—22 四渡）指挥员条目引用了“红军以电台冒用蒋介石名义发假电令调动周浑元、吴奇伟纵队”",
+      "correction": "该事件按权威记述发生在红军南渡乌江前后（3月下旬至3月底），是南渡乌江行动的关联事件，不是3月21—22日四渡行动的直接原因。已从 E3 移除，改列入独立事件 E5（南渡乌江阶段），且表述为“南渡乌江期间”。",
+      "source": "T-05（共产党员网原文语境）+ 用户指令纠错",
+      "type": "因果倒置纠正"
+    },
+    {
+      "id": "R-02",
+      "issue": "V06 将国民党军作为统一认知主体（“敌军都不知道”）",
+      "correction": "拆分为具体主体：蒋介石（统帅判断）、周浑元/吴奇伟纵队（追剿军）、川军郭勋祺部（E2 部署电报中的“郭敌”）、滇军龙云（2月作战方略）。各主体信息条件分别陈述。",
+      "source": "用户指令 + U-01（第五军团条目中的“郭敌”）+ T-05",
+      "type": "主体拆分"
+    },
+    {
+      "id": "R-03",
+      "issue": "E2 部署电报原文版本差异",
+      "correction": "基线 S02 版（光明日报转述：“秘密、迅速地折而东向，拟于21日夜…渡至赤水东岸”）与 U-01 版（中央档案馆讲述人桂腾飞引述：“秘密、迅速、坚决出敌不备折而东向，限二十一日夜…渡过赤水东岸，寻求机动”）并存。两版均为权威转述而非手稿原件；候选表以 U-01 版为主引文、S02 版并行登记，待教师裁定。注意“已找到电报出版文本”≠“已取得档案馆原始手稿全文”。",
+      "source": "U-01 vs S02 对照",
+      "type": "版本差异登记"
+    },
+    {
+      "id": "R-04",
+      "issue": "E3 渡口范围与第五军团后卫任务缺失",
+      "correction": "U-01 明确“从二郎滩、九溪口、太平渡东渡赤水河”，并载第五军团后卫任务全文（迟滞并吸引郭敌向古蔺前进、以两河口/大村/鱼洞沟/太平渡为后方交通线、22日上午继续渡河）。已补入指挥员视野；与年表口径“二郎滩、太平渡等地”并存登记（“等地”包含九溪口）。",
+      "source": "U-01 + S04（九溪口：军委纵队经过）",
+      "type": "细节补充"
+    },
+    {
+      "id": "R-05",
+      "issue": "南渡乌江未独立建模",
+      "correction": "新增独立事件 E5（3月下旬—3月31日南渡乌江），与四渡（E1–E4）分开建模；E5 同时承载冒发电令与佯攻贵阳调出滇军的史料（均与南渡乌江行动关联）。第一关核心时间窗仍为 3.16—3.22，E5 仅作视角比较扩展并显式标注。",
+      "source": "用户指令 + H-06 + T-05",
+      "type": "建模拆分"
+    },
+    {
+      "id": "R-06",
+      "issue": "普通战士“不知道全局部署”的证据强度",
+      "correction": "保留为教学设定（teaching_fabrication），但表述收紧：部署电报为“朱德致各军团”的军委级电报（U-01），其行文对象与传达链决定普通战士只接收本部逐级转达的命令；无史料直接记载个别战士的知情状态。不作为史实断言。",
+      "source": "U-01（电报行文对象）",
+      "type": "证据强度收紧"
+    }
+  ],
+  "perspectives": [
+    { "id": "soldier", "name": "普通红军战士", "note": "只接收本部逐级转达的命令与眼前所见；对军委级电报与全局意图处于教学设定下的“不知情”状态" },
+    { "id": "commander", "name": "红军指挥员（军委/军团级）", "note": "掌握军委部署、各部序列与二局侦获敌情；军团级与军委级之间仍有信息差" },
+    { "id": "kmt_guizhou", "name": "国民党军·蒋介石与“追剿”总部", "note": "统帅判断与全局方案；情报依赖空侦与地方报告" },
+    { "id": "kmt_field", "name": "国民党军·周浑元/吴奇伟纵队与川军郭勋祺部", "note": "一线追剿部队：接收上峰电令，对红军真实意图存在认知差" }
+  ],
+  "evidence_grades": {
+    "primary_published": "原始档案的公开出版文本（非手稿原件）",
+    "primary_unverified": "原始档案（全文未取得，仅有权威转述）",
+    "party_history": "后世权威党史编纂（可引用）",
+    "memorial": "纪念馆研究文章",
+    "memoir": "亲历回忆（回忆性质，须标注）",
+    "scholarship": "学术研究（方法论参考）",
+    "teaching_fabrication": "教学拟制（为教学设计的合理推断，不是史料）"
+  },
+  "sources_index": [
+    { "id": "S01", "in_baseline": true },
+    { "id": "S02", "in_baseline": true },
+    { "id": "S03", "in_baseline": true },
+    { "id": "S04", "in_baseline": true },
+    { "id": "S05", "in_baseline": true },
+    { "id": "S06", "in_baseline": true },
+    { "id": "S07", "in_baseline": true },
+    { "id": "U-01", "in_baseline": false, "name": "中国军网（2026）：中央档案馆档案资料保管部桂腾飞讲述四渡赤水四份部署电报", "url": "https://www.81.mil.cn/yljnt_208627/lsda_208656/16491667.html", "usage": "3月20日17时四渡部署电报原文引述与第五军团后卫任务；一渡/二渡/三渡部署时间", "grade": "primary_published", "note": "中央档案馆馆藏电报的权威转述与局部原文引述，非手稿原件全文" },
+    { "id": "U-02", "in_baseline": false, "name": "《建党以来重要文献选编》第十二册：《朱德关于四渡赤水河的行动部署给各军团的电报》（1935年3月20日）", "url": "https://www.marxists.org/chinese/pdf/ccp/3/12.pdf", "usage": "部署电报公开出版文本（核对中：PDF 下载与逐字比对未完成，待续）", "grade": "primary_published", "note": "公开出版史料汇编文本，非手稿原件" },
+    { "id": "U-03", "in_baseline": false, "name": "中央党史和文献研究院长征时间线", "url": "https://www.dswxyjy.org.cn/GB/427277/462086/index.html", "usage": "时间线事实交叉核对（与 S01 同源机构）", "grade": "party_history" },
+    { "id": "T-04", "in_baseline": false, "name": "四渡赤水纪念馆：《四渡赤水中的无线电技术侦察》（2019）", "url": "https://www.sdcs1935.com/html/yanjiu/sdcs/201901/0f99e5cb8040ad58.shtml", "usage": "军委二局侦察", "grade": "memorial" },
+    { "id": "T-05", "in_baseline": false, "name": "共产党员网：《军委情报二局与“四渡赤水出奇兵”》（2012）", "url": "https://news.12371.cn/2012/12/26/ARTI1356504611360315.shtml", "usage": "二局侦听与冒用电令（发生于南渡乌江前后）；国民党军情报手段=空侦+地方政府报告", "grade": "party_history" },
+    { "id": "T-06", "in_baseline": false, "name": "国家保密局：《四渡赤水与保密工作》（2017）", "url": "https://www.gjbmj.gov.cn/n1/2017/0228/c409093-29114003.html", "usage": "红军截获蒋介石古蔺地区“聚歼”电报", "grade": "party_history" },
+    { "id": "T-07", "in_baseline": false, "name": "《蒋介石日记视角下的四渡赤水》", "url": "待补充出处", "usage": "统帅视角事后回顾", "grade": "memoir" },
+    { "id": "T-02", "in_baseline": false, "name": "《追寻四渡赤水》：工兵连连长王耀南回忆", "url": "待补充纸质书定位", "usage": "渡河细节与群众支援", "grade": "memoir" }
+  ],
+  "events": [
+    {
+      "id": "E1",
+      "date_label": "1935年3月16日—17日",
+      "title": "第三次渡赤水河（西进，公开行动）",
+      "baseline_refs": ["H-01", "ev_third_crossing"],
+      "time_lock": "1935-03-17",
+      "info": {
+        "soldier": [
+          { "id": "P-E1-S-1", "text": "本部队夜间自茅台及附近地区西渡赤水河：行军疲惫、河水冰冷，渡船与浮桥并用", "grade": "memoir", "ref": "T-02/H-01", "certainty": "渡河为年表事实；现场细节为回忆录示意", "review_status": "待核对" },
+          { "id": "P-E1-S-2", "text": "工兵架桥、沿岸群众送门板船板支援渡河", "grade": "memoir", "ref": "T-02", "certainty": "回忆录普遍记述", "review_status": "待核对" },
+          { "id": "P-E1-S-3", "text": "不知道全军下一步总意图，只按本部行军命令行动", "grade": "teaching_fabrication", "ref": "D-01", "certainty": "教学设定：以军委电报的行文对象与逐级传达链为依据，无史料直接记载个别战士知情状态", "review_status": "教学设定" }
+        ],
+        "commander": [
+          { "id": "P-E1-C-1", "text": "3月16日18时三渡部署发出：“我野战军决于今十六晚和明十七日十二时以前，由茅台附近全部渡过赤水河西岸，寻求新的机动”", "grade": "primary_published", "ref": "U-01/H-01", "certainty": "中央档案馆讲述人引述的部署原文", "review_status": "已核对（U-01 原文引述）" },
+          { "id": "P-E1-C-2", "text": "掌握二局侦获的敌军调动情报；二局侦察贯穿四渡全程", "grade": "memorial", "ref": "T-04/T-05", "certainty": "二局活动为权威记述；逐日情报内容未公开全文", "review_status": "待核对" }
+        ],
+        "kmt_guizhou": [
+          { "id": "P-E1-K1-1", "text": "蒋介石判断红军将再次北渡长江，急调重兵围堵赤水河以西", "grade": "party_history", "ref": "T-06/T-07/U-01", "certainty": "判断为权威记述与日记回顾；原电令档案未公开取得", "review_status": "待核对" }
+        ],
+        "kmt_field": [
+          { "id": "P-E1-K2-1", "text": "川黔各军奉令沿赤水河两岸筑碉堡封锁、向西压迫", "grade": "party_history", "ref": "T-05", "certainty": "部署动向为权威记述，逐部队命令未取得", "review_status": "待核对" }
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "date_label": "1935年3月20日17时",
+      "title": "四渡赤水河行动部署发出（秘密企图）",
+      "baseline_refs": ["H-02", "H-03", "ev_deployment"],
+      "time_lock": "1935-03-20",
+      "info": {
+        "soldier": [
+          { "id": "P-E2-S-1", "text": "未接收过这份军委电报；当夜只接到本部逐级转达的行军命令", "grade": "teaching_fabrication", "ref": "D-01", "certainty": "教学设定：电报为“朱德致各军团”文件，经军团→师→团逐级转译，无史料记载个别战士知情状态", "review_status": "教学设定" },
+          { "id": "P-E2-S-2", "text": "接到“折而向东、准备再次渡河”的命令后，能感觉到与三天前西进方向相反的反常", "grade": "teaching_fabrication", "ref": "D-01/H-03", "certainty": "教学设定：方向反常为事实（H-01 与 H-03 对比），反常感为教学设计", "review_status": "教学设定" }
+        ],
+        "commander": [
+          { "id": "P-E2-C-1", "text": "四渡部署电报（朱德致各军团，20日17时）：“我野战军决秘密、迅速、坚决出敌不备折而东向，限二十一日夜由二郎滩至林滩地段渡过赤水东岸，寻求机动”", "grade": "primary_published", "ref": "U-01/H-02/H-03", "certainty": "中央档案馆讲述人引述；与 S02 版（“秘密、迅速地折而东向，拟于21日夜…渡至赤水东岸”）存在措辞差异，两版均为转述——版本裁定待教师", "review_status": "已核对（两版对照登记，见修订记录 R-03）" },
+          { "id": "P-E2-C-2", "text": "第五军团任务原文：迟滞并吸引郭敌（川军郭勋祺部）向古蔺前进、争取渡河时间，以两河口、大村、鱼洞沟、太平渡为后方交通线，21日晚转太平渡，22日上午继续渡河", "grade": "primary_published", "ref": "U-01", "certainty": "原文引述（U-01 讲述人逐字引述）", "review_status": "已核对（U-01 原文引述）" },
+          { "id": "P-E2-C-3", "text": "部署的情报背景：此前红军截获蒋介石将围歼红军于古蔺地区的电报，须抢在合围形成前东返", "grade": "party_history", "ref": "T-06", "certainty": "截获事实为权威记述，电文细节未全文公开", "review_status": "待核对" }
+        ],
+        "kmt_guizhou": [
+          { "id": "P-E2-K1-1", "text": "蒋介石及“追剿”总部仍按“聚歼红军于古蔺地区”的既定方案部署；3月20日当天对红军东返企图无察觉的档案记载", "grade": "teaching_fabrication", "ref": "T-06/T-05", "certainty": "既定方案为权威记述；“无察觉”由行动结果（E4）反推+当日侦获档案缺失，未发现相反史料", "review_status": "待核对" }
+        ],
+        "kmt_field": [
+          { "id": "P-E2-K2-1", "text": "郭勋祺部向西压迫，正被红五军团迟滞吸引于古蔺方向——其对本部被用作“争取渡河时间”的筹码并无档案记载的知情状态", "grade": "teaching_fabrication", "ref": "U-01/D-01", "certainty": "郭部被迟滞为部署意图（U-01）；其知情状态无档案——资料缺失，不作填充", "review_status": "教学设定+资料缺失" }
+        ]
+      }
+    },
+    {
+      "id": "E3",
+      "date_label": "1935年3月21日夜—22日",
+      "title": "第四次渡赤水河（东返执行）",
+      "baseline_refs": ["H-04", "ev_fourth_crossing"],
+      "time_lock": "1935-03-22",
+      "info": {
+        "soldier": [
+          { "id": "P-E3-S-1", "text": "本部队自二郎滩、太平渡等渡口夜间东渡：灯火管制、渡口拥挤、渡船浮桥并用", "grade": "memoir", "ref": "T-02/H-04", "certainty": "渡河为年表事实；现场细节为回忆录示意", "review_status": "待核对" },
+          { "id": "P-E3-S-2", "text": "对普通战士而言这只是又一次奉命渡河；对“四渡”的全局意义无从知晓", "grade": "teaching_fabrication", "ref": "D-01/H-04", "certainty": "教学设定", "review_status": "教学设定" }
+        ],
+        "commander": [
+          { "id": "P-E3-C-1", "text": "主力以隐蔽神速动作从二郎滩、九溪口、太平渡东渡赤水河；五军团按部署于22日上午完成后卫渡河", "grade": "primary_published", "ref": "U-01/H-04", "certainty": "U-01 明确含九溪口渡口；年表口径为“二郎滩、太平渡等地”，“等地”包含九溪口", "review_status": "已核对（U-01）" },
+          { "id": "P-E3-C-2", "text": "五军团此前按部署迟滞郭勋祺部、争取了渡河时间", "grade": "primary_published", "ref": "U-01", "certainty": "部署意图原文（U-01）；迟滞效果为记述", "review_status": "已核对（U-01）" }
+        ],
+        "kmt_guizhou": [
+          { "id": "P-E3-K1-1", "text": "21日夜至22日，空侦与地方报告未及时拼出“红军已全部东渡”的图景；围歼方案继续基于红军在西的判断", "grade": "teaching_fabrication", "ref": "T-05（手段）+E4结果反推", "certainty": "教学设定：当日具体侦获与上报内容无原始档案", "review_status": "教学设定+资料缺失" }
+        ],
+        "kmt_field": [
+          { "id": "P-E3-K2-1", "text": "周浑元、吴奇伟纵队与川黔各军仍按西向围歼方案行动，未在21—22日实施东岸拦截", "grade": "party_history", "ref": "T-05/H-04", "certainty": "红军东渡未遇拦截为行动事实；各部当日具体位置与命令未取得档案", "review_status": "待核对" }
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "date_label": "1935年3月22日之后",
+      "title": "东渡成功·追击扑空（结果对照）",
+      "baseline_refs": ["H-04", "S01"],
+      "time_lock": "1935-03-23",
+      "info": {
+        "soldier": [
+          { "id": "P-E4-S-1", "text": "脱离追兵范围，沿岸群众接应与支援的体验持续", "grade": "memoir", "ref": "T-02", "certainty": "回忆录普遍记述", "review_status": "待核对" }
+        ],
+        "commander": [
+          { "id": "P-E4-C-1", "text": "全军东渡成功、跳出合围圈。下一阶段的行动部署属于后续事件（本推演在 E5 单独呈现，此处不提前展开）", "grade": "party_history", "ref": "S01/H-04", "certainty": "年表事实", "review_status": "已核对（基线）" }
+        ],
+        "kmt_guizhou": [
+          { "id": "P-E4-K1-1", "text": "发现红军已东渡赤水，“聚歼于古蔺地区”方案落空；蒋介石再作新的围堵部署", "grade": "party_history", "ref": "T-05/T-07", "certainty": "结果为权威记述；蒋氏反应细节见日记回顾（事后记录，须标注）", "review_status": "待核对" }
+        ],
+        "kmt_field": [
+          { "id": "P-E4-K2-1", "text": "各追剿纵队向西方向扑空，重新受领任务", "grade": "party_history", "ref": "T-05", "certainty": "扑空为结果事实；各部受领细节未取得", "review_status": "待核对" }
+        ]
+      }
+    },
+    {
+      "id": "E5",
+      "date_label": "1935年3月下旬—3月31日（独立建模，超出第一关核心时间窗 3.16—3.22）",
+      "title": "南渡乌江（含冒用电令调敌——与南渡乌江行动关联）",
+      "baseline_refs": ["H-06", "S01"],
+      "time_lock": "1935-03-31",
+      "info": {
+        "soldier": [
+          { "id": "P-E5-S-1", "text": "急行军南下、突破封锁并南渡乌江——对普通战士仍是奉命行动", "grade": "party_history", "ref": "S01/H-06", "certainty": "年表事实；细节未展开", "review_status": "已核对（基线）" }
+        ],
+        "commander": [
+          { "id": "P-E5-C-1", "text": "南渡乌江阶段：红军南下时周浑元、吴奇伟两纵队主力跟追；军委依据二局侦获的敌情，以红军电台冒用蒋介石名义发假电令，令两纵队改变南下追击路线", "grade": "party_history", "ref": "T-05", "certainty": "权威记述；发生于南渡乌江阶段，不是3月21—22日四渡的直接原因（见修订记录 R-01）", "review_status": "待核对" },
+          { "id": "P-E5-C-2", "text": "3月31日中央红军主力南渡乌江", "grade": "party_history", "ref": "S01/H-06", "certainty": "年表事实", "review_status": "已核对（基线）" }
+        ],
+        "kmt_guizhou": [
+          { "id": "P-E5-K1-1", "text": "红军佯攻贵阳，蒋介石急调滇军来援；敌军向贵阳以东开进时，红军乘虚向云南疾进", "grade": "party_history", "ref": "U-01/T-05", "certainty": "权威记述", "review_status": "待核对" }
+        ],
+        "kmt_field": [
+          { "id": "P-E5-K2-1", "text": "周浑元、吴奇伟纵队按假电令改变追击路线——接令时未识破为冒用（接令后反应无档案记载，不作填充）", "grade": "party_history", "ref": "T-05", "certainty": "被调动为权威记述；识破与否无档案——资料缺失", "review_status": "待核对" }
+        ]
+      }
+    }
+  ],
+  "teaching_assumption_refs": {
+    "D-01": "依据：军委级电报（朱德致各军团）经军团→师→团逐级转译下达，普通战士接收本部命令；未发现记载个别战士直接知晓军委电报全文的史料。此为基于编制与传达链的教学设定，不是史料断言。"
+  },
+  "reflection_questions": [
+    { "id": "Q-P1", "text": "比较三个视角在 E2 的信息差：同一天，战士、指挥员、国民党军各知道什么？请各引用至少一个编号（S/T/U/D）。", "requires": "multi_view" },
+    { "id": "Q-P2", "text": "指出本表中至少一处“当时无法确定”的事实，并说明系统是如何标注它的（资料缺失/教学设定/事后记录）。", "requires": "uncertainty" },
+    { "id": "Q-P3", "text": "用史料编号解释一个行动判断：为什么部署要求“秘密、迅速、坚决出敌不备”？其信息依据是什么？", "requires": "evidence" },
+    { "id": "Q-P4", "text": "区分三类内容：历史事实（年表/电报）、后人解释（回忆录/研究）、教学拟制（D-01）。各举一例并给出编号。", "requires": "grading" }
+  ],
+  "uncertainty_policy": "三种显式状态：史料支持（grade+ref）/ 教学拟制（grade=teaching_fabrication+D-xx依据）/ 资料缺失（certainty含“资料缺失”，文本不填充推断）。禁止虚构内心活动与对话；禁止把出版文本表述为手稿原件。"
+}
