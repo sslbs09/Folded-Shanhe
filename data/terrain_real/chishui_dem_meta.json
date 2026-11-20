@@ -1,0 +1,23 @@
+{
+ "bbox_west": 105.85,
+ "bbox_east": 106.45,
+ "bbox_north": 28.35,
+ "bbox_south": 27.65,
+ "zoom": 12,
+ "tile_cols": 8,
+ "tile_rows": 10,
+ "tile_px": 256,
+ "source": "AWS Terrain Tiles (Mapzen terrarium) — Elevation-Tiles-Prod 公开数据集（Copernicus DEM/SRTM 混合源）",
+ "license": "AWS Open Data 公开许可；用于真实地理关系的地形基础",
+ "elevation_formula": "m = (R*256 + G + B/256) - 32768",
+ "honesty_note": "真实DEM地形基础；不含1935年道路/植被；渡口坐标为乡镇级近似、待审图权威地图核准；历史地名与行动路线核对以文献为准",
+ "crossings_town_level": [
+  {"id": "maotai", "name": "茅台", "lon": 106.203, "lat": 27.793, "ref": "H-01 三渡渡口（乡镇级近似坐标）"},
+  {"id": "erlangtan", "name": "二郎滩", "lon": 106.057, "lat": 28.027, "ref": "H-03/H-04（乡镇级近似坐标）"},
+  {"id": "taipingdu", "name": "太平渡", "lon": 106.047, "lat": 28.108, "ref": "H-04（乡镇级近似坐标）"},
+  {"id": "jiuxikou", "name": "九溪口", "lon": 106.09, "lat": 28.06, "ref": "H-05/S04（乡镇级近似坐标）"}
+ ],
+ "pending": [
+  {"id": "lintan", "name": "林滩（别名淋滩）", "reason": "无已核准坐标——按基线约束不放置标记，显示为待核"}
+ ]
+}
