@@ -285,7 +285,10 @@ func _build_markers() -> void:
 		area.collision_mask = 0
 		var cs := CollisionShape3D.new()
 		var sph := SphereShape3D.new()
-		sph.radius = 0.06
+		# v0.2.2 (P1)：命中球 0.06→0.14m。0.06m 在 200% DPI 窗口仅约 20px，真人鼠标极难命中。
+		# 只扩大交互碰撞，不改变针柱/光柱/标签视觉与地形；相邻标记最近间距约 0.23m，
+		# 0.28m 直径轻微重叠时 intersect_ray 命中最近者，定位结果仍正确。
+		sph.radius = 0.14
 		cs.shape = sph
 		cs.position = Vector3(0, 0.03, 0)
 		area.add_child(cs)
