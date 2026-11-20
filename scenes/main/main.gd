@@ -720,8 +720,8 @@ func _run_autotest() -> void:
 	var pv_diff_ok := true
 	var pv_all_views := true
 	var e2_info: Dictionary = {}
-	for ev in pv.get("events", []):
-		if str(ev.get("id", "")) == "E2":
+	for pvev in pv.get("events", []):
+		if str(pvev.get("id", "")) == "E2":
 			e2_info = ev.get("info", {})
 	if e2_info.size() != pv.get("perspectives", []).size():
 		pv_all_views = false
@@ -751,9 +751,9 @@ func _run_autotest() -> void:
 		elif s.find("分级非法") >= 0: grade_bad += 1
 		elif s.find("无法定位") >= 0: ref_bad += 1
 	var missing_exists := false
-	for ev in pv.get("events", []):
-		for pid in ev.get("info", {}):
-			for it in ev.get("info", {})[pid]:
+	for pvev in pv.get("events", []):
+		for pid in pvev.get("info", {}):
+			for it in pvev.get("info", {})[pid]:
 				if str(it.get("certainty", "")).find("资料缺失") >= 0:
 					missing_exists = true
 	if pv_problems.is_empty() and missing_exists:
