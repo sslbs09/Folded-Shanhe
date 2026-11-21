@@ -17,6 +17,9 @@ signal judgment_submitted(rec: Dictionary)
 signal reveal_requested()
 signal exit_requested()
 signal location_focused(lid: String)
+signal location_requested(lid: String)
+signal node_requested(nid: String)
+signal export_requested()
 
 const GOUBA_JSON := "res://data/prototype/gouba_meeting.json"
 const PORTRAIT_JSON := "res://data/prototype/portraits_gouba.json"
@@ -82,6 +85,10 @@ var ct_missing: LineEdit
 var ct_stance_buttons: Dictionary = {}
 var ct_reveal_btn: Button
 var ct_plan_btn: Button
+var node_row: HFlowContainer
+var node_buttons: Dictionary = {}
+var _node_list: Array = []
+var _nodes_revealed := false
 var plan_mode := false
 var ct_judge_btn: Button
 
@@ -183,7 +190,7 @@ func _build_room() -> void:
 	var fill := OmniLight3D.new()
 	fill.name = "RoomFill"
 	fill.light_color = Color(1.0, 0.90, 0.74)
-	fill.light_energy = 1.5
+	fill.light_energy = 2.0
 	fill.omni_range = 9.0
 	fill.position = Vector3(0, 2.5, 1.6)
 	fill.shadow_enabled = false
@@ -194,7 +201,7 @@ func _build_room() -> void:
 	e.background_color = Color(0.06, 0.055, 0.05)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.55, 0.50, 0.42)
-	e.ambient_light_energy = 0.55
+	e.ambient_light_energy = 0.75
 	env.environment = e
 	add_child(env)
 	var key := SpotLight3D.new()
@@ -248,7 +255,7 @@ func _build_sandbox() -> void:
 	sandbox.location_pressed.connect(_on_sandbox_location)
 	add_child(sandbox)
 
-func _on_sandbox_location(lid: String) -> void:
+func _on_sandbox_location(lid: String, enter_obs: bool = true) -> void:
 	var span := 14.0 if lid != "gouba" else 10.0
 	sandbox.focus_on(lid, span)
 	focus_lid = lid
@@ -256,6 +263,8 @@ func _on_sandbox_location(lid: String) -> void:
 	LearningRecord.log_event("v12_sandbox_focus", {"location": lid, "source": "sandbox_click"})
 	# 沙盘点击与史料联动：面板 B 显示该地点的史料索引说明
 	_show_location_evidence(lid)
+	if enter_obs:
+		location_requested.emit(lid)
 
 func _show_location_evidence(lid: String) -> void:
 	var loc := {}
@@ -370,14 +379,14 @@ func _build_panels() -> void:
 	# A：左，人物与当前发言
 	panel_speaker = SpatialPanel.new()
 	panel_speaker.name = "PanelSpeaker"
-	panel_speaker.position = Vector3(-1.05, 1.50, 0.35)
+	panel_speaker.position = Vector3(-1.30, 1.50, -1.80)
 	add_child(panel_speaker)
-	var va := _panel_root(panel_speaker, Vector2i(640, 460), Vector2(0.80, 0.62), "与会人物 ｜ 当前发言")
+	var va := _panel_root(panel_speaker, Vector2i(760, 540), Vector2(1.05, 0.75), "与会人物 ｜ 当前发言")
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 14)
 	va.add_child(top)
 	sp_portrait = TextureRect.new()
-	sp_portrait.custom_minimum_size = Vector2(150, 200)
+	sp_portrait.custom_minimum_size = Vector2(140, 186)
 	sp_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	sp_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	top.add_child(sp_portrait)
@@ -389,7 +398,7 @@ func _build_panels() -> void:
 	meta.add_child(sp_name)
 	sp_stance = _label("", 20, Color(0.86, 0.72, 0.46), true)
 	meta.add_child(sp_stance)
-	meta.add_child(_label("肖像：Wikimedia Commons 公版；非 1935 现场照（见人物档案）", 14, C_MUTED, true))
+	meta.add_child(_label("公版肖像；非 1935 现场照", 13, C_MUTED, true))
 	sp_text = _rich(20)
 	sp_text.custom_minimum_size = Vector2(0, 132)
 	sp_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -401,9 +410,9 @@ func _build_panels() -> void:
 	# B：右，史料/观点/地点
 	panel_evidence = SpatialPanel.new()
 	panel_evidence.name = "PanelEvidence"
-	panel_evidence.position = Vector3(1.18, 1.50, 0.35)
+	panel_evidence.position = Vector3(1.30, 1.50, -1.80)
 	add_child(panel_evidence)
-	var vb := _panel_root(panel_evidence, Vector2i(680, 520), Vector2(0.82, 0.63), "史料与观点")
+	var vb := _panel_root(panel_evidence, Vector2i(720, 520), Vector2(1.05, 0.75), "史料与观点")
 	ev_title = _label("史料依据", 24, C_GOLD, true)
 	vb.add_child(ev_title)
 	ev_buttons = HFlowContainer.new()
@@ -416,20 +425,28 @@ func _build_panels() -> void:
 	# C：桌前上方，节拍与判断
 	panel_control = SpatialPanel.new()
 	panel_control.name = "PanelControl"
-	panel_control.position = Vector3(-1.05, 0.98, 0.42)
+	panel_control.position = Vector3(1.30, 0.80, -1.80)
 	add_child(panel_control)
-	var vc := _panel_root(panel_control, Vector2i(820, 260), Vector2(0.86, 0.28), "")
+	var vc := _panel_root(panel_control, Vector2i(960, 400), Vector2(1.00, 0.40), "")
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	vc.add_child(head)
-	ct_beat = _label("节拍 1 / 9", 18, C_GOLD, false)
+	ct_beat = _label("节拍 1 / 9", 17, C_GOLD, false)
 	head.add_child(ct_beat)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(spacer)
-	head.add_child(_btn("← 上一拍", 15, func() -> void: set_beat(current_beat - 1, true)))
-	head.add_child(_btn("下一拍 →", 15, func() -> void: set_beat(current_beat + 1, true)))
-	head.add_child(_btn("返回全局沙盘", 15, func() -> void: exit_requested.emit()))
+	head.add_child(_btn("← 上一拍", 14, func() -> void: set_beat(current_beat - 1, true)))
+	head.add_child(_btn("下一拍 →", 14, func() -> void: set_beat(current_beat + 1, true)))
+	var obs_btn := _btn("展开局部地形", 14, func() -> void:
+		if focus_lid != "": location_requested.emit(focus_lid))
+	head.add_child(obs_btn)
+	head.add_child(_btn("结束并导出", 14, func() -> void: export_requested.emit()))
+	# 桌边时间轴：7 个历史节点（锁定状态由总控下发）
+	node_row = HFlowContainer.new()
+	node_row.add_theme_constant_override("h_separation", 4)
+	node_row.add_theme_constant_override("v_separation", 3)
+	vc.add_child(node_row)
 	var ops := HFlowContainer.new()
 	ops.add_theme_constant_override("h_separation", 5)
 	ops.add_theme_constant_override("v_separation", 3)
@@ -440,42 +457,42 @@ func _build_panels() -> void:
 		b2.text = str(pair[0])
 		b2.toggle_mode = true
 		b2.button_group = group
-		b2.add_theme_font_size_override("font_size", 15)
-		b2.custom_minimum_size = Vector2(96, 28)
+		b2.add_theme_font_size_override("font_size", 14)
+		b2.custom_minimum_size = Vector2(88, 26)
 		var key := str(pair[1])
 		b2.pressed.connect(func() -> void: pending_stance = key)
 		ops.add_child(b2)
 		ct_stance_buttons[key] = b2
-	ct_judge_btn = _btn("提交判断", 15, _submit_judgment)
-	ct_judge_btn.custom_minimum_size = Vector2(88, 28)
+	ct_judge_btn = _btn("提交判断", 14, _submit_judgment)
+	ct_judge_btn.custom_minimum_size = Vector2(84, 26)
 	ops.add_child(ct_judge_btn)
-	ct_reveal_btn = _btn("揭示 3/11 之后", 15, _reveal)
-	ct_reveal_btn.custom_minimum_size = Vector2(128, 28)
+	ct_reveal_btn = _btn("揭示 3/11 之后", 14, _reveal)
+	ct_reveal_btn.custom_minimum_size = Vector2(120, 26)
 	ct_reveal_btn.visible = false
 	ops.add_child(ct_reveal_btn)
-	ct_plan_btn = _btn("画推演线", 15, _toggle_plan)
-	ct_plan_btn.custom_minimum_size = Vector2(92, 28)
+	ct_plan_btn = _btn("画推演线", 14, _toggle_plan)
+	ct_plan_btn.custom_minimum_size = Vector2(86, 26)
 	ops.add_child(ct_plan_btn)
-	ops.add_child(_btn("清除推演", 15, _clear_plan))
+	ops.add_child(_btn("清除推演", 14, _clear_plan))
 	var jrow := HBoxContainer.new()
 	jrow.add_theme_constant_override("separation", 6)
 	vc.add_child(jrow)
 	ct_reason = LineEdit.new()
 	ct_reason.placeholder_text = "判断理由（可写 GX 编号）"
-	ct_reason.add_theme_font_size_override("font_size", 15)
+	ct_reason.add_theme_font_size_override("font_size", 14)
 	ct_reason.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jrow.add_child(ct_reason)
 	ct_missing = LineEdit.new()
 	ct_missing.placeholder_text = "还缺什么信息"
-	ct_missing.add_theme_font_size_override("font_size", 15)
+	ct_missing.add_theme_font_size_override("font_size", 14)
 	ct_missing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jrow.add_child(ct_missing)
-	ct_status = _label("", 13, C_MUTED, true)
+	ct_status = _label("", 12, C_MUTED, true)
 	vc.add_child(ct_status)
 	# 面板朝向玩家（世界锁定，不随头部转动）
-	_face_player(panel_speaker, Vector3(1.02, 1.5, 2.05))
-	_face_player(panel_evidence, Vector3(1.02, 1.5, 2.05))
-	_face_player(panel_control, Vector3(1.02, 1.5, 2.05))
+	_face_player(panel_speaker, Vector3(0.0, 1.5, 0.12))
+	_face_player(panel_evidence, Vector3(0.0, 1.5, 0.12))
+	_face_player(panel_control, Vector3(0.0, 1.5, 0.12))
 
 
 func _face_player(p: Node3D, target: Vector3) -> void:
@@ -493,10 +510,10 @@ func _face_player(p: Node3D, target: Vector3) -> void:
 func _build_camera() -> void:
 	cam = Camera3D.new()
 	cam.name = "PreviewCamera"
-	cam.fov = 72.0
-	cam.position = Vector3(1.05, 1.55, 2.05)
+	cam.fov = 80.0
+	cam.position = Vector3(0.0, 1.56, 0.12)
 	add_child(cam)
-	cam.look_at(Vector3(-0.05, 0.90, HALL_CENTER_Z), Vector3.UP)
+	cam.look_at(Vector3(0.0, 0.86, -1.40), Vector3.UP)
 	cam.make_current()
 
 # ---------------------------------------------------------------- Beat 状态
@@ -552,7 +569,7 @@ func _update_speaker(b: Dictionary) -> void:
 		line = str(((b.get("lines", []) as Array)[0] as Dictionary).get("text", ""))
 	var txt := "[b]%s[/b]\n" % str(b.get("title", ""))
 	txt += "[color=#b9a77f]%s[/color]\n\n" % str(b.get("question", ""))
-	txt += "%s" % _ellipsis(line, 130)
+	txt += "[font_size=18]%s[/font_size]" % _ellipsis(line, 110)
 	sp_text.text = txt
 	# 地名 chips：从本拍文本抽取
 	for c in sp_chips.get_children():
@@ -563,7 +580,7 @@ func _update_speaker(b: Dictionary) -> void:
 		var name := str(k)
 		if _beat_text(b).find(name) >= 0:
 			var lid := str(aliases[k])
-			var btn := _btn("◇ " + _display_name(lid, name), 17, func() -> void: _on_sandbox_location(lid))
+			var btn := _btn("◇ " + _display_name(lid, name), 17, func() -> void: _on_sandbox_location(lid, false))
 			btn.custom_minimum_size = Vector2(0, 30)
 			sp_chips.add_child(btn)
 
@@ -652,6 +669,39 @@ func _focus_sandbox_for_beat(b: Dictionary) -> void:
 	var span := 14.0 if lid != "gouba" else 10.0
 	sandbox.focus_on(lid, span)
 	focus_lid = lid
+
+## 总控下发 7 个节点与解锁状态，重建桌边时间轴
+func configure_nodes(list: Array, revealed_state: bool) -> void:
+	_node_list = list
+	_nodes_revealed = revealed_state
+	if node_row == null:
+		return
+	for c in node_row.get_children():
+		c.queue_free()
+	node_buttons.clear()
+	for n in list:
+		var node := n as Dictionary
+		var nid := str(node.get("id", ""))
+		var locked: bool = str(node.get("status", "")) == "gated" and not revealed_state
+		var b := Button.new()
+		b.text = "%d %s%s" % [int(node.get("order", 0)), _short(str(node.get("title", "")), 6),
+			" [锁]" if locked else ""]
+		b.disabled = locked
+		b.add_theme_font_size_override("font_size", 13)
+		b.custom_minimum_size = Vector2(0, 24)
+		b.tooltip_text = str(node.get("date_label", ""))
+		b.pressed.connect(func() -> void: node_requested.emit(nid))
+		node_row.add_child(b)
+		node_buttons[nid] = b
+	if ct_status != null and ct_status.text == "":
+		ct_status.text = "桌边沙盘：点地点看局部地形；节点 4 为本次会议，其余按时间门禁解锁。"
+
+func set_status(text: String) -> void:
+	if ct_status != null:
+		ct_status.text = text
+
+func _short(s: String, n: int) -> String:
+	return s if s.length() <= n else s.substr(0, n - 1) + "…"
 
 # ---------------------------------------------------------------- 判断
 

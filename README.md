@@ -51,7 +51,8 @@ Godot_v4.7.2-stable_win64_console.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --sc
 Godot_v4.7.2-stable_win64_console.exe --path . --scene res://scenes/xr/long_march_xr.tscn --xr-mode on
 ```
 
-说明：`docs/V12_完整体验.md`（流程/空间面板/沙盘/门禁/测试/待办）。
+说明：`docs/V12_完整体验.md`（V12 流程/空间面板/沙盘/门禁）与
+`docs/V13_会议室主场景纠偏.md`（V13：**启动即历史会议室**，桌上沙盘为主，全局地形改为战役观察模式）。
 Windows 演示包：`builds/LongMarchV12/`（桌面）与 `builds/LongMarchV12_XR/`（XR 入口），由 `tools/export_windows.ps1` 生成。
 
 ### 苟坝会议推演原型（路线调整，独立场景）

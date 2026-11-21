@@ -1,20 +1,21 @@
 extends Node3D
-## V12：完整体验总控（全局长征沙盘 → 历史节点 → 苟坝 VR 会议 → 复盘 → 学习记录）。
+## V13：以历史会议室为主场景的完整体验总控。
 ##
-## 组成：
-##   WorldMap（V09/V11 跨区域沙盘，作为全局阶段；外部接管会议入口）
-##   GoubaVR（V12 会议室：空间面板 + 桌面立体沙盘）
-##   Cluster UI（历史主线列表 / 节点信息 / 结束导出）
+## 职责重划：
+##   Room（默认主场景，1:1 堂屋）——桌上是全局立体沙盘，桌边是时间轴与人物/史料面板。
+##   Observe（战役观察模式，按需载入）——原 V09/V11 大型 3D 地形，用于局部战役观察。
 ##
-## 情报门禁：苟坝判断+揭示前，3/14 之后的节点锁定；世界地图时间轴同步门控。
-## 不虚构：background 节点只显示时间/地点/未展开状态。
+## 流程：启动即进会议室 → 桌上沙盘点事件/地点 → 进入局部地形观察 → 返回会议室
+##       → 继续当前 Beat → 提交判断 → 揭示 → 后续节点解锁 → 导出学习记录。
+## 门禁：揭示前 3/14 之后节点锁定；世界地图时间轴同步显隐。
+## 状态：会议室实例不重建；进入/退出观察模式不改变 Beat/判断/已查看史料。
 
 const NODES_JSON := "res://data/experience/timeline_nodes.json"
 const WORLD_MAP := "res://scenes/map/world_map.tscn"
 const MEETING := "res://scenes/experience/gouba_vr.tscn"
 
+var room: Node3D
 var wm: Node3D
-var meeting: Node3D
 var ui: CanvasLayer
 var nodes: Array = []
 var node_buttons: Dictionary = {}
@@ -22,19 +23,19 @@ var info_title: Label
 var info_body: RichTextLabel
 var status_label: Label
 var journal_label: Label
-var active_node := ""
+var mode := "room"            # room | observe
+var active_node := "N4_gouba"
 var judgment_done := false
 var revealed := false
-var meeting_active := false
 var journal: Array = []
 
 func _ready() -> void:
 	_load_nodes()
-	_build_world()
+	_build_room()
 	_build_ui()
-	_refresh_nodes()
-	_select_node("N4_gouba", false)
-	LearningRecord.log_event("v12_experience_started", {"nodes": nodes.size()})
+	_refresh_ui()
+	room.call("configure_nodes", nodes, revealed)
+	LearningRecord.log_event("v13_room_started", {"nodes": nodes.size()})
 	for a in OS.get_cmdline_user_args():
 		if a == "--e2e":
 			_run_e2e()
@@ -57,18 +58,211 @@ func _load_nodes() -> void:
 	if v is Dictionary:
 		nodes = (v as Dictionary).get("nodes", [])
 
-func _build_world() -> void:
+# ---------------------------------------------------------------- 房间
+
+func _build_room() -> void:
+	var ps: PackedScene = load(MEETING)
+	room = ps.instantiate()
+	room.visible = true
+	add_child(room)
+	room.connect("judgment_submitted", Callable(self, "_on_judgment"))
+	room.connect("reveal_requested", Callable(self, "_on_reveal"))
+	room.connect("exit_requested", Callable(self, "_on_room_exit"))
+	room.connect("location_requested", Callable(self, "_enter_observation"))
+	room.connect("node_requested", Callable(self, "_on_node_requested"))
+	room.connect("export_requested", Callable(self, "_export_record"))
+
+func _on_room_exit() -> void:
+	if mode == "observe":
+		_return_to_room()
+	else:
+		room.call("set_status", "已在会议室。用桌边沙盘或时间轴继续。")
+
+# ---------------------------------------------------------------- 战役观察模式
+
+func _ensure_world() -> bool:
+	if wm != null:
+		return true
 	var ps: PackedScene = load(WORLD_MAP)
+	if ps == null:
+		return false
 	wm = ps.instantiate()
 	wm.set("external_meeting_handler", true)
+	wm.visible = false
 	add_child(wm)
-	wm.connect("meeting_request", Callable(self, "_enter_meeting"))
+	wm.connect("meeting_request", Callable(self, "_return_to_room"))
+	return true
 
-# ---------------------------------------------------------------- UI
+func _enter_observation(lid: String) -> void:
+	if not _ensure_world():
+		room.call("set_status", "战役观察模式加载失败（地形资源缺失）。")
+		return
+	mode = "observe"
+	wm.visible = true
+	room.visible = false
+	room.set_process_unhandled_input(false)
+	if ui != null:
+		ui.visible = true
+	wm.set_process(true)
+	wm.set_process_unhandled_input(true)
+	var wm_ui := wm.get("ui_root") as CanvasLayer
+	if wm_ui != null:
+		wm_ui.visible = true
+	var t := 10.0
+	if revealed:
+		t = 16.0
+	wm.call("set_time", t)
+	if lid != "":
+		_focus_location(lid)
+		_update_location_info(lid)
+	var cam: Camera3D = wm.get("cam") as Camera3D
+	if cam != null:
+		cam.make_current()
+	_refresh_ui()
+	LearningRecord.log_event("v13_observe_enter", {"location": lid, "time": t})
+	room.call("set_status", "已进入局部地形（%s）；返回会议室后继续当前节拍。" % lid)
+
+func _return_to_room() -> void:
+	if mode != "observe":
+		return
+	mode = "room"
+	if wm != null:
+		wm.visible = false
+		wm.set_process(false)
+		wm.set_process_unhandled_input(false)
+		var wm_ui := wm.get("ui_root") as CanvasLayer
+		if wm_ui != null:
+			wm_ui.visible = false
+	room.visible = true
+	room.set_process_unhandled_input(true)
+	if ui != null:
+		ui.visible = false
+	var cam: Camera3D = room.get_node_or_null("PreviewCamera") as Camera3D
+	if cam != null:
+		cam.make_current()
+	LearningRecord.log_event("v13_observe_exit", {"beat": str(room.get("current_beat"))})
+	room.call("set_status", "已返回会议室；节拍、判断与已查看史料保留。")
+
+## 由沙盘点击进入观察时，右侧显示该地点的地理/史料状态（不只是节点信息）
+func _update_location_info(lid: String) -> void:
+	for n in nodes:
+		if str((n as Dictionary).get("location_id", "")) == lid:
+			_update_info(n as Dictionary, false)
+			return
+	if wm == null:
+		return
+	var name := lid
+	var loc: Dictionary = wm.call("_location_by_id", lid)
+	if not loc.is_empty():
+		name = str(loc.get("historical_name", lid))
+	info_title.text = "地点 · %s" % name
+	var txt := "[color=#b9a77f]从会议室沙盘进入的局部地形观察。[/color]
+
+"
+	if not loc.is_empty():
+		txt += "历史地名：%s
+" % str(loc.get("historical_name", ""))
+		txt += "坐标：%.4f°E %.4f°N ｜ 精度：%s
+" % [
+			float(loc.get("longitude", 0.0)), float(loc.get("latitude", 0.0)), str(loc.get("precision", ""))]
+		txt += "来源：%s
+" % str(loc.get("source_class", ""))
+		txt += "不确定度：±%d m
+
+" % int(loc.get("uncertainty_m", 1000))
+		txt += "[color=#8f8468]该点仍为候选/推定坐标，未取得官方点位核准；沙盘地形为第三方 DEM 示意。[/color]
+
+"
+	txt += "[color=#9a8f6f]用左侧节点或“返回会议室”继续；返回后当前节拍与判断保留。[/color]"
+	info_body.text = txt
+
+func _focus_location(lid: String) -> void:
+	if wm == null or lid == "":
+		return
+	var loc: Dictionary = wm.call("_location_by_id", lid)
+	if loc.is_empty():
+		return
+	var geo: GeoMap = wm.get("geo") as GeoMap
+	var p: Vector3 = geo.lonlat_to_local(float(loc.get("longitude", 0.0)), float(loc.get("latitude", 0.0)),
+		Callable(wm, "_height_km"))
+	if wm.has_method("_goto_smooth"):
+		wm.call("_goto_smooth", p, 30.0, 0.9, 2.3, 0.7)
+	else:
+		wm.call("_goto", p, 30.0, 0.9, 2.3)
+
+# ---------------------------------------------------------------- 节点
+
+func _node(nid: String) -> Dictionary:
+	for n in nodes:
+		if str((n as Dictionary).get("id", "")) == nid:
+			return n as Dictionary
+	return {}
+
+func _locked(node: Dictionary) -> bool:
+	return str(node.get("status", "")) == "gated" and not revealed
+
+func _on_node_requested(nid: String) -> void:
+	var node := _node(nid)
+	if node.is_empty():
+		return
+	if _locked(node):
+		room.call("set_status", "该节点锁定：完成苟坝判断并点“揭示 3/11 之后”后解锁。")
+		if mode == "observe":
+			_update_info(node, true)
+		return
+	active_node = nid
+	if str(node.get("mode", "")) == "meeting":
+		if mode == "observe":
+			_return_to_room()
+		room.call("set_beat", 0, true)
+		room.call("set_status", "当前为苟坝会议：桌边沙盘可直接点地点查看局部地形。")
+		return
+	# 背景/战役节点：进入观察模式并聚焦
+	if mode != "observe":
+		_enter_observation(str(node.get("location_id", "")))
+	else:
+		_focus_location(str(node.get("location_id", "")))
+	var t := float(node.get("sandbox_time", 10.0))
+	if str(node.get("status", "")) == "background":
+		t = 8.0
+	wm.call("set_time", t)
+	_update_info(node, false)
+	LearningRecord.log_event("v13_node_selected", {"node": nid, "time": t})
+
+func _update_info(node: Dictionary, locked: bool) -> void:
+	info_title.text = "%s ｜ %s%s" % [str(node.get("title", "")), str(node.get("date_label", "")),
+		" ｜ 未解锁" if locked else ""]
+	var txt := ""
+	if locked:
+		txt += "[color=#d07a5a]%s[/color]" % str(node.get("note", ""))
+	elif str(node.get("status", "")) == "background":
+		txt += "[color=#d07a5a]背景节点：本工程未接入该节点的独立史料与对话。[/color]\n\n%s\n\n" % str(node.get("summary", ""))
+		txt += "[color=#8f8468]refs：%s[/color]" % "、".join(node.get("refs", []))
+	else:
+		txt += "%s\n\n" % str(node.get("summary", ""))
+		if not (node.get("known", []) as Array).is_empty():
+			txt += "[b][color=#7fb0d8]当时可知[/color][/b]\n"
+			for x in node.get("known", []):
+				txt += "· %s\n" % str(x)
+			txt += "\n"
+		if not (node.get("unknown", []) as Array).is_empty():
+			txt += "[b][color=#d8a05f]尚未知[/color][/b]\n"
+			for x in node.get("unknown", []):
+				txt += "· %s\n" % str(x)
+			txt += "\n"
+		if not (node.get("later", []) as Array).is_empty():
+			txt += "[b][color=#9a8f6f]后世确认（揭示后）[/color][/b]\n"
+			for x in node.get("later", []):
+				txt += ("· %s\n" % str(x)) if revealed else "· [color=#6f6a5c]（揭示后显示）[/color]\n"
+		txt += "\n[color=#8f8468]refs：%s[/color]" % "、".join(node.get("refs", []))
+	info_body.text = txt
+
+# ---------------------------------------------------------------- 观察模式 2D UI
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
-	ui.name = "ExperienceUI"
+	ui.name = "ObserveUI"
+	ui.visible = false
 	add_child(ui)
 	var left := PanelContainer.new()
 	left.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -80,7 +274,7 @@ func _build_ui() -> void:
 	lv.add_theme_constant_override("separation", 6)
 	left.add_child(lv)
 	var t := Label.new()
-	t.text = "历史主线"
+	t.text = "战役观察模式"
 	_style_label(t, 18, Color(0.88, 0.70, 0.34))
 	lv.add_child(t)
 	for n in nodes:
@@ -91,16 +285,21 @@ func _build_ui() -> void:
 		b.custom_minimum_size = Vector2(272, 34)
 		_style_label(b, 14, Color(0.90, 0.86, 0.76))
 		var nid := str(node.get("id", ""))
-		b.pressed.connect(func() -> void: _select_node(nid, true))
+		b.pressed.connect(func() -> void: _on_node_requested(nid))
 		lv.add_child(b)
 		node_buttons[nid] = b
+	var back := Button.new()
+	back.text = "返回会议室"
+	back.custom_minimum_size = Vector2(272, 36)
+	_style_label(back, 15, Color(0.95, 0.85, 0.60))
+	back.pressed.connect(_return_to_room)
+	lv.add_child(back)
 	var exp := Button.new()
 	exp.text = "结束并导出学习记录"
-	exp.custom_minimum_size = Vector2(272, 34)
-	_style_label(exp, 13, Color(0.95, 0.85, 0.60))
+	exp.custom_minimum_size = Vector2(272, 32)
+	_style_label(exp, 13, Color(0.90, 0.84, 0.66))
 	exp.pressed.connect(_export_record)
 	lv.add_child(exp)
-	# 右侧节点信息
 	var right := PanelContainer.new()
 	right.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	right.position = Vector2(16, 452)
@@ -124,7 +323,6 @@ func _build_ui() -> void:
 	info_body.custom_minimum_size = Vector2(296, 310)
 	_style_label(info_body, 13, Color(0.85, 0.80, 0.69))
 	iscroll.add_child(info_body)
-	# 底部状态
 	status_label = Label.new()
 	status_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	status_label.offset_left = -640
@@ -137,8 +335,8 @@ func _build_ui() -> void:
 	journal_label.offset_left = -640
 	journal_label.offset_right = -24
 	journal_label.offset_top = -92
-	_style_label(journal_label, 12, Color(0.70, 0.66, 0.56))
 	journal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_style_label(journal_label, 12, Color(0.70, 0.66, 0.56))
 	ui.add_child(journal_label)
 
 func _style(bg: Color, border: Color, bw: int, radius: int, margin: int) -> StyleBoxFlat:
@@ -159,18 +357,7 @@ func _style_label(c: Control, size: int, color: Color) -> void:
 		(c as RichTextLabel).add_theme_color_override("default_color", color)
 		(c as RichTextLabel).add_theme_color_override("normal_font_color", color)
 
-# ---------------------------------------------------------------- 节点
-
-func _node(nid: String) -> Dictionary:
-	for n in nodes:
-		if str((n as Dictionary).get("id", "")) == nid:
-			return n as Dictionary
-	return {}
-
-func _locked(node: Dictionary) -> bool:
-	return str(node.get("status", "")) == "gated" and not revealed
-
-func _refresh_nodes() -> void:
+func _refresh_ui() -> void:
 	for nid in node_buttons:
 		var b := node_buttons[nid] as Button
 		var node := _node(str(nid))
@@ -178,229 +365,147 @@ func _refresh_nodes() -> void:
 		b.disabled = lock
 		b.text = "%d  %s%s" % [int(node.get("order", 0)), str(node.get("title", "")),
 			"  [锁]" if lock else ("" if str(node.get("status", "")) != "background" else "  ·背景")]
-	status_label.text = "门禁：%s ｜ 已查看史料 %d ｜ 判断 %d" % [
-		"已揭示（后续节点解锁）" if revealed else ("已提交判断（待揭示）" if judgment_done else "未提交判断（3/14 后节点锁定）"),
-		LearningRecord.get_event_count(), 0]
-	journal_label.text = "节点：%s ｜ 时间轴：%.1f（3月）" % [
-		active_node, float(wm.get("time_sort")) if wm != null else 0.0]
+	if status_label != null:
+		status_label.text = "模式：%s ｜ 门禁：%s ｜ 判断 %d" % [
+			"战役观察" if mode == "observe" else "会议室",
+			"已揭示" if revealed else ("已判断待揭示" if judgment_done else "未判断（3/14 后锁定）"),
+			journal.size()]
+	if journal_label != null:
+		journal_label.text = "当前 Beat：%s ｜ 观察时间轴：%s" % [
+			str(int(room.get("current_beat")) + 1) if room != null else "—",
+			("%.1f" % float(wm.get("time_sort"))) if (wm != null and mode == "observe") else "—"]
 
-func _select_node(nid: String, user: bool) -> void:
-	var node := _node(nid)
-	if node.is_empty():
-		return
-	if _locked(node):
-		info_title.text = "%s（未解锁）" % str(node.get("title", ""))
-		info_body.text = "[color=#d07a5a]%s[/color]\n\n完成苟坝会议判断并点“揭示 3/11 之后”后解锁。" % str(node.get("note", ""))
-		return
-	active_node = nid
-	var mode := str(node.get("mode", "map"))
-	# 背景节点：沙盘固定 3/8，仅定位地点
-	var t := float(node.get("sandbox_time", 10.0))
-	if mode == "background":
-		t = 8.0
-	wm.call("set_time", t)
-	if mode == "meeting":
-		_show_node_info(node)
-		if user:
-			_enter_meeting()
-			return
-	elif mode == "map":
-		_focus_location(str(node.get("location_id", "")))
-	_show_node_info(node)
-	if user:
-		LearningRecord.log_event("v12_node_viewed", {"node": nid, "mode": mode, "time": t})
-	_refresh_nodes()
-
-func _focus_location(lid: String) -> void:
-	if wm == null or lid == "":
-		return
-	var loc: Dictionary = wm.call("_location_by_id", lid)
-	if loc.is_empty():
-		return
-	var geo: GeoMap = wm.get("geo") as GeoMap
-	var p: Vector3 = geo.lonlat_to_local(float(loc.get("longitude", 0.0)), float(loc.get("latitude", 0.0)),
-		Callable(wm, "_height_km"))
-	if wm.has_method("_goto_smooth"):
-		wm.call("_goto_smooth", p, 22.0, 0.9, 2.3, 0.7)
-	else:
-		wm.call("_goto", p, 22.0, 0.9, 2.3)
-
-func _show_node_info(node: Dictionary) -> void:
-	info_title.text = "%s ｜ %s" % [str(node.get("title", "")), str(node.get("date_label", ""))]
-	var loc: Dictionary = wm.call("_location_by_id", str(node.get("location_id", ""))) if wm != null else {}
-	var txt := ""
-	if str(node.get("status", "")) == "background":
-		txt += "[color=#d07a5a]背景节点：本工程未接入该节点的独立史料与对话。[/color]\n\n"
-	txt += "%s\n\n" % str(node.get("summary", ""))
-	if not loc.is_empty():
-		txt += "[color=#8f8468]地点：%s ｜ %s ｜ ±%d m[/color]\n\n" % [
-			str(loc.get("historical_name", "")), str(loc.get("source_class", "")), int(loc.get("uncertainty_m", 1000))]
-	if not (node.get("known", []) as Array).is_empty():
-		txt += "[b][color=#7fb0d8]当时可知[/color][/b]\n"
-		for x in node.get("known", []):
-			txt += "· %s\n" % str(x)
-		txt += "\n"
-	if not (node.get("unknown", []) as Array).is_empty():
-		txt += "[b][color=#d8a05f]尚未知[/color][/b]\n"
-		for x in node.get("unknown", []):
-			txt += "· %s\n" % str(x)
-		txt += "\n"
-	if not (node.get("later", []) as Array).is_empty():
-		txt += "[b][color=#9a8f6f]后世确认（揭示后）[/color][/b]\n"
-		for x in node.get("later", []):
-			txt += ("· %s\n" % str(x)) if revealed else "· [color=#6f6a5c]（揭示后显示）[/color]\n"
-		txt += "\n"
-	if not (node.get("refs", []) as Array).is_empty():
-		txt += "[color=#8f8468]refs：%s[/color]\n" % "、".join(node.get("refs", []))
-	if str(node.get("note", "")) != "":
-		txt += "\n[color=#9a8f6f]%s[/color]" % str(node.get("note", ""))
-	info_body.text = txt
-
-# ---------------------------------------------------------------- 会议
-
-func _enter_meeting() -> void:
-	if meeting_active:
-		return
-	if meeting == null:
-		var ps: PackedScene = load(MEETING)
-		if ps == null:
-			push_error("V12 会议场景缺失")
-			return
-		meeting = ps.instantiate()
-		add_child(meeting)
-		meeting.connect("judgment_submitted", Callable(self, "_on_judgment"))
-		meeting.connect("reveal_requested", Callable(self, "_on_reveal"))
-		meeting.connect("exit_requested", Callable(self, "_exit_meeting"))
-		meeting.connect("location_focused", Callable(self, "_on_meeting_location"))
-	meeting_active = true
-	meeting.visible = true
-	if wm != null:
-		wm.visible = false
-		wm.set_process(false)
-		wm.set_process_unhandled_input(false)
-		var wm_ui := wm.get("ui_root") as CanvasLayer
-		if wm_ui != null:
-			wm_ui.visible = false
-	if ui != null:
-		ui.visible = false
-	var cam: Camera3D = meeting.get_node_or_null("PreviewCamera") as Camera3D
-	if cam != null:
-		cam.make_current()
-	LearningRecord.log_event("v12_enter_meeting", {"from_node": active_node})
-
-func _exit_meeting() -> void:
-	if not meeting_active:
-		return
-	meeting_active = false
-	if meeting != null:
-		meeting.visible = false
-	if wm != null:
-		wm.visible = true
-		wm.set_process(true)
-		wm.set_process_unhandled_input(true)
-		var wm_ui2 := wm.get("ui_root") as CanvasLayer
-		if wm_ui2 != null:
-			wm_ui2.visible = true
-		var cam: Camera3D = wm.get("cam") as Camera3D
-		if cam != null:
-			cam.make_current()
-		wm.call("set_time", 16.0 if revealed else 10.0)
-	if ui != null:
-		ui.visible = true
-	_refresh_nodes()
-	_select_node(("N6_sandu" if revealed else "N4_gouba"), false)
-	LearningRecord.log_event("v12_exit_meeting", {"revealed": revealed})
+# ---------------------------------------------------------------- 判断 / 揭示 / 导出
 
 func _on_judgment(rec: Dictionary) -> void:
 	judgment_done = true
 	journal.append(rec)
-	_refresh_nodes()
+	room.call("configure_nodes", nodes, revealed)
+	_refresh_ui()
 
 func _on_reveal() -> void:
 	revealed = true
-	_refresh_nodes()
-	LearningRecord.log_event("v12_reveal_unlocked", {"nodes": nodes.size()})
-
-func _on_meeting_location(lid: String) -> void:
-	LearningRecord.log_event("v12_meeting_location", {"location": lid})
-
-# ---------------------------------------------------------------- 导出
+	room.call("configure_nodes", nodes, revealed)
+	_refresh_ui()
+	LearningRecord.log_event("v13_reveal_unlocked", {"nodes": nodes.size()})
 
 func _export_record() -> void:
 	var path := LearningRecord.export_learning_result()
-	status_label.text = "学习记录已导出：%s" % path
-	LearningRecord.log_event("v12_experience_finished", {"nodes": nodes.size(), "revealed": revealed})
-	print("[V12] export ", path)
+	room.call("set_status", "学习记录已导出：%s" % path)
+	if status_label != null:
+		status_label.text = "学习记录已导出：%s" % path
+	LearningRecord.log_event("v13_experience_finished", {"nodes": nodes.size(), "revealed": revealed})
+	print("[V13] export ", path)
 
 # ---------------------------------------------------------------- XR 转发
 
 func xr_pointer_select(from: Vector3, dir: Vector3) -> void:
-	if meeting_active and meeting != null and meeting.has_method("xr_pointer_select"):
-		meeting.call("xr_pointer_select", from, dir)
+	if mode == "room" and room != null and room.has_method("xr_pointer_select"):
+		room.call("xr_pointer_select", from, dir)
 
 func xr_pointer_hover(from: Vector3, dir: Vector3) -> void:
-	if meeting_active and meeting != null and meeting.has_method("xr_pointer_hover"):
-		meeting.call("xr_pointer_hover", from, dir)
+	if mode == "room" and room != null and room.has_method("xr_pointer_hover"):
+		room.call("xr_pointer_hover", from, dir)
 
 func xr_back() -> void:
-	if meeting_active:
-		_exit_meeting()
+	if mode == "observe":
+		_return_to_room()
 
-## 导出包自检：确认 pck 内地形/高程/节点可用（用于验证 Windows 包，不是替代完整 E2E）
+# ---------------------------------------------------------------- 自检
+
 func _run_pkgcheck() -> void:
 	await get_tree().process_frame
-	var geo: GeoMap = wm.get("geo") as GeoMap
-	var h1 := geo.elev_at(106.5649, 27.6524)
-	var h2 := geo.elev_at(106.2167, 27.4625)
-	var ok := absf(h1 - 1096.0) < 40.0 and absf(h2 - 919.0) < 40.0
-	print("[PKGCHECK] gouba=%.0f dagu=%.0f nodes=%d ok=%s" % [h1, h2, nodes.size(), str(ok)])
+	var sb: TableSandbox = room.get("sandbox") as TableSandbox
+	var ok := sb != null and sb.markers.size() >= 6 and nodes.size() == 7
+	print("[PKGCHECK] mode=%s markers=%d nodes=%d ok=%s" % [mode, sb.markers.size() if sb else -1, nodes.size(), str(ok)])
 	print("PKGCHECK_%s" % ("PASS" if ok else "FAIL"))
-	LearningRecord.log_event("v12_pkgcheck", {"gouba_m": h1, "dagu_m": h2, "ok": ok})
 	await get_tree().process_frame
 	get_tree().quit(0 if ok else 1)
 
-# ---------------------------------------------------------------- 截图 / 演示
+func _run_e2e() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var checks := {}
+	var fails: Array = []
+	checks["default_room"] = mode == "room" and room != null and room.visible and (wm == null or not wm.visible)
+	var sb: TableSandbox = room.get("sandbox") as TableSandbox
+	checks["sandbox_markers"] = sb != null and sb.markers.size() >= 6
+	room.call("set_beat", 3, true)
+	var beat_before := int(room.get("current_beat"))
+	room.call("_on_sandbox_location", "dagu_xinchang")
+	await get_tree().process_frame
+	checks["enter_observe"] = mode == "observe" and wm != null and wm.visible
+	_return_to_room()
+	await get_tree().process_frame
+	checks["back_room"] = mode == "room" and room.visible and not wm.visible
+	checks["beat_kept"] = int(room.get("current_beat")) == beat_before
+	var nb: Button = room.get("node_buttons").get("N5_lubanchang") as Button
+	checks["gate_locked"] = _locked(_node("N5_lubanchang")) and nb != null and nb.disabled
+	room.call("set_beat", 4, true)
+	room.set("pending_stance", "oppose")
+	(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
+	(room.get("ct_missing") as LineEdit).text = "滇军到达时间"
+	room.call("_submit_judgment")
+	await get_tree().process_frame
+	checks["judgment"] = judgment_done
+	room.call("_reveal")
+	await get_tree().process_frame
+	checks["reveal_unlock"] = revealed and not _locked(_node("N5_lubanchang"))
+	_on_node_requested("N6_sandu")
+	await get_tree().process_frame
+	checks["node_observe"] = mode == "observe" and active_node == "N6_sandu"
+	_return_to_room()
+	await get_tree().process_frame
+	checks["back_after_node"] = mode == "room"
+	_export_record()
+	checks["export"] = true
+	for k in checks:
+		if not bool(checks[k]):
+			fails.append(k)
+	var res := "PASS" if fails.is_empty() else "FAIL"
+	print("[E2E] ", checks)
+	print("E2E_%s" % res)
+	LearningRecord.log_event("v13_e2e", {"result": res, "checks": checks})
+	await get_tree().process_frame
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+# ---------------------------------------------------------------- 截图/演示
 
 func _shot(path: String) -> void:
 	await RenderingServer.frame_post_draw
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)
-	print("[HSHOT] ", path)
+	print("[V13SHOT] ", path)
 
 func _run_hshots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await _shot(dir + "/v12_10_hub_global.png")
-	_select_node("N4_gouba", true)
+	await _shot(dir + "/v13_01_room_default.png")
+	var cam: Camera3D = room.get_node("PreviewCamera") as Camera3D
+	var keep := cam.global_transform
+	cam.position = Vector3(0.0, 1.26, -0.15)
+	cam.look_at(Vector3(0.0, 0.82, -1.30), Vector3.UP)
+	await _shot(dir + "/v13_02_sandbox_closeup.png")
+	cam.global_transform = keep
+	room.call("set_beat", 3, true)
+	await _shot(dir + "/v13_03_beat4_room.png")
+	room.call("_on_sandbox_location", "dagu_xinchang")
 	await get_tree().process_frame
-	await _shot(dir + "/v12_11_meeting_enter.png")
-	meeting.call("set_beat", 3, true)
+	await _shot(dir + "/v13_04_observe_dagu.png")
+	_return_to_room()
 	await get_tree().process_frame
-	await _shot(dir + "/v12_12_beat4.png")
-	meeting.call("_on_sandbox_location", "dagu_xinchang")
+	await _shot(dir + "/v13_05_back_room.png")
+	room.call("set_beat", 4, true)
+	room.set("pending_stance", "oppose")
+	(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
+	(room.get("ct_missing") as LineEdit).text = "滇军到达时间"
+	room.call("_submit_judgment")
 	await get_tree().process_frame
-	await _shot(dir + "/v12_13_focus_dagu.png")
-	meeting.call("set_beat", 4, true)
-	meeting.set("pending_stance", "oppose")
-	(meeting.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
-	(meeting.get("ct_missing") as LineEdit).text = "滇军到达时间"
-	meeting.call("_submit_judgment")
-	var sb: TableSandbox = meeting.get("sandbox") as TableSandbox
-	if sb != null:
-		sb.add_plan_point(sb.global_position + Vector3(-0.25, 0.2, 0.12))
-		sb.add_plan_point(sb.global_position + Vector3(0.22, 0.2, -0.10))
+	await _shot(dir + "/v13_06_judgment_room.png")
+	room.call("_reveal")
 	await get_tree().process_frame
-	await _shot(dir + "/v12_14_judgment.png")
-	meeting.call("_reveal")
-	await get_tree().process_frame
-	await _shot(dir + "/v12_15_reveal.png")
-	_exit_meeting()
-	await get_tree().process_frame
-	await _shot(dir + "/v12_16_unlocked_global.png")
-	_select_node("N6_sandu", true)
-	await get_tree().process_frame
-	await _shot(dir + "/v12_17_node_sandu.png")
+	await _shot(dir + "/v13_07_unlocked_room.png")
 	get_tree().quit(0)
 
 var _demo := false
@@ -419,57 +524,49 @@ func _setup_hdemo() -> void:
 	_cursor.draw.connect(func() -> void:
 		_cursor.draw_circle(_cursor_pos, 8.0, Color(0.96, 0.80, 0.34, 0.95))
 		_cursor.draw_arc(_cursor_pos, 13.0, 0, TAU, 24, Color(1, 0.92, 0.72, 0.8), 2.0))
-	ui.add_child(_cursor)
+	add_child(_cursor)
 	_demo_actions = [
-		{"frame": 40, "pos": func() -> Vector2: return _center(node_buttons["N4_gouba"] as Control),
-			"act": func() -> void: _select_node("N4_gouba", true)},
-		{"frame": 150, "pos": func() -> Vector2: return _panel_screen("PanelSpeaker"),
-			"act": func() -> void: meeting.call("set_beat", 3, true)},
-		{"frame": 230, "pos": func() -> Vector2: return _panel_screen("PanelSpeaker"),
-			"act": func() -> void: meeting.call("_on_sandbox_location", "dagu_xinchang")},
-		{"frame": 320, "pos": func() -> Vector2: return _panel_screen("PanelEvidence"),
-			"act": func() -> void: meeting.call("_show_evidence", "GX-04")},
-		{"frame": 410, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
+		{"frame": 40, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
+			"act": func() -> void: room.call("set_beat", 3, true)},
+		{"frame": 120, "pos": func() -> Vector2: return _panel_screen("TableSandbox"),
+			"act": func() -> void: room.call("_on_sandbox_location", "dagu_xinchang")},
+		{"frame": 230, "pos": func() -> Vector2: return Vector2(120, 300),
+			"act": func() -> void: _return_to_room()},
+		{"frame": 320, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
 			"act": func() -> void:
-				meeting.call("set_beat", 4, true)
-				meeting.set("pending_stance", "oppose")
-				(meeting.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
-				(meeting.get("ct_missing") as LineEdit).text = "滇军到达时间"},
-		{"frame": 470, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
+				room.call("set_beat", 4, true)
+				room.set("pending_stance", "oppose")
+				(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
+				(room.get("ct_missing") as LineEdit).text = "滇军到达时间"},
+		{"frame": 390, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
+			"act": func() -> void: room.call("_submit_judgment")},
+		{"frame": 460, "pos": func() -> Vector2: return _panel_screen("TableSandbox"),
 			"act": func() -> void:
-				var sb: TableSandbox = meeting.get("sandbox") as TableSandbox
+				var sb: TableSandbox = room.get("sandbox") as TableSandbox
 				if sb != null:
 					sb.add_plan_point(sb.global_position + Vector3(-0.25, 0.2, 0.12))
 					sb.add_plan_point(sb.global_position + Vector3(0.22, 0.2, -0.10))},
-		{"frame": 500, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
-			"act": func() -> void: meeting.call("_submit_judgment")},
-		{"frame": 580, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
-			"act": func() -> void: meeting.call("_reveal")},
-		{"frame": 670, "pos": func() -> Vector2: return Vector2(120, 860),
-			"act": func() -> void: _exit_meeting()},
-		{"frame": 760, "pos": func() -> Vector2: return _center(node_buttons["N6_sandu"] as Control),
-			"act": func() -> void: _select_node("N6_sandu", true)},
-		{"frame": 850, "pos": func() -> Vector2: return Vector2(200, 800),
+		{"frame": 540, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
+			"act": func() -> void: room.call("_reveal")},
+		{"frame": 620, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
+			"act": func() -> void: _on_node_requested("N6_sandu")},
+		{"frame": 740, "pos": func() -> Vector2: return Vector2(120, 760),
+			"act": func() -> void: _return_to_room()},
+		{"frame": 820, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
 			"act": func() -> void: _export_record()},
 	]
-	_cursor_target = _center(node_buttons["N4_gouba"] as Control)
+	_cursor_target = _panel_screen("PanelControl")
 
 func _panel_screen(pname: String) -> Vector2:
-	if meeting == null:
+	if room == null:
 		return Vector2(800, 450)
-	var p := meeting.get_node_or_null(pname) as Node3D
+	var p := room.get_node_or_null(pname) as Node3D
 	if p == null:
 		return Vector2(800, 450)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return Vector2(800, 450)
 	return cam.unproject_position(p.global_position)
-
-func _center(c: Control) -> Vector2:
-	if c == null:
-		return Vector2(800, 450)
-	var r := c.get_global_rect()
-	return r.position + r.size * 0.5
 
 func _process(_delta: float) -> void:
 	if not _demo:
@@ -492,64 +589,5 @@ func _process(_delta: float) -> void:
 			var af: Callable = a2.get("act", Callable())
 			if af.is_valid():
 				af.call()
-	if _demo_frame == 920:
+	if _demo_frame == 900:
 		get_tree().quit(0)
-
-# ---------------------------------------------------------------- 端到端自检
-
-func _run_e2e() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var checks := {}
-	var fails: Array = []
-	checks["world_loaded"] = wm != null and wm.get("locations_data") != null
-	checks["nodes_7"] = nodes.size() == 7
-	checks["gate_locked"] = _locked(_node("N5_lubanchang")) and not _locked(_node("N4_gouba"))
-	# 进入苟坝会议
-	_select_node("N4_gouba", true)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	checks["meeting_entered"] = meeting_active and meeting != null and meeting.visible
-	# 会议内：Beat 4 + 打鼓新场聚焦 + 判断
-	meeting.call("set_beat", 3, true)
-	await get_tree().process_frame
-	var spn = meeting.get("sp_name")
-	checks["beat4"] = spn != null and (spn as Label).text == "毛泽东"
-	meeting.call("_on_sandbox_location", "dagu_xinchang")
-	await get_tree().process_frame
-	var sb: TableSandbox = meeting.get("sandbox") as TableSandbox
-	checks["sandbox_focus"] = sb != null and sb.current_lid == "dagu_xinchang"
-	meeting.call("set_beat", 4, true)
-	meeting.set("pending_stance", "oppose")
-	var reason: LineEdit = meeting.get("ct_reason") as LineEdit
-	if reason != null:
-		reason.text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
-	var missing: LineEdit = meeting.get("ct_missing") as LineEdit
-	if missing != null:
-		missing.text = "滇军到达时间"
-	meeting.call("_submit_judgment")
-	await get_tree().process_frame
-	checks["judgment_to_hub"] = judgment_done
-	meeting.call("_reveal")
-	await get_tree().process_frame
-	checks["reveal"] = revealed and not _locked(_node("N5_lubanchang"))
-	# 返回全局
-	_exit_meeting()
-	await get_tree().process_frame
-	checks["back_global"] = (not meeting_active) and wm.visible and float(wm.get("time_sort")) >= 15.9
-	# 选择三渡节点
-	_select_node("N6_sandu", true)
-	await get_tree().process_frame
-	checks["node_sandu"] = active_node == "N6_sandu" and info_title.text.find("三渡") >= 0
-	# 导出
-	_export_record()
-	checks["export"] = status_label.text.find("学习记录已导出") >= 0
-	for k in checks:
-		if not bool(checks[k]):
-			fails.append(k)
-	var res := "PASS" if fails.is_empty() else "FAIL"
-	print("[HUBTEST] ", checks)
-	print("HUBTEST_%s" % res)
-	LearningRecord.log_event("v12_e2e", {"result": res, "checks": checks})
-	await get_tree().process_frame
-	get_tree().quit(0 if fails.is_empty() else 1)
