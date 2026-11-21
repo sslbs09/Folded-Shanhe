@@ -267,5 +267,13 @@
    "certainty": "示意",
    "review_status": "审定候选"
   }
- ]
+ ],
+ "crs": {
+  "geographic": "WGS84 (EPSG:4326)",
+  "terrain_tiles": "Web Mercator (EPSG:3857)，AWS Terrain Tiles / terrarium 编码",
+  "offline_mesh": "局部切平面（bbox 中心纬度），1 单位 = 1 km，非投影平面坐标",
+  "official_crs_note": "CGCS2000 与 WGS84 在本项目比例尺（1:10万量级）差异小于 1 m，未做基准转换；如接入 CGCS2000 成果须显式标注版本。",
+  "gcj02_applied": false,
+  "gcj02_note": "全部坐标来自 OSM/Nominatim（WGS84）与 AWS DEM，未混入 GCJ-02/BD-09；不得对现有坐标盲目叠加“纠偏”偏移。"
+ }
 }

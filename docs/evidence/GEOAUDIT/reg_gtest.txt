@@ -1,0 +1,36 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[WMAP] 区域载入 global: 144 ms
+[WMAP] 就绪 cold=355 ms
+[PASS] G1 跨区域坐标回环<0.0001°；苟坝在遵义—苟坝块范围内，世界坐标 193.3,149.3
+[WMAP] 区域载入 zg: 141 ms
+[WMAP] 区域卸载 zg
+[WMAP] 区域载入 zg: 137 ms
+[PASS] G2 区域按需载入/卸载（载入→卸载→再载入；驻留内存变化 76595020 B）
+[PASS] G3 时间轴切换正常（3/16 三渡显隐）
+[PASS] G4 同一时间基准下红军(O7 鲁班场)与国民党军(K3)行动同时可见
+[PASS] G5 视角可见性：时间门控+角色门控（战士不见会议级/敌军部级信息）+ 无坐标行动不上图且带需后世标记
+[PASS] G6 苟坝地点↔会议事件(O2)↔场景入口(meeting_id) 关联正确
+[SITE] 会址台基：台面 pt=4.04（site_base y=3.29，厚 0.85）
+[WMAP] 进入苟坝会议 189 ms
+[PASS] G7 会议进入/返回：往返成功，时间(3/12)与角色状态保持
+[PASS] G8 观点可查看：6 个观点卡（全部带出处 refs）
+[PASS] G9 史料引用可追溯：6 条证据全部带 grade/ref/url
+[PASS] G10 学生判断可提交（引用标记提取、重复拒绝）
+[PASS] G11 复盘导出：gouba_walkthrough（判断/复盘/史料）入导出包；V07 字段未动
+[PASS] G12 导出包旧字段齐备（teaching_checks/perspective_walkthrough）；全量回归以 --autotest 22 项为准
+[WMAP] 进入苟坝会议 4 ms
+[WMAP] 进入苟坝会议 16 ms
+[PASS] V1 观点claims完整性：18 条，类型A/B/C合法+ref齐备+引语带引号
+[PASS] V2 Beat覆盖六段（pre_situation/dispute/mao_basis/reassess/decision/aftermath），9 节拍
+[PASS] V3 可辨识人物 >=5 且全部带教学艺术重建标注
+[PASS] V4 话语类型徽标数据齐备（A/B/C 可区分）
+[PASS] V5 地图往返保留Beat进度（beat4→往返→仍为beat4）
+[PASS] V6 beat/claim 浏览记录入导出包（追加字段，旧字段未动）
+[PASS] V7 V10.1收口：Beat无<null>渲染+节拍内观点覆盖层不打断进度+判断/复盘输入门控+黔北民居节点齐备
+[WMAP] 进入苟坝会议 9 ms
+[PASS] V8 双尺度：战略尺寸（人物0.48单位/屋脊0.74单位）+会内切沉浸（沉浸人物6）+返回状态保持（beat6/判断数不变）
+=== GTEST 全部通过 ===
+GTEST_PASS

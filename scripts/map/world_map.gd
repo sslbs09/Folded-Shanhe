@@ -506,6 +506,26 @@ func _build_ui() -> void:
 	_meeting_btn.visible = false
 	_meeting_btn.pressed.connect(enter_meeting)
 	ui_root.add_child(_meeting_btn)
+	# 数据来源与展示边界（公开地图展示：署名 + 非审图声明，GeoAudit-01 §6）
+	var attr_box := VBoxContainer.new()
+	attr_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	attr_box.offset_left = 24
+	attr_box.offset_right = -24
+	attr_box.offset_top = 86
+	attr_box.add_theme_constant_override("separation", 0)
+	attr_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for line in [
+		"地形: AWS Terrain Tiles (Mapzen) © 数据源含 Copernicus/SRTM ｜ 河道/地名: © OpenStreetMap contributors (ODbL)",
+		"教学示意沙盘，非审图通过地图；坐标与界线不得作为官方地图使用（详见 GeoAudit-01）"]:
+		var lb := Label.new()
+		lb.text = str(line)
+		if Fonts.get_font() != null:
+			lb.add_theme_font_override("font", Fonts.get_font())
+		lb.add_theme_font_size_override("font_size", 10)
+		lb.add_theme_color_override("font_color", Color(0.80, 0.76, 0.66))
+		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		attr_box.add_child(lb)
+	ui_root.add_child(attr_box)
 	set_time(9.5)
 
 func _process(delta: float) -> void:

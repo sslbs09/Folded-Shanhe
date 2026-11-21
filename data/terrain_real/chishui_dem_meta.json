@@ -74,5 +74,13 @@
    "tucheng": 0.48
   },
   "elevation_truth": "全分辨率 256–1736m（V07 报告 273–1640 为 GRID150 欠采样，441–1539 为错误纬度映射时代产物）"
- }
+ },
+ "crs": {
+  "geographic": "WGS84 (EPSG:4326)",
+  "tiles": "Web Mercator (EPSG:3857)",
+  "vertical": "EGM96 近似（terrarium 未声明正高/椭球高）",
+  "gcj02_applied": false
+ },
+ "official_note": "DEM 与底图为第三方公开数据（AWS Terrain Tiles/Mapzen，源含 Copernicus DEM、SRTM），不是中国官方测绘成果，不得表述为“官方认可数据”；公开地图展示须按《地图管理条例》另行审核。",
+ "audit_ref": "docs/GeoAudit-01_地理审查报告.md"
 }

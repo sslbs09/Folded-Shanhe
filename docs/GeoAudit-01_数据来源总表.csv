@@ -1,0 +1,20 @@
+﻿编号,资产,文件/地址,原始来源,坐标系,版本/时间,处理,许可,使用状态,结论分级
+D01,全域 DEM 瓦片 z10,data/terrain_real/global_z10/,AWS Terrain Tiles (Mapzen terrarium; Copernicus DEM/SRTM),瓦片 EPSG:3857 / terrarium,2026-11-21 取回,拼接 9×8=72 张 → 2304×2048,AWS Open Data（署名）,可复用（第三方，需署名）,仅第三方资料支持
+D02,局部 DEM 瓦片 z12,data/terrain_real/zunyi_gouba/,同上,同上,2026-11-21,拼接 10×8=80 张 → 2560×2048,同上,可复用（第三方，需署名）,仅第三方资料支持
+D03,渡口核心区瓦片 z12,data/terrain_real/tiles/,同上,同上,V08 期,缓存 cache/chishui_*,同上,可复用（第三方，需署名）,仅第三方资料支持
+D04,拼接 DEM（global/zg）,data/terrain_real/cache9/v09_*_dem.png,D01/D02,terrarium 解码,2026-11-21,环形中值修补负值 32/3 像素（非 clamp）,派生,可复用,已与官方资料比对（海拔带）
+D05,地形网格资源,data/terrain_real/cache9/v09_*_terrain.res,D04,局部切平面 1 单位=1 km，×3 夸张,2026-11-21,离线烘焙 360/512 网格，全域与局部共用参照系,派生,可复用,已比对（内部一致）
+D06,明暗/法线贴图,data/terrain_real/cache9/v09_*_albedo.png / *_normal.png,D04,—,2026-11-21,按高程分带程序化配色 + 坡度法线；非卫星影像,派生,可复用（无第三方影像）,已比对（内部一致）
+D07,赤水河河道线,data/terrain_real/chishui_river_osm.json → chishui_river_layer.json,© OpenStreetMap contributors (waterway),WGS84,2026-11-21,中线→8 段折线；与 DEM 谷底交叉验证（平均差 16 m）,ODbL（必须署名）,可复用（需署名）,仅第三方资料支持
+D08,地名坐标 13 条,data/prototype/locations_v09.json,Nominatim/OSM 节点/城镇点 + 史料地名对应,WGS84,2026-11-21；本轮补元数据,逐条标 precision/uncertainty_m/source_class；本轮不改坐标,ODbL/事实数据,可复用（按分级标注）,第三方 + 推定混合
+D09,双方行动 11 条,data/prototype/ops_v09.json,党史/军史转述（GX-01…GX-19）,—,V09,行动→地点/区域带,项目自有,可复用,已与官方资料比对（史料）
+D10,示意路线 5 条,data/prototype/ops_v09.json,教学示意（无逐点史料）,WGS84（端点）,V09,虚线/区域带，certainty=示意,项目自有,可复用（不得称行军路线）,历史推定
+D11,四渡事件与渡口,data/prototype/battle_map_v08.json,S01–S05 + OSM,WGS84,V08,审定候选,项目自有,可复用（审定候选）,已与审图号地图比对（S05）
+D12,主流程地点（示意）,data/history/places.json,基线 v0.1,局部 u/v，非经纬度,V0.2,明确注“示意位置”,项目自有,可复用,历史推定
+D13,审图号参照图,S05：GS(2021)3573,新疆自然资源厅转载（中国地图出版集团供图）,—,2021,仅人工比对，未导入像素/坐标,参照,可作比对依据,官方来源支持（审图号）
+D14,标准地图服务,https://bzdt.ch.mnr.gov.cn/,自然资源部,—,—,仅确认入口可达；未下载底图,按其使用条款,未使用为底图,官方来源支持（服务存在）
+D15,天地图,https://www.tianditu.gov.cn/,国家地理信息公共服务平台,—,—,需 API key；未接入,按其服务条款,未使用,官方来源支持（服务存在）
+D16,县域官方地理,金沙县人民政府门户网“自然地理”,金沙县政府,文字经纬范围,当前版,用于范围/海拔带比对（27°07′–27°46′N，105°47′–106°44′E，800–1100 m）,引用,比对依据,官方来源支持
+X01,排除：www.bozhou.gov.cn,—,安徽省亳州市政府（非贵州播州区）,—,—,不采用,—,排除,未核实（域名误对应）
+X02,排除：www.zyhyjng.com,—,无关站点占用（非遵义会议纪念馆）,—,—,不采用,—,排除,未核实
+X03,排除：www.ccphistory.org.cn,—,现为上海党史网（非中央党史和文献研究院）,—,—,仅作上海党史网引用,—,排除（按该院引用时）,未核实

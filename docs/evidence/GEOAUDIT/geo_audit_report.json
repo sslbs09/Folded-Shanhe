@@ -1,0 +1,98 @@
+{
+  "checks": {
+    "A1_crs_wgs84_no_gcj": true,
+    "A2_all_in_global_bbox": true,
+    "A3_gap_recorded": true,
+    "A3_gouba_in_local_block": true,
+    "A4_loop_error_lt_1e4deg": true,
+    "A5_elev_plausible": true,
+    "A6_global_local_dem_agree": true,
+    "A7_local_size_matches_bbox": true,
+    "A8_no_negative_global": true,
+    "A8_no_negative_zg": true
+  },
+  "details": {
+    "alignment": {
+      "rows": [
+        [
+          106.5649,
+          27.6524,
+          1096.0,
+          1110.0,
+          14.0
+        ],
+        [
+          106.3108,
+          27.7247,
+          871.0,
+          875.0,
+          4.0
+        ],
+        [
+          106.38,
+          27.75,
+          831.0,
+          848.0,
+          17.0
+        ],
+        [
+          106.3717,
+          27.8547,
+          503.0,
+          491.0,
+          -12.0
+        ],
+        [
+          106.9161,
+          27.6915,
+          834.0,
+          830.0,
+          -4.0
+        ]
+      ],
+      "worst_diff_m": 17.0
+    },
+    "coverage": {
+      "dagu_in_zg": false,
+      "dagu_outside_km": 8.2,
+      "gouba_in_zg": true
+    },
+    "crs": {
+      "dem": {
+        "gcj02_applied": false,
+        "geographic": "WGS84 (EPSG:4326)",
+        "tiles": "Web Mercator (EPSG:3857)",
+        "vertical": "EGM96 近似（terrarium 未声明正高/椭球高）"
+      },
+      "locations": {
+        "gcj02_applied": false,
+        "gcj02_note": "全部坐标来自 OSM/Nominatim（WGS84）与 AWS DEM，未混入 GCJ-02/BD-09；不得对现有坐标盲目叠加“纠偏”偏移。",
+        "geographic": "WGS84 (EPSG:4326)",
+        "official_crs_note": "CGCS2000 与 WGS84 在本项目比例尺（1:10万量级）差异小于 1 m，未做基准转换；如接入 CGCS2000 成果须显式标注版本。",
+        "offline_mesh": "局部切平面（bbox 中心纬度），1 单位 = 1 km，非投影平面坐标",
+        "terrain_tiles": "Web Mercator (EPSG:3857)，AWS Terrain Tiles / terrarium 编码"
+      }
+    },
+    "elev_m": {
+      "dagu_xinchang": 919.0,
+      "gouba": 1096.0,
+      "maotai": 503.0
+    },
+    "local_size": {
+      "actual": [
+        2560,
+        2048
+      ],
+      "expected": [
+        2560,
+        2048
+      ]
+    },
+    "loop_worst_deg": 0.0000035278320353882,
+    "negatives_global": 0,
+    "negatives_zg": 0,
+    "outside_global": []
+  },
+  "generated": "2026-11-22 00:19:19",
+  "result": "PASS"
+}

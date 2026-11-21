@@ -41,8 +41,8 @@
    "longitude": 106.5649,
    "latitude": 27.6524,
    "source": "OSM museum 节点（Nominatim 2026-11-21）+ GX-01 会议地点文献",
-   "precision": "建筑级",
-   "verification_status": "OSM可追溯-审图待核",
+   "precision": "建筑级（候选）",
+   "verification_status": "OSM可追溯-官方点位未核准",
    "related_event_ids": [
     "O2",
     "O3",
@@ -51,7 +51,9 @@
     "M-GOUBA"
    ],
    "region": "zunyi_gouba",
-   "meeting_id": "gouba"
+   "meeting_id": "gouba",
+   "uncertainty_m": 300,
+   "source_class": "第三方可追溯（OSM 单体节点）"
   },
   {
    "location_id": "zunyi_site",
@@ -65,7 +67,9 @@
    "related_event_ids": [
     "Z1"
    ],
-   "region": "zunyi_gouba"
+   "region": "zunyi_gouba",
+   "uncertainty_m": 300,
+   "source_class": "第三方可追溯（OSM 建筑）"
   },
   {
    "location_id": "dagu_xinchang",
@@ -80,7 +84,9 @@
     "O1",
     "K2"
    ],
-   "region": "global_only"
+   "region": "global_only",
+   "uncertainty_m": 500,
+   "source_class": "第三方可追溯（OSM 城镇点）+ 官方县域范围比对"
   },
   {
    "location_id": "lubanchang",
@@ -96,7 +102,9 @@
     "O7",
     "K3"
    ],
-   "region": "core"
+   "region": "core",
+   "uncertainty_m": 300,
+   "source_class": "第三方可追溯（OSM 街区）"
   },
   {
    "location_id": "tanchang",
@@ -110,7 +118,9 @@
    "related_event_ids": [
     "K1"
    ],
-   "region": "core"
+   "region": "core",
+   "uncertainty_m": 3000,
+   "source_class": "历史推定（区域级）"
   },
   {
    "location_id": "pingzheng_ganxi",
@@ -124,7 +134,9 @@
    "related_event_ids": [
     "O1"
    ],
-   "region": "zunyi_gouba"
+   "region": "zunyi_gouba",
+   "uncertainty_m": 5000,
+   "source_class": "历史推定（区域级）"
   },
   {
    "location_id": "maotai",
@@ -139,7 +151,9 @@
     "O8",
     "C3"
    ],
-   "region": "core"
+   "region": "core",
+   "uncertainty_m": 200,
+   "source_class": "第三方可追溯 + DEM 河道互验"
   },
   {
    "location_id": "tucheng",
@@ -153,7 +167,9 @@
    "related_event_ids": [
     "C1"
    ],
-   "region": "core"
+   "region": "core",
+   "uncertainty_m": 200,
+   "source_class": "第三方可追溯 + DEM 河道互验"
   },
   {
    "location_id": "erlangtan",
@@ -168,7 +184,9 @@
     "C2",
     "C4"
    ],
-   "region": "core"
+   "region": "core",
+   "uncertainty_m": 200,
+   "source_class": "第三方可追溯 + DEM 河道互验"
   },
   {
    "location_id": "taipingdu",
@@ -183,7 +201,9 @@
     "C2",
     "C4"
    ],
-   "region": "core"
+   "region": "core",
+   "uncertainty_m": 200,
+   "source_class": "第三方可追溯 + DEM 河道互验"
   },
   {
    "location_id": "jiuxikou",
@@ -197,7 +217,9 @@
    "related_event_ids": [
     "C4"
    ],
-   "region": "core"
+   "region": "core",
+   "uncertainty_m": 1500,
+   "source_class": "历史推定（沿河里程）"
   },
   {
    "location_id": "zhaxi",
@@ -211,7 +233,9 @@
    "related_event_ids": [
     "Z2"
    ],
-   "region": "global_only"
+   "region": "global_only",
+   "uncertainty_m": 1000,
+   "source_class": "第三方可追溯（城镇设施点簇）"
   },
   {
    "location_id": "wujiang_crossings",
@@ -225,8 +249,136 @@
    "related_event_ids": [
     "W1"
    ],
-   "region": "global_only"
+   "region": "global_only",
+   "uncertainty_m": 3000,
+   "source_class": "历史推定 + 第三方地名"
   }
  ],
- "event_id_note": "O/K=ops_v09.json 双方行动；C=V08四渡事件；Z/W=预留（遵义/扎西/乌江场景未实现）；M-GOUBA=苟坝会议场景入口"
+ "event_id_note": "O/K=ops_v09.json 双方行动；C=V08四渡事件；Z/W=预留（遵义/扎西/乌江场景未实现）；M-GOUBA=苟坝会议场景入口",
+ "crs": {
+  "geographic": "WGS84 (EPSG:4326)",
+  "terrain_tiles": "Web Mercator (EPSG:3857)，AWS Terrain Tiles / terrarium 编码",
+  "offline_mesh": "局部切平面（bbox 中心纬度），1 单位 = 1 km，非投影平面坐标",
+  "official_crs_note": "CGCS2000 与 WGS84 在本项目比例尺（1:10万量级）差异小于 1 m，未做基准转换；如接入 CGCS2000 成果须显式标注版本。",
+  "gcj02_applied": false,
+  "gcj02_note": "全部坐标来自 OSM/Nominatim（WGS84）与 AWS DEM，未混入 GCJ-02/BD-09；不得对现有坐标盲目叠加“纠偏”偏移。"
+ },
+ "coverage_audit": {
+  "generated": "2026-11-22",
+  "regions": {
+   "global": [
+    104.6,
+    26.8,
+    107.3,
+    29.0
+   ],
+   "core": [
+    105.85,
+    27.65,
+    106.45,
+    28.35
+   ],
+   "zunyi_gouba": [
+    106.3,
+    27.35,
+    107.1,
+    27.9
+   ]
+  },
+  "locations": {
+   "gouba": {
+    "in_regions": [
+     "global",
+     "zunyi_gouba"
+    ],
+    "outside_zunyi_gouba_km": 0.0
+   },
+   "zunyi_site": {
+    "in_regions": [
+     "global",
+     "zunyi_gouba"
+    ],
+    "outside_zunyi_gouba_km": 0.0
+   },
+   "dagu_xinchang": {
+    "in_regions": [
+     "global"
+    ],
+    "outside_zunyi_gouba_km": 8.23
+   },
+   "lubanchang": {
+    "in_regions": [
+     "global",
+     "core",
+     "zunyi_gouba"
+    ],
+    "outside_zunyi_gouba_km": 0.0
+   },
+   "tanchang": {
+    "in_regions": [
+     "global",
+     "core",
+     "zunyi_gouba"
+    ],
+    "outside_zunyi_gouba_km": 0.0
+   },
+   "pingzheng_ganxi": {
+    "in_regions": [
+     "global",
+     "zunyi_gouba"
+    ],
+    "outside_zunyi_gouba_km": 0.0
+   },
+   "maotai": {
+    "in_regions": [
+     "global",
+     "core",
+     "zunyi_gouba"
+    ],
+    "outside_zunyi_gouba_km": 0.0
+   },
+   "tucheng": {
+    "in_regions": [
+     "global",
+     "core"
+    ],
+    "outside_zunyi_gouba_km": 50.99
+   },
+   "erlangtan": {
+    "in_regions": [
+     "global",
+     "core"
+    ],
+    "outside_zunyi_gouba_km": 30.41
+   },
+   "taipingdu": {
+    "in_regions": [
+     "global",
+     "core"
+    ],
+    "outside_zunyi_gouba_km": 37.04
+   },
+   "jiuxikou": {
+    "in_regions": [
+     "global",
+     "core"
+    ],
+    "outside_zunyi_gouba_km": 35.99
+   },
+   "zhaxi": {
+    "in_regions": [
+     "global"
+    ],
+    "outside_zunyi_gouba_km": 123.16
+   },
+   "wujiang_crossings": {
+    "in_regions": [
+     "global"
+    ],
+    "outside_zunyi_gouba_km": 4.23
+   }
+  },
+  "finding": "打鼓新场（苟坝会议核心地名）位于 zunyi_gouba 高精度块西侧 8.2 km，仅全域块（zoom10）覆盖；乌江渡口在南侧 4.2 km。",
+  "action": "本轮不改地形块；VR-01 若需在会场内看打鼓新场态势，需西扩 bbox 并补 z12 瓦片列 3256（见 GeoAudit-01 报告 §7）。"
+ }
 }
