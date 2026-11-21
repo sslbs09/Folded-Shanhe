@@ -19,7 +19,9 @@
 
 - Windows 11 + Godot **4.7.2 stable**（标准版，无需 .NET）
 - 显卡需支持 Vulkan（Forward+ 渲染器）；亦可用 `--rendering-driver opengl3` 兼容模式
-- VR（可选）：OpenXR 运行时（如 SteamVR / Oculus）。**无头显时自动回退桌面调试模式**
+- VR（可选）：OpenXR 运行时（不绑定具体头显/运行时）。启动模式显式区分：
+  `desktop`（不请求 XR）/ `xr-auto`（有运行时进 XR，否则桌面回退）/ `xr-on`（强制 XR，不可用则明确退出 2/3）。
+  详见 `docs/V11_XR启动模式与实机验收.md`。**本机无运行时/头显，VR 实机验证仍为待测。**
 
 ## 2. 快速启动
 
@@ -27,8 +29,12 @@
 # 方式一：编辑器打开
 Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 
-# 方式二：直接运行（有头显自动进 XR，无头显自动回退桌面调试，无需参数）
-Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
+# 方式二：桌面主流程（默认，完全不请求 OpenXR）
+启动_XR.bat desktop
+
+# 方式三：XR（auto=有运行时进 XR，否则桌面回退；on=强制 XR，失败明确退出）
+启动_XR.bat auto
+启动_XR.bat on
 ```
 
 ### 桌面调试 / 投屏操作（教学模块 v0.2）

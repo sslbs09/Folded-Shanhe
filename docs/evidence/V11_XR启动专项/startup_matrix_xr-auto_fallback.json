@@ -1,0 +1,47 @@
+{
+  "action_map": {
+    "action_count": 23,
+    "actions_ok": true,
+    "exists": true,
+    "hands_ok": true,
+    "ok": true,
+    "path": "res://openxr_action_map.tres",
+    "profiles": [
+      "/interaction_profiles/khr/generic_controller",
+      "/interaction_profiles/oculus/touch_controller",
+      "/interaction_profiles/bytedance/pico4_controller",
+      "/interaction_profiles/ext/hand_interaction_ext"
+    ],
+    "profiles_ok": {
+      "/interaction_profiles/bytedance/pico4_controller": true,
+      "/interaction_profiles/ext/hand_interaction_ext": true,
+      "/interaction_profiles/khr/generic_controller": true,
+      "/interaction_profiles/oculus/touch_controller": true
+    }
+  },
+  "checks": {
+    "action_map": true,
+    "default_action_map_setting": true,
+    "focus_guard": true,
+    "resume_debounce": true,
+    "rig": true
+  },
+  "engine": {
+    "build": "official",
+    "hash": "ed1daf0bf001b61586d9930840f2f1394092c079",
+    "hex": 263938,
+    "major": 4,
+    "minor": 7,
+    "patch": 2,
+    "status": "stable",
+    "string": "4.7.2-stable (official)",
+    "timestamp": 0
+  },
+  "generated": "2026-11-21 21:22:41",
+  "request": "xr-auto",
+  "result": "PASS",
+  "scope_note": "静态/桌面模拟检查；真实手柄与双眼渲染实机待测",
+  "session_state": -1,
+  "startup_result": "xr-auto-fallback",
+  "xr_active": false
+}

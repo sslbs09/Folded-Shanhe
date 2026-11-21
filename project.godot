@@ -45,6 +45,7 @@ toggle_pointer_lock={
 [xr]
 
 openxr/enabled=false
+openxr/default_action_map="res://openxr_action_map.tres"
 shaders/enabled=true
 
 [rendering]
