@@ -1,0 +1,1479 @@
+extends Control
+## 苟坝会议推演版（V12 路线调整原型，独立于 3D 会址演出）
+##
+## 布局：左人物卡 ｜ 中会议对话/观点/判断 ｜ 右地点快照与兵线态势 ｜ 底节拍导航。
+## 复用：data/prototype/gouba_meeting.json 的 9 Beat / 6 观点 / 史料 / 判断结构，
+##       data/prototype/ops_v09.json 的行动与示意线，data/prototype/locations_v09.json 的地点，
+##       LearningRecord 的学习记录字段（gouba_beat_viewed / gouba_viewpoint_viewed /
+##       gouba_source_viewed / gouba_judgment）。
+## 诚实边界：会议发言以“有出处的观点概述/转述引语”呈现，不虚构逐字对话；
+## 快照兵线是区域带/示意线，不是逐小时部队位置；底图为现代 DEM/OSM 教学底图。
+##
+## 运行：Godot --path . res://scenes/prototype/gouba_dialogue.tscn
+## 自动化：-- --prototest / --shots=<dir> / --demo（配合 --write-movie）
+
+const GOUBA_JSON := "res://data/prototype/gouba_meeting.json"
+const SNAP_JSON := "res://data/prototype/gouba_snapshots.json"
+const LOC_JSON := "res://data/prototype/locations_v09.json"
+const OPS_JSON := "res://data/prototype/ops_v09.json"
+const RIVER_JSON := "res://data/terrain_real/chishui_river_layer.json"
+const ALBEDO_PATH := "res://data/terrain_real/cache9/v09_global_albedo.png"
+const SnapshotMapScript := preload("res://scripts/prototype/snapshot_map.gd")
+
+const C_BG := Color(0.045, 0.05, 0.055)
+const C_PANEL := Color(0.085, 0.085, 0.092, 0.98)
+const C_PANEL_2 := Color(0.11, 0.105, 0.098, 0.98)
+const C_BORDER := Color(0.34, 0.29, 0.21)
+const C_INK := Color(0.90, 0.85, 0.73)
+const C_MUTED := Color(0.64, 0.59, 0.49)
+const C_GOLD := Color(0.86, 0.66, 0.30)
+const C_RED := Color(0.84, 0.32, 0.24)
+const C_BLUE := Color(0.46, 0.62, 0.76)
+const C_GREEN := Color(0.55, 0.72, 0.48)
+
+var meeting_data: Dictionary = {}
+var snapshots_data: Dictionary = {}
+var locations_data: Dictionary = {}
+var ops_data: Dictionary = {}
+var river_data: Dictionary = {}
+var albedo: Image = null
+
+var beats: Array = []
+var viewpoints: Array = []
+var evidence_items: Array = []
+var snapshots: Array = []
+var locations: Array = []
+var actions: Array = []
+var routes: Array = []
+var beat_snapshot_map: Dictionary = {}
+var location_aliases: Dictionary = {}
+
+var current_beat := 0
+var current_snapshot_id := ""
+var focus_snapshot := false
+var pending_stance := ""
+var judgments: Array = []
+var viewed_viewpoints: Dictionary = {}
+var viewed_evidence: Dictionary = {}
+var viewed_snapshots: Dictionary = {}
+
+# UI
+var ui_theme: Theme
+var left_panel: PanelContainer
+var center_panel: PanelContainer
+var right_panel: PanelContainer
+var figure_buttons: Dictionary = {}
+var figure_box: VBoxContainer
+var beat_meta_label: Label
+var beat_title_label: Label
+var beat_question_label: Label
+var dialogue: RichTextLabel
+var evidence_row: HFlowContainer
+var location_row: HFlowContainer
+var location_buttons: Dictionary = {}
+var interaction_row: HFlowContainer
+var judgment_panel: PanelContainer
+var judgment_title: Label
+var judgment_edit: TextEdit
+var missing_edit: TextEdit
+var judgment_status: Label
+var judgment_submit_btn: Button
+var stance_buttons: Dictionary = {}
+var snapshot_map: Control
+var snapshot_tabs: Dictionary = {}
+var snapshot_tabs_box: HFlowContainer
+var snapshot_title: Label
+var snapshot_caption: Label
+var snapshot_info: RichTextLabel
+var focus_btn: Button
+var beat_chip_value: Label
+var time_chip_value: Label
+var snapshot_chip_value: Label
+var record_chip_value: Label
+var progress_label: Label
+var step_buttons: Dictionary = {}
+var prev_btn: Button
+var next_btn: Button
+var overlay: Control
+var overlay_panel: PanelContainer
+var overlay_title: Label
+var overlay_text: RichTextLabel
+var overlay_close: Button
+var focus_overlay: Control
+var focus_map: Control
+var focus_info: RichTextLabel
+var focus_title: Label
+var _overlay_kind := ""
+var _situation_btn: Button
+var _viewpoints_btn: Button
+var _judge_btn: Button
+var _judge_open_btn: Button
+
+var _demo := false
+var _demo_frame := 0
+var _demo_actions: Array = []
+var _demo_cursor: Control
+var _demo_cursor_pos := Vector2(800, 450)
+var _demo_cursor_target := Vector2(800, 450)
+var _demo_cursor_visible := false
+
+func _ready() -> void:
+	if not _load_data():
+		push_error("[PROTO] 数据加载失败")
+		get_tree().quit(1)
+		return
+	_build_theme()
+	_build_ui()
+	_build_figure_cards()
+	_build_snapshot_tabs()
+	_build_bottom_steps()
+	_build_focus_overlay()
+	_build_overlay()
+	set_beat(0)
+	LearningRecord.log_event("gouba_prototype_started", {
+		"beats": beats.size(), "snapshots": snapshots.size(), "viewpoints": viewpoints.size()})
+	for a in OS.get_cmdline_user_args():
+		if a == "--prototest":
+			_run_prototest()
+			return
+		if a.begins_with("--shots="):
+			_run_shots(a.get_slice("=", 1))
+			return
+		if a == "--demo":
+			_setup_demo()
+			return
+
+# ---------------------------------------------------------------- 数据
+
+func _load_json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var v: Variant = JSON.parse_string(f.get_as_text())
+	return v if v is Dictionary else {}
+
+func _load_data() -> bool:
+	meeting_data = _load_json(GOUBA_JSON)
+	snapshots_data = _load_json(SNAP_JSON)
+	locations_data = _load_json(LOC_JSON)
+	ops_data = _load_json(OPS_JSON)
+	river_data = _load_json(RIVER_JSON)
+	beats = meeting_data.get("beats", [])
+	viewpoints = meeting_data.get("viewpoints", [])
+	evidence_items = meeting_data.get("evidence_items", [])
+	snapshots = snapshots_data.get("snapshots", [])
+	locations = locations_data.get("locations", [])
+	actions = ops_data.get("actions", [])
+	routes = ops_data.get("schematic_routes", [])
+	beat_snapshot_map = snapshots_data.get("beat_snapshot_map", {})
+	location_aliases = snapshots_data.get("location_aliases", {})
+	albedo = Image.new()
+	if albedo.load(ProjectSettings.globalize_path(ALBEDO_PATH)) != OK:
+		albedo = null
+	return beats.size() > 0 and snapshots.size() >= 3 and locations.size() > 0 and actions.size() > 0
+
+func _beat_by_id(bid: String) -> Dictionary:
+	for b in beats:
+		if str((b as Dictionary).get("id", "")) == bid:
+			return b as Dictionary
+	return {}
+
+func _viewpoint_by_id(vid: String) -> Dictionary:
+	for v in viewpoints:
+		if str((v as Dictionary).get("id", "")) == vid:
+			return v as Dictionary
+	return {}
+
+func _snapshot_by_id(sid: String) -> Dictionary:
+	for s in snapshots:
+		if str((s as Dictionary).get("id", "")) == sid:
+			return s as Dictionary
+	return {}
+
+func _evidence_by_id(eid: String) -> Dictionary:
+	for e in evidence_items:
+		if str((e as Dictionary).get("id", "")) == eid:
+			return e as Dictionary
+	return {}
+
+func _evidence_by_tag(tag: String) -> Dictionary:
+	var t := str(tag).strip_edges()
+	for e in evidence_items:
+		if str((e as Dictionary).get("id", "")) == t:
+			return e as Dictionary
+	for e2 in evidence_items:
+		var gx := str((e2 as Dictionary).get("gx", ""))
+		if gx == t or (gx != "" and (t.find(gx) >= 0 or gx.find(t) >= 0)):
+			return e2 as Dictionary
+	return {}
+
+func _action_by_id(aid: String) -> Dictionary:
+	for a in actions:
+		if str((a as Dictionary).get("id", "")) == aid:
+			return a as Dictionary
+	return {}
+
+func _route_by_id(rid: String) -> Dictionary:
+	for r in routes:
+		if str((r as Dictionary).get("id", "")) == rid:
+			return r as Dictionary
+	return {}
+
+func _location_by_id(lid: String) -> Dictionary:
+	for l in locations:
+		if str((l as Dictionary).get("location_id", "")) == lid:
+			return l as Dictionary
+	return {}
+
+func _snapshot_for_location(lid: String) -> String:
+	for s in snapshots:
+		if str((s as Dictionary).get("location_id", "")) == lid:
+			return str((s as Dictionary).get("id", ""))
+	return ""
+
+func _extract_cites(text: String) -> Array:
+	var rg := RegEx.new()
+	rg.compile("GX-\\d+")
+	var out := []
+	for m in rg.search_all(text):
+		out.append(m.get_string())
+	return out
+
+# ---------------------------------------------------------------- 主题与基础组件
+
+func _build_theme() -> void:
+	ui_theme = Theme.new()
+	if Fonts.get_font() != null:
+		ui_theme.default_font = Fonts.get_font()
+	ui_theme.default_font_size = 14
+	ui_theme.set_color("font_color", "Label", C_INK)
+	ui_theme.set_color("font_color", "Button", C_INK)
+	ui_theme.set_color("font_hover_color", "Button", Color(1, 0.96, 0.84))
+	ui_theme.set_color("font_pressed_color", "Button", Color(1, 0.96, 0.84))
+	ui_theme.set_color("font_disabled_color", "Button", C_MUTED)
+	ui_theme.set_stylebox("normal", "Button", _style(Color(0.12, 0.115, 0.105), C_BORDER, 1, 5, 8))
+	ui_theme.set_stylebox("hover", "Button", _style(Color(0.17, 0.16, 0.14), C_GOLD.darkened(0.2), 1, 5, 8))
+	ui_theme.set_stylebox("pressed", "Button", _style(Color(0.22, 0.18, 0.12), C_GOLD, 1, 5, 8))
+	ui_theme.set_stylebox("focus", "Button", _style(Color(0.16, 0.15, 0.13), C_GOLD, 1, 5, 8))
+	ui_theme.set_stylebox("panel", "PanelContainer", _style(C_PANEL, C_BORDER, 1, 6, 10))
+	ui_theme.set_stylebox("panel", "Panel", _style(C_PANEL, C_BORDER, 1, 6, 10))
+	self.theme = ui_theme
+
+func _style(bg: Color, border: Color, bw: int, radius: int, margin: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	sb.set_content_margin_all(margin)
+	return sb
+
+func _panel(style: StyleBoxFlat = null) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style if style != null else _style(C_PANEL, C_BORDER, 1, 6, 10))
+	return p
+
+func _label(text: String, size: int = 14, color: Color = C_INK, wrap: bool = false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+func _rich(size: int = 14) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.scroll_active = true
+	r.fit_content = false
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("bold_font_size", size + 1)
+	r.add_theme_color_override("default_color", C_INK)
+	r.meta_clicked.connect(_on_meta_clicked)
+	r.meta_hover_started.connect(func(_m: Variant) -> void:
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND)
+	r.meta_hover_ended.connect(func(_m: Variant) -> void:
+		mouse_default_cursor_shape = Control.CURSOR_ARROW)
+	return r
+
+func _chip(title: String, value: Label) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	var t := _label(title, 11, C_MUTED)
+	h.add_child(t)
+	value.add_theme_font_size_override("font_size", 13)
+	value.add_theme_color_override("font_color", C_GOLD)
+	h.add_child(value)
+	return h
+
+# ---------------------------------------------------------------- 布局
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.color = C_BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	add_child(margin)
+
+	var rootv := VBoxContainer.new()
+	rootv.add_theme_constant_override("separation", 10)
+	margin.add_child(rootv)
+
+	# 顶部标题与状态
+	var header := _panel(_style(Color(0.075, 0.073, 0.068, 0.98), C_BORDER, 1, 6, 10))
+	header.custom_minimum_size = Vector2(0, 68)
+	rootv.add_child(header)
+	var hh := HBoxContainer.new()
+	hh.add_theme_constant_override("separation", 14)
+	header.add_child(hh)
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 1)
+	hh.add_child(tv)
+	var title := _label("苟坝会议推演 · 1935.3.10—12", 24, C_INK)
+	tv.add_child(title)
+	tv.add_child(_label("会议对话 × 地点快照 × 兵线态势 ｜ 教学推演原型（不虚构逐字对话；兵线为示意）", 12, C_MUTED))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(spacer)
+	beat_chip_value = _label("1 / 9", 13, C_GOLD)
+	time_chip_value = _label("3月上旬", 13, C_GOLD)
+	snapshot_chip_value = _label("鲁班场", 13, C_GOLD)
+	record_chip_value = _label("史料 0/6 ｜ 观点 0/6 ｜ 判断 0", 13, C_GOLD)
+	hh.add_child(_chip("节拍", beat_chip_value))
+	hh.add_child(_chip("时间", time_chip_value))
+	hh.add_child(_chip("快照", snapshot_chip_value))
+	hh.add_child(_chip("记录", record_chip_value))
+
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	rootv.add_child(body)
+
+	# 左：人物
+	left_panel = _panel()
+	left_panel.custom_minimum_size = Vector2(270, 0)
+	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(left_panel)
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 7)
+	left_panel.add_child(lv)
+	lv.add_child(_label("与会人物", 17, C_GOLD))
+	lv.add_child(_label("点击人物卡查看观点与出处；▶ 为当前发言", 11, C_MUTED, true))
+	var lscroll := ScrollContainer.new()
+	lscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lv.add_child(lscroll)
+	figure_box = VBoxContainer.new()
+	figure_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	figure_box.add_theme_constant_override("separation", 6)
+	lscroll.add_child(figure_box)
+
+	# 中：对话
+	center_panel = _panel()
+	center_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(center_panel)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 6)
+	center_panel.add_child(cv)
+	var cv_top := HBoxContainer.new()
+	cv_top.add_theme_constant_override("separation", 10)
+	cv.add_child(cv_top)
+	beat_meta_label = _label("", 12, C_MUTED)
+	cv_top.add_child(beat_meta_label)
+	var cspacer := Control.new()
+	cspacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cv_top.add_child(cspacer)
+	beat_title_label = _label("", 21, C_INK)
+	cv.add_child(beat_title_label)
+	beat_question_label = _label("", 14, Color(0.82, 0.70, 0.48), true)
+	cv.add_child(beat_question_label)
+	cv.add_child(_label("点击蓝色地名或下方地名按钮联动右侧快照；点击 GX 编号查原文；F 专注态势，←/→ 切拍", 11, C_MUTED, true))
+	dialogue = _rich(14)
+	dialogue.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dialogue.custom_minimum_size = Vector2(0, 240)
+	cv.add_child(dialogue)
+	evidence_row = HFlowContainer.new()
+	evidence_row.add_theme_constant_override("h_separation", 6)
+	evidence_row.add_theme_constant_override("v_separation", 4)
+	cv.add_child(evidence_row)
+	location_row = HFlowContainer.new()
+	location_row.add_theme_constant_override("h_separation", 6)
+	location_row.add_theme_constant_override("v_separation", 4)
+	cv.add_child(location_row)
+	interaction_row = HFlowContainer.new()
+	interaction_row.add_theme_constant_override("h_separation", 8)
+	interaction_row.add_theme_constant_override("v_separation", 4)
+	cv.add_child(interaction_row)
+	_situation_btn = _small_button("查看态势", _open_snapshot_focus)
+	_viewpoints_btn = _small_button("查看本节人物观点", _open_speaker_viewpoint)
+	_judge_btn = _small_button("写下判断 / 修正", _open_judgment)
+	_judge_open_btn = _judge_btn
+	interaction_row.add_child(_situation_btn)
+	interaction_row.add_child(_viewpoints_btn)
+	interaction_row.add_child(_judge_btn)
+
+	judgment_panel = _panel(_style(Color(0.12, 0.105, 0.085, 0.98), C_GOLD.darkened(0.25), 1, 6, 9))
+	judgment_panel.visible = false
+	cv.add_child(judgment_panel)
+	var jv := VBoxContainer.new()
+	jv.add_theme_constant_override("separation", 4)
+	judgment_panel.add_child(jv)
+	judgment_title = _label("你此刻的判断（允许随后续信息修正）", 14, C_GOLD)
+	jv.add_child(judgment_title)
+	var jh := HBoxContainer.new()
+	jh.add_theme_constant_override("separation", 8)
+	jv.add_child(jh)
+	var group := ButtonGroup.new()
+	for pair in [["支持进攻", "support"], ["反对进攻", "oppose"], ["信息不足", "insufficient"]]:
+		var b := Button.new()
+		b.text = str(pair[0])
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size = Vector2(112, 34)
+		b.add_theme_font_size_override("font_size", 13)
+		var key := str(pair[1])
+		b.pressed.connect(func() -> void: pending_stance = key)
+		jh.add_child(b)
+		stance_buttons[key] = b
+	judgment_edit = TextEdit.new()
+	judgment_edit.custom_minimum_size = Vector2(0, 64)
+	judgment_edit.placeholder_text = "理由（可引用 GX 编号；不要求写长文）"
+	judgment_edit.add_theme_font_size_override("font_size", 13)
+	jv.add_child(judgment_edit)
+	missing_edit = TextEdit.new()
+	missing_edit.custom_minimum_size = Vector2(0, 38)
+	missing_edit.placeholder_text = "还缺什么信息？（如：滇军到达时间、川军动向、敌军兵力）"
+	missing_edit.add_theme_font_size_override("font_size", 12)
+	jv.add_child(missing_edit)
+	var jb := HBoxContainer.new()
+	jb.add_theme_constant_override("separation", 8)
+	jv.add_child(jb)
+	var submit := _small_button("记录判断", _submit_judgment)
+	judgment_submit_btn = submit
+	jb.add_child(submit)
+	judgment_status = _label("", 11, C_MUTED, true)
+	judgment_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jb.add_child(judgment_status)
+
+	# 右：地点快照
+	right_panel = _panel()
+	right_panel.custom_minimum_size = Vector2(520, 0)
+	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(right_panel)
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 6)
+	right_panel.add_child(rv)
+	var rh := HBoxContainer.new()
+	rh.add_theme_constant_override("separation", 8)
+	rv.add_child(rh)
+	snapshot_title = _label("地点快照 / 兵线态势", 17, C_GOLD)
+	rh.add_child(snapshot_title)
+	var rspacer := Control.new()
+	rspacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rh.add_child(rspacer)
+	focus_btn = _small_button("专注态势", _toggle_focus)
+	rh.add_child(focus_btn)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 5)
+	tabs.add_theme_constant_override("v_separation", 4)
+	rv.add_child(tabs)
+	snapshot_tabs_box = tabs
+	snapshot_map = SnapshotMapScript.new()
+	snapshot_map.custom_minimum_size = Vector2(0, 300)
+	snapshot_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	snapshot_map.connect("location_picked", Callable(self, "_on_map_location_picked"))
+	rv.add_child(snapshot_map)
+	snapshot_caption = _label("", 11, C_MUTED, true)
+	rv.add_child(snapshot_caption)
+	var iscroll := ScrollContainer.new()
+	iscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	iscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rv.add_child(iscroll)
+	snapshot_info = _rich(12)
+	snapshot_info.fit_content = true
+	snapshot_info.custom_minimum_size = Vector2(480, 0)
+	snapshot_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	iscroll.add_child(snapshot_info)
+
+	# 底部节拍导航
+	var bottom := _panel(_style(Color(0.075, 0.073, 0.068, 0.98), C_BORDER, 1, 6, 8))
+	bottom.custom_minimum_size = Vector2(0, 60)
+	rootv.add_child(bottom)
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 8)
+	bottom.add_child(bh)
+	prev_btn = _small_button("← 上一拍", _prev_beat)
+	bh.add_child(prev_btn)
+	var step_box := HBoxContainer.new()
+	step_box.add_theme_constant_override("separation", 4)
+	bh.add_child(step_box)
+	for i in range(beats.size()):
+		var b2 := Button.new()
+		b2.text = "%d %s" % [i + 1, _short(str((beats[i] as Dictionary).get("title", "")), 5)]
+		b2.custom_minimum_size = Vector2(72, 34)
+		b2.add_theme_font_size_override("font_size", 11)
+		var idx := i
+		b2.pressed.connect(func() -> void: set_beat(idx))
+		step_box.add_child(b2)
+		step_buttons[i] = b2
+	next_btn = _small_button("下一拍 →", _next_beat)
+	bh.add_child(next_btn)
+	var bspacer := Control.new()
+	bspacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bh.add_child(bspacer)
+	progress_label = _label("1 / 9", 12, C_MUTED)
+	bh.add_child(progress_label)
+
+func _small_button(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(104, 32)
+	b.add_theme_font_size_override("font_size", 12)
+	b.pressed.connect(cb)
+	return b
+
+func _build_figure_cards() -> void:
+	for v in viewpoints:
+		var vp := v as Dictionary
+		var vid := str(vp.get("id", ""))
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 66)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_color_override("font_color", C_INK)
+		b.add_theme_stylebox_override("normal", _figure_style(false, false))
+		b.add_theme_stylebox_override("hover", _figure_style(false, true))
+		b.add_theme_stylebox_override("pressed", _figure_style(true, true))
+		b.pressed.connect(func() -> void: _show_viewpoint(vid))
+		figure_box.add_child(b)
+		figure_buttons[vid] = b
+	_update_figure_labels([])
+
+func _figure_style(speaker: bool, hover: bool) -> StyleBoxFlat:
+	var bg := Color(0.16, 0.145, 0.115) if speaker else Color(0.105, 0.10, 0.092)
+	if hover:
+		bg = bg.lightened(0.08)
+	var border := C_GOLD if speaker else C_BORDER
+	return _style(bg, border, 2 if speaker else 1, 5, 7)
+
+func _update_figure_labels(who: Array) -> void:
+	for v in viewpoints:
+		var vp := v as Dictionary
+		var vid := str(vp.get("id", ""))
+		var b := figure_buttons.get(vid) as Button
+		if b == null:
+			continue
+		var speaking := vid in who
+		var primary := who.size() > 0 and str(who[0]) == vid
+		var mark := "▶" if speaking else "●"
+		var person := str(vp.get("person", ""))
+		if person.length() > 16:
+			person = person.substr(0, 16) + "…"
+		b.custom_minimum_size = Vector2(0, 94 if primary else 62)
+		b.add_theme_font_size_override("font_size", 14 if primary else 12)
+		b.text = "%s %s\n%s ｜ %s" % [mark, person, str(vp.get("stance", "")),
+			_short(str(vp.get("identity", "")), 30 if primary else 18)]
+		b.add_theme_stylebox_override("normal", _figure_style(speaking, false))
+		b.add_theme_stylebox_override("hover", _figure_style(speaking, true))
+		if speaking:
+			b.add_theme_color_override("font_color", Color(1.0, 0.92, 0.72))
+		else:
+			b.add_theme_color_override("font_color", C_INK)
+
+func _build_snapshot_tabs() -> void:
+	var tabs := snapshot_tabs_box
+	if tabs == null:
+		return
+	for s in snapshots:
+		var snap := s as Dictionary
+		var sid := str(snap.get("id", ""))
+		var b := Button.new()
+		b.text = str(snap.get("short", snap.get("title", sid)))
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(0, 30)
+		b.add_theme_font_size_override("font_size", 12)
+		var key := sid
+		b.pressed.connect(func() -> void: select_snapshot(key, true))
+		tabs.add_child(b)
+		snapshot_tabs[sid] = b
+
+func _build_bottom_steps() -> void:
+	pass
+
+func _build_focus_overlay() -> void:
+	focus_overlay = Control.new()
+	focus_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	focus_overlay.visible = false
+	add_child(focus_overlay)
+	var shade := ColorRect.new()
+	shade.color = Color(0.025, 0.027, 0.03, 0.985)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	focus_overlay.add_child(shade)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 26)
+	margin.add_theme_constant_override("margin_right", 26)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	focus_overlay.add_child(margin)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	margin.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	focus_title = _label("专注态势", 22, C_GOLD)
+	h.add_child(focus_title)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(sp)
+	var back := _small_button("返回会议 (Esc)", func() -> void: _set_focus(false))
+	h.add_child(back)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 12)
+	v.add_child(body)
+	var mp := _panel(_style(Color(0.05, 0.055, 0.06), C_BORDER, 1, 6, 6))
+	mp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(mp)
+	focus_map = SnapshotMapScript.new()
+	focus_map.custom_minimum_size = Vector2(0, 600)
+	focus_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	focus_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	focus_map.connect("location_picked", Callable(self, "_on_map_location_picked"))
+	mp.add_child(focus_map)
+	var ip := _panel()
+	ip.custom_minimum_size = Vector2(560, 0)
+	ip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(ip)
+	var iscroll := ScrollContainer.new()
+	iscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	iscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ip.add_child(iscroll)
+	focus_info = _rich(14)
+	focus_info.fit_content = true
+	focus_info.custom_minimum_size = Vector2(520, 0)
+	focus_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	iscroll.add_child(focus_info)
+
+func _build_overlay() -> void:
+	overlay = Control.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.visible = false
+	add_child(overlay)
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.02, 0.025, 0.72)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	overlay_panel = _panel(_style(Color(0.09, 0.085, 0.078, 0.99), C_GOLD.darkened(0.2), 2, 8, 16))
+	overlay_panel.custom_minimum_size = Vector2(900, 620)
+	center.add_child(overlay_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	overlay_panel.add_child(v)
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	overlay_title = _label("", 20, C_GOLD)
+	h.add_child(overlay_title)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(sp)
+	overlay_close = _small_button("关闭 (Esc)", _close_overlay)
+	h.add_child(overlay_close)
+	overlay_text = _rich(14)
+	overlay_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(overlay_text)
+
+# ---------------------------------------------------------------- Beat 与对话
+
+func set_beat(i: int) -> void:
+	if i < 0 or i >= beats.size():
+		return
+	current_beat = i
+	var b := beats[i] as Dictionary
+	var bid := str(b.get("id", ""))
+	beat_meta_label.text = "节拍 %d/%d ｜ %s ｜ %s" % [i + 1, beats.size(), bid, str(b.get("time_label", ""))]
+	beat_title_label.text = str(b.get("title", ""))
+	beat_question_label.text = str(b.get("question", ""))
+	dialogue.text = _beat_bbcode(b)
+	dialogue.scroll_to_line(0)
+	var who: Array = b.get("who", [])
+	_update_figure_labels(who)
+	_update_evidence_row(b)
+	_update_location_row(b)
+	_update_interaction_row(b)
+	_update_judgment_visibility(b)
+	var sid := str(beat_snapshot_map.get(bid, ""))
+	if sid != "":
+		select_snapshot(sid, false)
+	_update_status()
+	LearningRecord.log_event("gouba_beat_viewed", {
+		"beat": bid, "order": i + 1, "source": "dialogue_prototype",
+		"snapshot": current_snapshot_id})
+	if focus_snapshot:
+		focus_btn.text = "返回会议"
+
+func _beat_bbcode(b: Dictionary) -> String:
+	var txt := "[color=#b9a77f]%s[/color]\n\n" % str(b.get("time_label", ""))
+	for ln in b.get("lines", []):
+		var line := ln as Dictionary
+		var t := str(line.get("type", "B"))
+		var badge := ""
+		match t:
+			"A": badge = "[color=#7fb0d8]〔直接引语/回忆转述〕[/color]"
+			"B": badge = "[color=#c8b88a]〔史料概述〕[/color]"
+			"C": badge = "[color=#d87f5f]〔教学改编·非史实原话〕[/color]"
+		var who := ""
+		if line.get("person") != null:
+			who = "[b]%s[/b] " % str(line.get("person"))
+		# C 类行的 person 常写作“教学改编（非史实原话）”，与徽标重复，省略其一。
+		if t == "C" and who.find("教学改编") >= 0:
+			who = ""
+		var body := ""
+		if line.get("text") != null:
+			body = _link_locations(str(line.get("text")))
+		txt += "%s %s%s\n" % [badge, who, body]
+		if line.get("ref") != null and str(line.get("ref")) != "":
+			var ref := str(line.get("ref"))
+			if ref.find("GX-") >= 0:
+				txt += "[color=#8f8468]依据：[color=#8fc8e8][url=ref:%s]%s[/url][/color]（点击查原文）[/color]\n" % [ref, ref]
+			else:
+				txt += "[color=#8f8468]依据：%s[/color]\n" % ref
+		txt += "\n"
+	if str(b.get("note", "")) != "":
+		txt += "[color=#d09a6a]%s[/color]\n" % str(b.get("note", ""))
+	txt += "[color=#7f7663]人物：%s ｜ 证据：%s[/color]" % [
+		_who_names(b), _evidence_tags_bbcode(b)]
+	return txt
+
+func _who_names(b: Dictionary) -> String:
+	var names := []
+	for v in viewpoints:
+		if str((v as Dictionary).get("id", "")) in (b.get("who", []) as Array):
+			names.append(str((v as Dictionary).get("person", "")))
+	return "、".join(names) if names.size() > 0 else "—"
+
+func _evidence_tags_bbcode(b: Dictionary) -> String:
+	var parts := []
+	for e in b.get("evidence", []):
+		var ev := _evidence_by_id(str(e))
+		var tag := str(ev.get("gx", e))
+		parts.append("[url=ref:%s]%s[/url]" % [tag, tag])
+	return "、".join(parts) if parts.size() > 0 else "—"
+
+func _link_locations(text: String) -> String:
+	var keys := location_aliases.keys()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool:
+		return str(a).length() > str(b).length())
+	var out := text
+	for k in keys:
+		var name := str(k)
+		var lid := str(location_aliases[k])
+		var link := "[color=#8fc8e8][url=loc:%s]%s[/url][/color]" % [lid, name]
+		if out.find(link) >= 0:
+			continue
+		out = out.replace(name, link)
+	return out
+
+func _update_evidence_row(b: Dictionary) -> void:
+	for c in evidence_row.get_children():
+		c.queue_free()
+	for e in b.get("evidence", []):
+		var ev := _evidence_by_id(str(e))
+		if ev.is_empty():
+			continue
+		var gx := str(ev.get("gx", e))
+		var btn := _small_button("%s 原文" % gx, func() -> void: _show_evidence(gx))
+		btn.custom_minimum_size = Vector2(92, 28)
+		btn.add_theme_font_size_override("font_size", 11)
+		evidence_row.add_child(btn)
+
+func _update_location_row(b: Dictionary) -> void:
+	for c in location_row.get_children():
+		c.queue_free()
+	location_buttons.clear()
+	var text := str(b.get("title", "")) + " " + str(b.get("question", ""))
+	for ln in b.get("lines", []):
+		var line := ln as Dictionary
+		if line.get("text") != null:
+			text += " " + str(line.get("text"))
+	text += " " + str(b.get("note", ""))
+	var keys := location_aliases.keys()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool:
+		return str(a).length() > str(b).length())
+	var seen := {}
+	var added := 0
+	for k in keys:
+		var name := str(k)
+		var lid := str(location_aliases[k])
+		if text.find(name) >= 0 and not seen.has(lid):
+			seen[lid] = true
+			if added == 0:
+				location_row.add_child(_label("地名联动：", 11, C_MUTED))
+			var display := name
+			var sid_for := _snapshot_for_location(lid)
+			if sid_for != "":
+				display = str(_snapshot_by_id(sid_for).get("short", name))
+			var b2 := _small_button("◈ " + display, Callable(self, "_on_location_link").bind(lid))
+			b2.custom_minimum_size = Vector2(0, 26)
+			b2.add_theme_font_size_override("font_size", 11)
+			b2.add_theme_color_override("font_color", Color(0.56, 0.78, 0.92))
+			b2.add_theme_color_override("font_hover_color", Color(0.78, 0.90, 0.98))
+			location_row.add_child(b2)
+			location_buttons[lid] = b2
+			added += 1
+	location_row.visible = added > 0
+
+func _update_interaction_row(b: Dictionary) -> void:
+	var inter := str(b.get("interaction", ""))
+	_situation_btn.visible = true
+	_viewpoints_btn.visible = inter == "view_viewpoints"
+	_judge_btn.visible = _is_judgment_beat(b)
+	_judge_open_btn.visible = _is_judgment_beat(b)
+
+func _is_judgment_beat(b: Dictionary) -> bool:
+	var bid := str(b.get("id", ""))
+	return bid == "B5" or bid == "B9" or str(b.get("interaction", "")) == "submit_judgment_hint"
+
+func _update_judgment_visibility(b: Dictionary) -> void:
+	judgment_panel.visible = _is_judgment_beat(b)
+	if not judgment_panel.visible:
+		return
+	var bid := str(b.get("id", ""))
+	if bid == "B9":
+		judgment_title.text = "会后复盘：你的最终判断（可与 B5 对照）"
+		var prev := _last_judgment_for("B5")
+		if not prev.is_empty():
+			var prev_text := str(prev.get("text", ""))
+			var prev_label := _stance_label(str(prev.get("stance", "")))
+			if prev_text.begins_with(prev_label):
+				judgment_status.text = "B5 初始判断：%s" % _short(prev_text, 38)
+			else:
+				judgment_status.text = "B5 初始判断：%s（%s）" % [prev_label, _short(prev_text, 28)]
+			pending_stance = str(prev.get("stance", ""))
+			for k in stance_buttons:
+				(stance_buttons[k] as Button).button_pressed = str(k) == pending_stance
+			judgment_edit.text = str(prev.get("text", ""))
+			missing_edit.text = str(prev.get("missing", ""))
+		else:
+			judgment_status.text = "尚未记录 B5 初始判断；现在写下也可以。"
+	else:
+		judgment_title.text = "你此刻的判断（允许随后续信息修正）"
+		judgment_status.text = ""
+
+func _last_judgment_for(bid: String) -> Dictionary:
+	for i in range(judgments.size() - 1, -1, -1):
+		if str((judgments[i] as Dictionary).get("beat_id", "")) == bid:
+			return judgments[i] as Dictionary
+	return {}
+
+func _update_status() -> void:
+	var b := beats[current_beat] as Dictionary
+	beat_chip_value.text = "%d / %d" % [current_beat + 1, beats.size()]
+	time_chip_value.text = str(b.get("time_label", ""))
+	var snap := _snapshot_by_id(current_snapshot_id)
+	snapshot_chip_value.text = str(snap.get("short", "—"))
+	record_chip_value.text = "史料 %d/%d ｜ 观点 %d/%d ｜ 判断 %d" % [
+		viewed_evidence.size(), evidence_items.size(), viewed_viewpoints.size(), viewpoints.size(), judgments.size()]
+	progress_label.text = "%d / %d ｜ ←/→ 切换" % [current_beat + 1, beats.size()]
+	for i in step_buttons:
+		var sb := step_buttons[i] as Button
+		if int(i) == current_beat:
+			sb.add_theme_stylebox_override("normal", _style(Color(0.24, 0.19, 0.12), C_GOLD, 1, 4, 4))
+			sb.add_theme_color_override("font_color", Color(1, 0.93, 0.75))
+		else:
+			sb.add_theme_stylebox_override("normal", _style(Color(0.115, 0.11, 0.10), C_BORDER, 1, 4, 4))
+			sb.add_theme_color_override("font_color", C_MUTED)
+	prev_btn.disabled = current_beat <= 0
+	next_btn.disabled = current_beat >= beats.size() - 1
+
+func _prev_beat() -> void:
+	set_beat(current_beat - 1)
+
+func _next_beat() -> void:
+	set_beat(current_beat + 1)
+
+# ---------------------------------------------------------------- 观点/史料
+
+func _show_viewpoint(vid: String) -> void:
+	var vp := _viewpoint_by_id(vid)
+	if vp.is_empty():
+		return
+	viewed_viewpoints[vid] = true
+	LearningRecord.log_event("gouba_viewpoint_viewed", {
+		"viewpoint": vid, "beat": str((beats[current_beat] as Dictionary).get("id", "")),
+		"source": "dialogue_prototype"})
+	var txt := "[b][font_size=20]%s[/font_size][/b]\n" % str(vp.get("person", ""))
+	txt += "[color=#c8b88a]%s ｜ %s[/color]\n\n" % [str(vp.get("stance", "")), str(vp.get("identity", ""))]
+	txt += "%s\n\n" % _link_locations(str(vp.get("summary", "")))
+	txt += "[b]可核查的观点条目[/b]\n"
+	for c in vp.get("claims", []):
+		var cl := c as Dictionary
+		var t := str(cl.get("type", "B"))
+		var badge := "〔概述〕"
+		if t == "A":
+			badge = "〔直接引语/转述〕"
+		elif t == "C":
+			badge = "〔教学改编〕"
+		txt += "[color=#d8c69a]%s[/color] %s\n" % [badge, str(cl.get("text", ""))]
+		if cl.get("ref") != null:
+			var ref := str(cl.get("ref"))
+			txt += "  [color=#8f8468]依据：[color=#8fc8e8][url=ref:%s]%s[/url][/color] ｜ 确定性：%s[/color]\n" % [
+				ref, ref, str(cl.get("uncertainty", ""))]
+	txt += "\n[color=#9a8f6f]refs：%s ｜ 教学艺术重建，不代表完整复原人物形象与座次[/color]" % "、".join(vp.get("refs", []))
+	_open_overlay("%s · 观点卡" % str(vp.get("person", "")), txt, "viewpoint")
+	_update_status()
+
+func _open_speaker_viewpoint() -> void:
+	var b := beats[current_beat] as Dictionary
+	var who: Array = b.get("who", [])
+	if who.size() > 0:
+		_show_viewpoint(str(who[0]))
+	else:
+		_show_viewpoint("VP-M")
+
+func _show_evidence(tag: String) -> void:
+	var ev := _evidence_by_tag(tag)
+	if ev.is_empty():
+		var gx0 := str(tag)
+		LearningRecord.log_event("gouba_source_unavailable", {
+			"tag": gx0, "beat": str((beats[current_beat] as Dictionary).get("id", "")),
+			"origin": "dialogue_prototype"})
+		_open_overlay("%s 出处注记（未收录原文）" % gx0,
+			"[b]%s[/b]\n\n本原型当前只展开 6 条原文证据（GX-01 / GX-04 / GX-07 / GX-08 / GX-09 / GX-13）。\n\n" % gx0 +
+			"该编号在观点卡或快照中作为**出处注记**保留；本模块不伪造未收录的原文。\n\n" +
+			"[color=#9a8f6f]可在 data/prototype/gouba_meeting.json 的对应观点 claim 中查看其转述、时间与确定性说明；" +
+			"需要全文时应回到来源清单核对，而不是由本原型生成。[/color]", "refnote")
+		return
+	var gx := str(ev.get("gx", tag))
+	viewed_evidence[gx] = true
+	LearningRecord.log_event("gouba_source_viewed", {
+		"source": str(ev.get("id", "")), "gx": gx,
+		"beat": str((beats[current_beat] as Dictionary).get("id", "")),
+		"origin": "dialogue_prototype"})
+	var txt := "[b]%s[/b] ｜ %s ｜ %s\n\n" % [str(ev.get("label", "")), str(ev.get("grade", "")), gx]
+	txt += "%s\n\n" % str(ev.get("text", ""))
+	txt += "[color=#8f8468]出处：%s\n链接：%s[/color]\n" % [str(ev.get("ref", "")), str(ev.get("url", ""))]
+	txt += "\n[color=#9a8f6f]类型说明：A=直接引语/回忆转述；B=史料概述；C=教学改编。原话与概述不混同。[/color]"
+	_open_overlay("%s 史料" % gx, txt, "evidence")
+	_update_status()
+
+func _on_meta_clicked(url: Variant) -> void:
+	var u := str(url)
+	if u.begins_with("loc:"):
+		_on_location_link(u.substr(4))
+	elif u.begins_with("ref:"):
+		_show_evidence(u.substr(4))
+	elif u.begins_with("beat:"):
+		set_beat(int(u.substr(5)))
+	else:
+		_show_evidence(u)
+
+func _on_location_link(lid: String) -> void:
+	var sid := _snapshot_for_location(lid)
+	if sid != "":
+		select_snapshot(sid, true)
+		LearningRecord.log_event("gouba_location_link_clicked", {"location": lid, "snapshot": sid})
+	else:
+		var loc := _location_by_id(lid)
+		if not loc.is_empty():
+			var txt := "[b]%s[/b]（%s）\n\n%s\n\n坐标：%.4f°E %.4f°N ｜ 精度：%s\n核验：%s" % [
+				str(loc.get("historical_name", "")), str(loc.get("modern_name", "")),
+				str(loc.get("source", "")), float(loc.get("longitude", 0.0)),
+				float(loc.get("latitude", 0.0)), str(loc.get("precision", "")),
+				str(loc.get("verification_status", ""))]
+			_open_overlay(str(loc.get("historical_name", "")), txt, "location")
+		LearningRecord.log_event("gouba_location_link_clicked", {"location": lid, "snapshot": ""})
+
+func _open_overlay(title: String, bbcode: String, kind: String) -> void:
+	_overlay_kind = kind
+	overlay_title.text = title
+	overlay_text.text = bbcode
+	overlay_text.scroll_to_line(0)
+	overlay.visible = true
+
+func _close_overlay() -> void:
+	overlay.visible = false
+	_overlay_kind = ""
+
+# ---------------------------------------------------------------- 快照
+
+func select_snapshot(sid: String, log_view: bool) -> void:
+	var snap := _snapshot_by_id(sid)
+	if snap.is_empty():
+		return
+	var changed := sid != current_snapshot_id
+	current_snapshot_id = sid
+	var center: Array = snap.get("center", [106.56, 27.65])
+	var span: Array = snap.get("span", [0.56, 0.38])
+	var west := float(center[0]) - float(span[0]) * 0.5
+	var east := float(center[0]) + float(span[0]) * 0.5
+	var south := float(center[1]) - float(span[1]) * 0.5
+	var north := float(center[1]) + float(span[1]) * 0.5
+	var locs_in: Array = []
+	for l in locations:
+		var loc := l as Dictionary
+		var lon := float(loc.get("longitude", 0.0))
+		var lat := float(loc.get("latitude", 0.0))
+		if lon >= west and lon <= east and lat >= south and lat <= north:
+			locs_in.append(loc)
+	var acts_in: Array = []
+	for aid in snap.get("actions", []):
+		var act := _action_by_id(str(aid))
+		if not act.is_empty():
+			acts_in.append(act)
+	var rts_in: Array = []
+	for rid in snap.get("routes", []):
+		var rt := _route_by_id(str(rid))
+		if not rt.is_empty():
+			rts_in.append(rt)
+	var river_segs: Array = river_data.get("segments", [])
+	snapshot_map.call("set_snapshot", snap, locs_in, acts_in, rts_in, river_segs, albedo)
+	snapshot_info.text = _snapshot_bbcode(snap)
+	snapshot_info.scroll_to_line(0)
+	if focus_map != null:
+		focus_map.call("set_snapshot", snap, locs_in, acts_in, rts_in, river_segs, albedo)
+	if focus_info != null:
+		focus_info.text = _snapshot_bbcode(snap)
+		focus_info.scroll_to_line(0)
+	if focus_title != null:
+		focus_title.text = "专注态势 · %s ｜ %s" % [str(snap.get("title", "")), str(snap.get("time_label", ""))]
+	snapshot_caption.text = "底图：现代 DEM/OSM 教学底图 ｜ 兵线：区域带/示意线，非逐小时位置 ｜ %s" % str(snap.get("time_label", ""))
+	for k in snapshot_tabs:
+		var tb := snapshot_tabs[k] as Button
+		tb.button_pressed = str(k) == sid
+	viewed_snapshots[sid] = true
+	if changed and log_view:
+		LearningRecord.log_event("gouba_snapshot_viewed", {
+			"snapshot": sid, "time": str(snap.get("time_label", "")),
+			"beat": str((beats[current_beat] as Dictionary).get("id", "")),
+			"source": "dialogue_prototype"})
+	_update_status()
+
+func _snapshot_bbcode(snap: Dictionary) -> String:
+	var txt := "[b][font_size=16]%s[/font_size][/b]\n" % str(snap.get("title", ""))
+	txt += "[color=#b9a77f]%s[/color]\n\n" % str(snap.get("time_label", ""))
+	txt += "%s\n\n" % _link_locations(str(snap.get("summary", "")))
+	txt += "[b]双方兵线 / 行动方向[/b]\n"
+	for aid in snap.get("actions", []):
+		var act := _action_by_id(str(aid))
+		if act.is_empty():
+			continue
+		var side := "红军" if str(act.get("side", "red")) == "red" else "国民党军"
+		var color := "#d45a4a" if side == "红军" else "#7fa0c0"
+		txt += "[color=%s]■ %s[/color] [b]%s[/b]（%s）\n" % [
+			color, side, str(act.get("title", "")), str(act.get("date_label", ""))]
+		txt += "  %s\n" % str(act.get("text", ""))
+		if str(act.get("certainty", "")) != "":
+			txt += "  [color=#8f8468]确定性：%s ｜ %s[/color]\n" % [
+				str(act.get("certainty", "")), str(act.get("ref", ""))]
+	if snap.get("routes", []).size() > 0:
+		txt += "[color=#8f8468]示意线："
+		var notes := []
+		for rid in snap.get("routes", []):
+			var rt := _route_by_id(str(rid))
+			if not rt.is_empty():
+				notes.append("%s（%s）" % [str(rt.get("note", "")), str(rt.get("certainty", ""))])
+		txt += "；".join(notes) + "[/color]\n"
+	txt += "\n[b][color=#7fb0d8]当时可知[/color][/b]\n"
+	for x in snap.get("known", []):
+		txt += "· %s [color=#8f8468]（%s）[/color]\n" % [
+			_ref_links(str((x as Dictionary).get("text", ""))), str((x as Dictionary).get("ref", ""))]
+	txt += "\n[b][color=#d8a05f]尚未知[/color][/b]\n"
+	for x in snap.get("unknown", []):
+		txt += "· %s [color=#8f8468]（%s）[/color]\n" % [
+			_ref_links(str((x as Dictionary).get("text", ""))), str((x as Dictionary).get("ref", ""))]
+	txt += "\n[b][color=#9a8f6f]后世确认[/color][/b]\n"
+	for x in snap.get("later", []):
+		txt += "· %s [color=#8f8468]（%s）[/color]\n" % [
+			_ref_links(str((x as Dictionary).get("text", ""))), str((x as Dictionary).get("ref", ""))]
+	txt += "\n[color=#8f8468]%s[/color]" % str(snap.get("perspective_note", ""))
+	return txt
+
+func _ref_links(text: String) -> String:
+	return text
+
+func _on_map_location_picked(lid: String) -> void:
+	_on_location_link(lid)
+
+func _toggle_focus() -> void:
+	_set_focus(not focus_snapshot)
+
+func _open_snapshot_focus() -> void:
+	_set_focus(true)
+
+func _set_focus(on: bool) -> void:
+	focus_snapshot = on
+	focus_overlay.visible = on
+	focus_btn.text = "返回会议" if on else "专注态势"
+	LearningRecord.log_event("gouba_snapshot_focus", {"on": on, "snapshot": current_snapshot_id})
+	if on:
+		select_snapshot(current_snapshot_id, false)
+
+# ---------------------------------------------------------------- 判断
+
+func _open_judgment() -> void:
+	judgment_panel.visible = true
+	judgment_edit.grab_focus()
+
+func _set_pending_stance(s: String) -> void:
+	pending_stance = s
+	for k in stance_buttons:
+		(stance_buttons[k] as Button).button_pressed = str(k) == s
+
+func _submit_judgment() -> void:
+	var text := judgment_edit.text.strip_edges()
+	if pending_stance == "":
+		judgment_status.text = "请先选择立场（支持进攻 / 反对进攻 / 信息不足）。"
+		return
+	if text.length() < 8:
+		judgment_status.text = "理由太短：至少写 8 个字，或引用一条 GX 编号。"
+		return
+	var b := beats[current_beat] as Dictionary
+	var bid := str(b.get("id", ""))
+	var refs := _extract_cites(text)
+	var missing := missing_edit.text.strip_edges()
+	var rec := {
+		"beat_id": bid, "beat_order": current_beat + 1,
+		"stance": pending_stance, "stance_label": _stance_label(pending_stance),
+		"text": text, "missing": missing, "refs_cited": refs,
+		"time_label": str(b.get("time_label", "")),
+	}
+	judgments.append(rec)
+	var log_text := "[%s] %s" % [_stance_label(pending_stance), text]
+	if missing != "":
+		log_text += " ｜ 还缺信息：" + missing
+	LearningRecord.log_event("gouba_judgment", {
+		"text": log_text, "chars": log_text.length(), "refs_cited": refs,
+		"stance": pending_stance, "missing": missing, "beat": bid,
+		"source": "dialogue_prototype"})
+	judgment_status.text = "已记录第 %d 次判断：%s%s" % [
+		judgments.size(), _stance_label(pending_stance),
+		("；引用 " + "、".join(refs)) if refs.size() > 0 else ""]
+	_update_status()
+
+func _stance_label(s: String) -> String:
+	match s:
+		"support": return "支持进攻"
+		"oppose": return "反对进攻"
+		"insufficient": return "信息不足"
+	return "未选择"
+
+# ---------------------------------------------------------------- 输入与自动化
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k := (event as InputEventKey).keycode
+		if k == KEY_ESCAPE:
+			if overlay.visible:
+				_close_overlay()
+			elif focus_snapshot:
+				_set_focus(false)
+			return
+		if overlay.visible:
+			return
+		if k == KEY_LEFT:
+			_prev_beat()
+		elif k == KEY_RIGHT:
+			_next_beat()
+		elif k == KEY_F:
+			_toggle_focus()
+		elif k >= KEY_1 and k <= KEY_9:
+			set_beat(k - KEY_1)
+		elif k == KEY_E:
+			_open_speaker_viewpoint()
+		elif k == KEY_J:
+			_open_judgment()
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().process_frame
+
+func _center(c: Control, fallback: Vector2 = Vector2.ZERO) -> Vector2:
+	if c == null:
+		return fallback
+	var r := c.get_global_rect()
+	if r.size.x < 2.0 or r.size.y < 2.0:
+		return fallback if fallback != Vector2.ZERO else Vector2(800, 450)
+	return r.position + r.size * 0.5
+
+func _shot(path: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		print("[PSHOT] skip (headless) ", path)
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	print("[PSHOT] ", path)
+
+func _short(s: String, n: int) -> String:
+	return s if s.length() <= n else s.substr(0, n) + "…"
+
+# ---------------------------------------------------------------- 自动验收
+
+func _run_prototest() -> void:
+	await _frames(6)
+	var fails: Array = []
+	var checks := {}
+	checks["beats_9"] = beats.size() == 9
+	checks["snapshots_4"] = snapshots.size() >= 4
+	checks["viewpoints_6"] = viewpoints.size() == 6
+	checks["evidence_6"] = evidence_items.size() == 6
+	var layers_ok := true
+	var refs_ok := true
+	for s in snapshots:
+		var snap := s as Dictionary
+		if (snap.get("known", []) as Array).is_empty() \
+				or (snap.get("unknown", []) as Array).is_empty() \
+				or (snap.get("later", []) as Array).is_empty():
+			layers_ok = false
+		# 每个快照至少有一条可直接打开原文的史料；其余 GX 编号作为出处注记保留。
+		var resolved := false
+		for tag in snap.get("source_refs", []):
+			if not _evidence_by_tag(str(tag)).is_empty():
+				resolved = true
+		if not resolved:
+			refs_ok = false
+	checks["snapshot_layers"] = layers_ok
+	checks["snapshot_refs"] = refs_ok
+	var map_ok := true
+	for b in beats:
+		var bid := str((b as Dictionary).get("id", ""))
+		var sid := str(beat_snapshot_map.get(bid, ""))
+		if sid == "" or _snapshot_by_id(sid).is_empty():
+			map_ok = false
+	checks["beat_snapshot_map"] = map_ok
+	checks["figure_cards"] = figure_buttons.size() == 6
+	checks["snapshot_map"] = snapshot_map != null
+	checks["default_snapshot"] = current_snapshot_id != ""
+	# 状态连续性：Beat→快照→Beat，快照切换不改变 Beat
+	set_beat(3)
+	var b0 := current_beat
+	select_snapshot("dagu_xinchang", true)
+	var b1 := current_beat
+	select_snapshot("gouba", true)
+	var b2 := current_beat
+	set_beat(4)
+	var b3 := current_beat
+	checks["state_continuity"] = b0 == 3 and b1 == b0 and b2 == b0 and b3 == 4
+	# 判断记录（仅用于自检，写入 LearningRecord）
+	set_beat(4)
+	_set_pending_stance("oppose")
+	judgment_edit.text = "反对进攻：滇军可能先到新场，红军主力十二日才能集中（GX-07/GX-10）。"
+	missing_edit.text = "滇军鲁旅的精确到达时间"
+	_submit_judgment()
+	var last_j := _last_judgment_for("B5")
+	checks["judgment_record"] = not last_j.is_empty() and (last_j.get("refs_cited", []) as Array).size() == 2
+	# 观点/史料打开路径
+	_show_viewpoint("VP-M")
+	var vp_open := overlay.visible and _overlay_kind == "viewpoint"
+	_close_overlay()
+	_show_evidence("GX-04")
+	var ev_open := overlay.visible and _overlay_kind == "evidence"
+	_close_overlay()
+	checks["viewpoint_overlay"] = vp_open
+	checks["evidence_overlay"] = ev_open
+	_show_evidence("GX-10")
+	var refnote_ok := overlay.visible and _overlay_kind == "refnote"
+	_close_overlay()
+	checks["unresolved_ref_note"] = refnote_ok
+	# 地名联动按钮（Beat B4 文本含“打鼓新场”）
+	set_beat(3)
+	var loc_row_ok := location_buttons.has("dagu_xinchang")
+	_on_location_link("dagu_xinchang")
+	checks["location_link"] = loc_row_ok and current_snapshot_id == "dagu_xinchang"
+	# 专注态势往返不改变 Beat
+	var b4 := current_beat
+	_set_focus(true)
+	var b5 := current_beat
+	var focus_vis := focus_overlay.visible
+	_set_focus(false)
+	var b6 := current_beat
+	checks["focus_roundtrip"] = b4 == b5 and b5 == b6 and not focus_snapshot and focus_vis
+	# 学习记录导出：追加字段存在，且保留既有 V05/V07 字段
+	var w := LearningRecord.build_gouba_walkthrough()
+	checks["learning_export"] = w.has("snapshots_viewed") and w.has("judgment_sequence") \
+		and (w.get("judgment_sequence", []) as Array).size() >= 1 \
+		and w.has("judgment") and w.has("stages_viewed")
+	for k in checks:
+		if not bool(checks[k]):
+			fails.append(k)
+	var result := "PASS" if fails.is_empty() else "FAIL"
+	print("[PROTOTEST] checks=", checks)
+	print("PROTOTEST_%s" % result)
+	DirAccess.make_dir_recursive_absolute("E:/ZCODE/work/GOUBA_DIALOGUE")
+	var f := FileAccess.open("E:/ZCODE/work/GOUBA_DIALOGUE/prototest.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({
+			"generated": Time.get_datetime_string_from_system(false, true),
+			"checks": checks, "result": result,
+			"beats": beats.size(), "snapshots": snapshots.size(),
+			"viewpoints": viewpoints.size(), "evidence": evidence_items.size(),
+		}, "  "))
+		f.close()
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+# ---------------------------------------------------------------- 截图/演示
+
+func _run_shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await _frames(8)
+	set_beat(0)
+	await _frames(3)
+	await _shot(dir + "/00_beat1_lubanchang.png")
+	set_beat(2)
+	await _frames(3)
+	await _shot(dir + "/00b_beat3_gouba.png")
+	set_beat(3)
+	await _frames(3)
+	await _shot(dir + "/01_meeting_beat4.png")
+	_show_viewpoint("VP-M")
+	await _frames(3)
+	await _shot(dir + "/02_viewpoint_mao.png")
+	_close_overlay()
+	select_snapshot("dagu_xinchang", true)
+	await _frames(3)
+	await _shot(dir + "/03_snapshot_dagu.png")
+	_set_focus(true)
+	await _frames(4)
+	await _shot(dir + "/04_snapshot_focus.png")
+	_set_focus(false)
+	set_beat(4)
+	await _frames(3)
+	_set_pending_stance("oppose")
+	judgment_edit.text = "反对进攻：滇军可能先到新场，红军主力十二日才能集中（GX-07/GX-10）。"
+	missing_edit.text = "滇军鲁旅的精确到达时间"
+	await _shot(dir + "/05_judgment.png")
+	_submit_judgment()
+	await _frames(2)
+	await _shot(dir + "/06_judgment_recorded.png")
+	set_beat(8)
+	select_snapshot("maotai", true)
+	await _frames(3)
+	await _shot(dir + "/07_beat9_maotai.png")
+	_set_focus(true)
+	await _frames(4)
+	await _shot(dir + "/08_maotai_focus.png")
+	_set_focus(false)
+	await _frames(2)
+	await _shot(dir + "/09_back_meeting.png")
+	set_beat(0)
+	select_snapshot("lubanchang", true)
+	await _frames(3)
+	await _shot(dir + "/10_snapshot_lubanchang.png")
+	set_beat(2)
+	select_snapshot("gouba", true)
+	await _frames(3)
+	await _shot(dir + "/11_snapshot_gouba.png")
+	get_tree().quit(0)
+
+func _setup_demo() -> void:
+	await _frames(4)
+	_demo = true
+	_demo_cursor = Control.new()
+	_demo_cursor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_demo_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_demo_cursor.draw.connect(_draw_demo_cursor)
+	add_child(_demo_cursor)
+	_demo_cursor_visible = true
+	# 演示脚本：以帧号驱动，配合 --write-movie --fixed-fps 30 输出连续录像。
+	# 这是引擎输入注入的界面演示，不是真人操作录像。
+	_demo_actions = [
+		{"frame": 45, "pos": func() -> Vector2: return _center(step_buttons[3] as Control),
+			"act": func() -> void: set_beat(3)},
+		{"frame": 105, "pos": func() -> Vector2: return _center(figure_buttons["VP-M"] as Control),
+			"act": func() -> void: _show_viewpoint("VP-M")},
+		{"frame": 165, "pos": func() -> Vector2: return _center(overlay_close, Vector2(1185, 170)),
+			"act": func() -> void: _close_overlay()},
+		{"frame": 225, "pos": func() -> Vector2: return _center(location_buttons.get("dagu_xinchang", snapshot_tabs["dagu_xinchang"]) as Control),
+			"act": func() -> void: _on_location_link("dagu_xinchang")},
+		{"frame": 285, "pos": func() -> Vector2: return _center(focus_btn),
+			"act": func() -> void: _set_focus(true)},
+		{"frame": 405, "pos": func() -> Vector2: return Vector2(1520, 36),
+			"act": func() -> void: _set_focus(false)},
+		{"frame": 465, "pos": func() -> Vector2: return _center(step_buttons[4] as Control),
+			"act": func() -> void: set_beat(4)},
+		{"frame": 525, "pos": func() -> Vector2: return _center(stance_buttons["support"] as Control),
+			"act": func() -> void:
+				_set_pending_stance("support")
+				judgment_edit.text = "支持进攻：新场驻黔军，似可乘遵义战役之余威歼敌（GX-04）。"
+				missing_edit.text = "滇军到达新场的准确时间"},
+		{"frame": 600, "pos": func() -> Vector2: return _center(judgment_submit_btn),
+			"act": func() -> void: _submit_judgment()},
+		{"frame": 690, "pos": func() -> Vector2: return _center(step_buttons[8] as Control),
+			"act": func() -> void: set_beat(8)},
+		{"frame": 735, "pos": func() -> Vector2: return _center(location_buttons.get("lubanchang", snapshot_tabs["lubanchang"]) as Control),
+			"act": func() -> void: _on_location_link("lubanchang")},
+		{"frame": 780, "pos": func() -> Vector2: return _center(location_buttons.get("maotai", snapshot_tabs["maotai"]) as Control),
+			"act": func() -> void: _on_location_link("maotai")},
+		{"frame": 825, "pos": func() -> Vector2: return _center(focus_btn),
+			"act": func() -> void: _set_focus(true)},
+		{"frame": 945, "pos": func() -> Vector2: return Vector2(1520, 36),
+			"act": func() -> void: _set_focus(false)},
+		{"frame": 1005, "pos": func() -> Vector2: return _center(stance_buttons["oppose"] as Control),
+			"act": func() -> void:
+				_set_pending_stance("oppose")
+				judgment_edit.text = "会后修正：3/11 指令确认滇军鲁旅十二号可到新场，进攻已失时机（GX-07）。"
+				missing_edit.text = "蒋介石在黔全部兵力的合围进度"},
+		{"frame": 1080, "pos": func() -> Vector2: return _center(judgment_submit_btn),
+			"act": func() -> void: _submit_judgment()},
+		{"frame": 1160, "pos": func() -> Vector2: return _center(step_buttons[8] as Control),
+			"act": func() -> void: pass},
+	]
+	_demo_cursor_target = _center(step_buttons[3] as Control)
+
+func _process(_delta: float) -> void:
+	if not _demo:
+		return
+	_demo_frame += 1
+	# 光标向下一动作位置移动
+	var next_action: Dictionary = {}
+	for a in _demo_actions:
+		if int((a as Dictionary).get("frame", 0)) > _demo_frame:
+			next_action = a as Dictionary
+			break
+	if not next_action.is_empty():
+		var p: Variant = next_action.get("pos", _demo_cursor_target)
+		if p is Callable:
+			_demo_cursor_target = (p as Callable).call()
+		else:
+			_demo_cursor_target = p
+	_demo_cursor_pos = _demo_cursor_pos.lerp(_demo_cursor_target, 0.12)
+	if _demo_cursor != null:
+		_demo_cursor.queue_redraw()
+	for a2 in _demo_actions:
+		if int((a2 as Dictionary).get("frame", -1)) == _demo_frame:
+			var act: Callable = a2.get("act", Callable())
+			if act.is_valid():
+				act.call()
+	if _demo_frame == 1230:
+		get_tree().quit(0)
+
+func _draw_demo_cursor() -> void:
+	if not _demo_cursor_visible or _demo_cursor == null:
+		return
+	var p := _demo_cursor_pos
+	_demo_cursor.draw_circle(p, 7.0, Color(0.95, 0.78, 0.32, 0.95))
+	_demo_cursor.draw_arc(p, 11.0, 0, TAU, 24, Color(1.0, 0.92, 0.72, 0.8), 2.0)
+	var click_age := 0
+	for a in _demo_actions:
+		var f := int((a as Dictionary).get("frame", -1))
+		if f <= _demo_frame and _demo_frame - f < 8:
+			click_age = _demo_frame - f
+	if click_age >= 0 and click_age < 8:
+		_demo_cursor.draw_arc(p, 11.0 + float(click_age) * 2.0, 0, TAU, 24,
+			Color(1.0, 0.85, 0.45, 1.0 - float(click_age) / 8.0), 2.0)
