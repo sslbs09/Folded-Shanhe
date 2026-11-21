@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[MAP] 地图就绪 总耗时 2237 ms（theme=archive）
+[PASS] M1 地图冷启动 2237 ms（<10s 目标；geo 88/资源 257/碰撞 1857/图层 8）
+[PASS] M2 GeoMap 回环误差<0.0001°，茅台河谷高程 491 m 合理
+[PASS] M3 河流层构建（OSM 赤水河，8 段）且可见
+[PASS] M4 图层 1/4 切换生效
+[PASS] M5 四渡事件全局可区分（渡口集合与时间标签互异）
+[PASS] M6 时间轴联动：C4 镜头定位+高亮+史料摘引 U-01+示意路线可见+可返回全局
+[PASS] M7 双视觉方案可切换（archive/installation 实际生效）
+[PASS] M8 渡口选择准确：点谁选谁；容差边界 25px→taipingdu / 35px→不猜；大容差最近者胜出 a→taipingdu b→jiuxikou（确定）；空白不误选
+=== MAPTEST 全部通过 ===
+MAPTEST_PASS

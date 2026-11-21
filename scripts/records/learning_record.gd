@@ -199,6 +199,8 @@ func build_gouba_walkthrough() -> Dictionary:
 	var review := {}
 	var beats := {}
 	var claims := {}
+	var snapshots := {}
+	var judgment_sequence: Array = []
 	for e in _events:
 		var p: Dictionary = e.get("payload", {})
 		match str(e.get("type", "")):
@@ -208,9 +210,16 @@ func build_gouba_walkthrough() -> Dictionary:
 				viewpoints[str(p.get("viewpoint", ""))] = true
 			"gouba_source_viewed":
 				sources[str(p.get("source", ""))] = true
+			"gouba_snapshot_viewed":
+				snapshots[str(p.get("snapshot", ""))] = true
 			"gouba_judgment":
 				judgment = {"text": str(p.get("text", "")), "chars": int(p.get("chars", 0)),
 					"refs_cited": p.get("refs_cited", [])}
+				judgment_sequence.append({
+					"beat": str(p.get("beat", "")), "stance": str(p.get("stance", "")),
+					"text": str(p.get("text", "")), "missing": str(p.get("missing", "")),
+					"refs_cited": p.get("refs_cited", []),
+				})
 			"gouba_review":
 				review = {"text": str(p.get("text", "")), "chars": int(p.get("chars", 0)),
 					"refs_cited": p.get("refs_cited", [])}
@@ -222,11 +231,13 @@ func build_gouba_walkthrough() -> Dictionary:
 		"stages_viewed": stages.keys(),
 		"viewpoints_viewed": viewpoints.keys(),
 		"sources_viewed": sources.keys(),
+		"snapshots_viewed": snapshots.keys(),
 		"judgment": judgment,
+		"judgment_sequence": judgment_sequence,
 		"review": review,
 		"beats_viewed": beats.keys(),
 		"claims_viewed": claims.keys(),
-		"field_note": "V09/V10 苟坝会议独立字段（追加式）；V05 四项成果定义与 V07 perspective_walkthrough 均保持不变",
+		"field_note": "V09/V10.1/V12 苟坝会议独立字段（追加式）；V05 四项成果定义与 V07 perspective_walkthrough 均保持不变",
 	}
 
 ## 落盘为 JSON 文件；同时维护 latest.json 便于教师端直接读取

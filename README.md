@@ -41,6 +41,18 @@ Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 启动_XR.bat on
 ```
 
+### 苟坝会议推演原型（路线调整，独立场景）
+
+```bash
+# 左人物 / 中对话 / 右地点快照与兵线态势；复用既有 Beat/claims/史料
+Godot_v4.7.2-stable_win64_console.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --scene res://scenes/prototype/gouba_dialogue.tscn
+```
+
+说明：`docs/苟坝会议推演UI原型.md`（布局/交互/自检）、
+`docs/苟坝会议人物肖像与授权档案.md`（六人肖像的来源/授权/年代与“照片≠观点”规则）与
+`docs/苟坝会议推演_与3D会议路线取舍.md`（为何不再强化 3D 会场演出）。
+旧 3D 会议/沉浸/XR 场景保留，但降级为非主线资产。
+
 ### 桌面调试 / 投屏操作（教学模块 v0.2）
 
 | 输入 | 功能 |

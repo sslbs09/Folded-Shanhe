@@ -1,0 +1,28 @@
+{
+  "beats": 9,
+  "checks": {
+    "beat_snapshot_map": true,
+    "beats_9": true,
+    "default_snapshot": true,
+    "evidence_6": true,
+    "evidence_overlay": true,
+    "figure_cards": true,
+    "focus_roundtrip": true,
+    "judgment_record": true,
+    "learning_export": true,
+    "location_link": true,
+    "snapshot_layers": true,
+    "snapshot_map": true,
+    "snapshot_refs": true,
+    "snapshots_4": true,
+    "state_continuity": true,
+    "unresolved_ref_note": true,
+    "viewpoint_overlay": true,
+    "viewpoints_6": true
+  },
+  "evidence": 6,
+  "generated": "2026-11-21 22:00:01",
+  "result": "PASS",
+  "snapshots": 4,
+  "viewpoints": 6
+}
