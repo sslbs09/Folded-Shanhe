@@ -8,8 +8,8 @@ static func build_river(root: Node3D, segs: Array, geo: GeoMap, height_cb: Calla
 	holder.name = "RiverLayer"
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_w := 0.06
-	var lift := 0.02
+	var half_w := 0.14
+	var lift := 0.03
 	for seg_d in segs:
 		var pts: Array = seg_d.get("pts", [])
 		if pts.size() < 2:
@@ -43,8 +43,8 @@ static func build_river(root: Node3D, segs: Array, geo: GeoMap, height_cb: Calla
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 0.6
-	mat.roughness = 0.35
+	mat.emission_energy_multiplier = 1.2
+	mat.roughness = 0.2
 	mi.material_override = mat
 	holder.add_child(mi)
 	root.add_child(holder)
@@ -61,8 +61,8 @@ static func build_route(root: Node3D, pts_ll: Array, geo: GeoMap, height_cb: Cal
 	holder.name = "RouteLine"
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_w := 0.045
-	var lift := 0.035
+	var half_w := 0.09
+	var lift := 0.045
 	var world: Array[Vector3] = []
 	for p in pts_ll:
 		var lon: float = p[0]
@@ -109,24 +109,24 @@ static func build_marker(root: Node3D, pos3: Vector3, id: String, display: Strin
 	root.add_child(holder)
 	var pin := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
-	cone.top_radius = 0.015
-	cone.bottom_radius = 0.05
-	cone.height = 0.55
+	cone.top_radius = 0.03
+	cone.bottom_radius = 0.09
+	cone.height = 1.1
 	pin.mesh = cone
-	pin.position = Vector3(0, 0.27, 0)
+	pin.position = Vector3(0, 0.55, 0)
 	var pm := StandardMaterial3D.new()
 	pm.albedo_color = color
 	pm.emission_enabled = true
 	pm.emission = color
-	pm.emission_energy_multiplier = 0.5
+	pm.emission_energy_multiplier = 0.8
 	pin.material_override = pm
 	holder.add_child(pin)
 	var ring := MeshInstance3D.new()
 	var tor := TorusMesh.new()
-	tor.inner_radius = 0.24
-	tor.outer_radius = 0.30
+	tor.inner_radius = 0.42
+	tor.outer_radius = 0.55
 	ring.mesh = tor
-	ring.position = Vector3(0, 0.02, 0)
+	ring.position = Vector3(0, 0.03, 0)
 	var rm := StandardMaterial3D.new()
 	rm.albedo_color = color
 	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -141,10 +141,10 @@ static func build_marker(root: Node3D, pos3: Vector3, id: String, display: Strin
 	area.collision_mask = 0
 	var acs := CollisionShape3D.new()
 	var acyl := CylinderShape3D.new()
-	acyl.radius = 0.35
-	acyl.height = 1.1
+	acyl.radius = 0.5
+	acyl.height = 1.6
 	acs.shape = acyl
-	acs.position.y = 0.35
+	acs.position.y = 0.5
 	area.add_child(acs)
 	area.set_meta("crossing_id", id)
 	holder.add_child(area)
@@ -152,21 +152,23 @@ static func build_marker(root: Node3D, pos3: Vector3, id: String, display: Strin
 	lb.text = display
 	if Fonts.get_font() != null:
 		lb.font = Fonts.get_font()
-	lb.font_size = 40
-	lb.pixel_size = 0.008
+	lb.font_size = 60
+	lb.pixel_size = 0.012
 	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lb.position.y = 0.78
-	lb.modulate = Color(0.94, 0.90, 0.80)
+	lb.no_depth_test = true
+	lb.position.y = 1.45
+	lb.modulate = Color(0.96, 0.92, 0.82)
 	holder.add_child(lb)
 	if sub != "":
 		var sb := Label3D.new()
 		sb.text = sub
 		if Fonts.get_font() != null:
 			sb.font = Fonts.get_font()
-		sb.font_size = 18
-		sb.pixel_size = 0.008
+		sb.font_size = 24
+		sb.pixel_size = 0.012
 		sb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sb.position.y = 0.60
-		sb.modulate = Color(0.75, 0.72, 0.62)
+		sb.no_depth_test = true
+		sb.position.y = 1.18
+		sb.modulate = Color(0.78, 0.74, 0.64)
 		holder.add_child(sb)
 	return holder

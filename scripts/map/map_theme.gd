@@ -25,7 +25,7 @@ const THEMES := {
 		"panel_border": Color(0.42, 0.35, 0.24),
 		"text_color": Color(0.87, 0.81, 0.68),
 		"accent": Color(0.82, 0.23, 0.16),
-		"camera_dist": 46.0, "camera_pitch": 0.98, "camera_yaw": 2.35,
+		"camera_dist": 56.0, "camera_pitch": 0.98, "camera_yaw": 2.35,
 	},
 	"installation": {
 		"label": "立体山河装置",
@@ -47,6 +47,6 @@ const THEMES := {
 		"panel_border": Color(0.25, 0.28, 0.33),
 		"text_color": Color(0.80, 0.84, 0.90),
 		"accent": Color(1.0, 0.72, 0.25),
-		"camera_dist": 34.0, "camera_pitch": 0.72, "camera_yaw": 2.05,
+		"camera_dist": 46.0, "camera_pitch": 0.90, "camera_yaw": 2.05,
 	},
 }

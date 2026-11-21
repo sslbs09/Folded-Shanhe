@@ -339,8 +339,8 @@ func _focus_crossing(id: String) -> void:
 	if node == null:
 		return
 	orbit_target = node.global_position
-	orbit_dist = 9.0
-	orbit_pitch = 0.72
+	orbit_dist = 14.0
+	orbit_pitch = 0.88
 	_update_camera()
 	if info_panel != null and info_text != null:
 		var p: Dictionary = _place_by_id(id)
@@ -359,6 +359,17 @@ func _update_camera() -> void:
 		orbit_target.y + orbit_dist * sin(orbit_pitch),
 		orbit_target.z + orbit_dist * sin(orbit_yaw) * cos(orbit_pitch))
 	cam.global_transform = Transform3D(Basis.looking_at(orbit_target - cp, Vector3.UP), cp)
+
+## 标签随视距自适应（全局可读、特写不糊）
+func _process(_delta: float) -> void:
+	if cam == null or crossings.is_empty():
+		return
+	var d := cam.global_position.distance_to(orbit_target)
+	var ps := clampf(d * 0.00045, 0.006, 0.02)
+	for cid in crossings:
+		for c in (crossings[cid] as Node3D).get_children():
+			if c is Label3D:
+				(c as Label3D).pixel_size = ps
 
 func _reset_view() -> void:
 	orbit_target = _map_center()
@@ -382,8 +393,8 @@ func select_event(eid: String) -> void:
 	if crossings.has(focus_id):
 		var node := crossings[focus_id] as Node3D
 		orbit_target = node.global_position
-		orbit_dist = 12.0
-		orbit_pitch = 0.78
+		orbit_dist = 18.0
+		orbit_pitch = 0.92
 		_update_camera()
 	_set_layer_state(4)
 	if info_panel != null and info_text != null:
@@ -475,7 +486,7 @@ func _build_ui() -> void:
 	info_panel.offset_left = -360
 	info_panel.offset_right = -20
 	info_panel.offset_top = 96
-	info_panel.offset_bottom = 320
+	info_panel.offset_bottom = 470
 	info_panel.visible = false
 	ui_root.add_child(info_panel)
 	info_text = RichTextLabel.new()
@@ -630,7 +641,7 @@ func _run_maptest() -> void:
 	# M6 时间轴联动（以 C4 为样板）
 	select_event("C4")
 	var c4 := _event_by_id("C4")
-	var cam_near: bool = orbit_dist <= 13.0 and info_panel.visible \
+	var cam_near: bool = orbit_dist <= 19.0 and info_panel.visible \
 		and info_text.text.find("U-01") >= 0
 	var route_visible: bool = true
 	for ln in routes.get("C4", []):
@@ -707,6 +718,8 @@ func _run_mapshots(dir: String) -> void:
 	_set_layer_state(4)
 	await _shot(dir + "/M_B_installation_global.png")
 	if crossings.has("maotai"):
+		var mnode := crossings["maotai"] as Node3D
+		_goto(mnode.global_position, 7.0, 0.62, 2.6)
 		await _shot(dir + "/M_B_maotai_closeup.png")
 	_apply_theme("archive")
 	if crossings.has("erlangtan"):
@@ -724,7 +737,7 @@ func _run_mapdemo(dir: String) -> void:
 		orbit_dist = lerpf(55.0, 26.0, float(i) / 240.0)
 		orbit_pitch = lerpf(0.9, 0.62, float(i) / 240.0)
 		_update_camera()
-		if i % 6 == 0:
+		if i % 2 == 0:
 			await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(dir + "/frame_%04d.png" % i)
