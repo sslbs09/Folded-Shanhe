@@ -42,6 +42,9 @@ var orbit_yaw := 2.35
 var orbit_pitch := 0.95
 var orbit_dist := 115.0
 var orbit_target := Vector3.ZERO
+var _cam_tween: Tween = null    # V10.1 §1：相机平滑过渡（进出会议/Beat 聚焦），消除硬切
+var _automation := false        # 自动化模式（--wtour/--gtest 等）：相机直切——帧捕获协程阻塞
+                                # 主循环时 Tween 按墙钟一步到位，录屏只能采到陈旧帧（V10.1 实测）；V10 录屏口径即直切
 var ui_root: CanvasLayer
 var info_panel: PanelContainer
 var info_text: RichTextLabel
@@ -66,6 +69,9 @@ func _ready() -> void:
 	_apply_theme(theme_id)
 	perf["cold_ms"] = Time.get_ticks_msec() - t0
 	print("[WMAP] 就绪 cold=%d ms" % perf["cold_ms"])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--w") or a == "--gtest" or a == "--beatprobe":
+			_automation = true
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--gtest":
 			_run_gtest()
@@ -567,18 +573,22 @@ func enter_meeting() -> void:
 		meeting = ps.instantiate()
 		add_child(meeting)
 		meeting.visible = false
-	# 镜头推进：全局山河 → 苟坝地区（真实3D过渡）
-	orbit_target = _gouba_world_pos()
-	orbit_dist = 1.6
-	orbit_pitch = 0.62
-	_update_camera()
+	# 先构建/恢复会议场景（首次进入时 _build_site 在此执行，暴露 yard_top 供相机取目标高度）
+	meeting_active = true
+	meeting.call("enter", self)
+	meeting.visible = true
+	# 镜头推进：全局山河 → 苟坝会址院坝（真实3D两段式平滑过渡；V10.1 §1：不再硬切/穿山）。
+	# 目标高度取会址台面（yard_top，由 _build_site 按局部地形限幅计算）+0.1。
+	# 世界单位=km：会址建筑群宽 1.7 单位，dist 3.2/俯角 0.85（49°，偏侧视）为远景建立镜头
+	# ——敞开前廊+白檐口+青灰屋面入画（纯俯视时屋面/院坝与地形同系难辨，已调材质对比度）。
+	var site: Node3D = meeting.get_node_or_null("GoubaSite")
+	var base_y: float = _gouba_world_pos().y
+	var yard_top: float = float(site.get_meta("yard_top", base_y + 0.05)) if site != null else base_y + 0.05
+	_goto_fly(_gouba_world_pos() + Vector3(0, yard_top - base_y + 0.1, 0), 3.2, 0.85, 2.1)
 	if ui_root != null:
 		ui_root.visible = false          # 会议面板不与沙盘 UI 叠加（§八）
 	(get_node("LocationsLayer") as Node3D).visible = false
 	(get_node("OpsLayer") as Node3D).visible = false
-	meeting_active = true
-	meeting.call("enter", self)
-	meeting.visible = true
 	perf["meeting_enter_ms"] = Time.get_ticks_msec() - t
 	print("[WMAP] 进入苟坝会议 %d ms" % perf["meeting_enter_ms"])
 
@@ -593,11 +603,8 @@ func exit_meeting() -> void:
 		ui_root.visible = true
 	(get_node("LocationsLayer") as Node3D).visible = true
 	(get_node("OpsLayer") as Node3D).visible = true
-	# 返回全局视图；时间/角色状态保持（未做任何重置）
-	orbit_target = orbit_center
-	orbit_dist = 115.0
-	orbit_pitch = 0.95
-	_update_camera()
+	# 返回全局视图（V10.1：两段式升空过渡，避免插值中段穿山）；时间/角色状态保持（未做任何重置）
+	_goto_fly(orbit_center, 115.0, 0.95, 2.35)
 	_learning_log("gouba_exited", {"time": time_sort, "role": role})
 	info_panel.visible = false
 
@@ -626,6 +633,44 @@ func _goto(target: Vector3, dist: float, pitch: float, yaw: float) -> void:
 	orbit_pitch = pitch
 	orbit_yaw = yaw
 	_update_camera()
+
+## V10.1 §3：相机平滑过渡（Tween 四参数并行插值；_process 中 _update_camera 每帧应用）。
+## 真实单位：世界=km。dur 秒内从当前 orbit_* 到目标值，重复调用取消前一段（防叠加）。
+func _goto_smooth(target: Vector3, dist: float, pitch: float, yaw: float, dur: float) -> void:
+	if _automation:
+		_goto(target, dist, pitch, yaw)
+		return
+	if _cam_tween != null and _cam_tween.is_valid():
+		_cam_tween.kill()
+	_cam_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_parallel(true)
+	_cam_tween.tween_property(self, "orbit_target", target, dur)
+	_cam_tween.tween_property(self, "orbit_dist", dist, dur)
+	_cam_tween.tween_property(self, "orbit_pitch", pitch, dur)
+	_cam_tween.tween_property(self, "orbit_yaw", yaw, dur)
+
+## V10.1 §3：全局→会址两段式进场（先高空跃迁——地形高程×3 竖向夸张，直线插值会穿山；
+## 抬升至 dist 6/俯角 0.9 的巡航高度越过山脊，再低俯进到场院）。
+## 注意：phase1 finished 信号触发 phase2（set_parallel 下 chain()+callback 会与第一批并行
+## 立即执行，导致 phase2 kill phase1、target/yaw 冻结在起点——已用 finished 信号修正）。
+func _goto_fly(target: Vector3, dist: float, pitch: float, yaw: float) -> void:
+	if _automation:
+		_goto(target, dist, pitch, yaw)
+		return
+	if _cam_tween != null and _cam_tween.is_valid():
+		_cam_tween.kill()
+	_cam_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_parallel(true)
+	_cam_tween.tween_property(self, "orbit_target", target, 0.5)
+	_cam_tween.tween_property(self, "orbit_dist", 6.0, 0.5)
+	_cam_tween.tween_property(self, "orbit_pitch", 0.9, 0.5)
+	_cam_tween.tween_property(self, "orbit_yaw", yaw, 0.5)
+	_cam_tween.finished.connect(_fly_phase2.bind(target, dist, pitch, yaw), CONNECT_ONE_SHOT)
+
+func _fly_phase2(target: Vector3, dist: float, pitch: float, yaw: float) -> void:
+	_cam_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_parallel(true)
+	_cam_tween.tween_property(self, "orbit_target", target, 0.4)
+	_cam_tween.tween_property(self, "orbit_dist", dist, 0.4)
+	_cam_tween.tween_property(self, "orbit_pitch", pitch, 0.4)
+	_cam_tween.tween_property(self, "orbit_yaw", yaw, 0.4)
 
 func _shot(path: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -830,6 +875,41 @@ func _run_gtest() -> void:
 		print("[PASS] V6 beat/claim 浏览记录入导出包（追加字段，旧字段未动）")
 	else:
 		fails.append("V6 记录导出异常")
+	# ---- V10.1 专项（§1/§3/§4 收口断言） ----
+	var v7 := true
+	# (a) Beat 渲染无 "<null>"：person/text 为 JSON null 的行不再串化输出
+	var st_text: RichTextLabel = meeting.get("stage_text")
+	var bc: int = int((meeting.call("get_state") as Dictionary).get("beat_count", 0))
+	for bi in range(bc):
+		meeting.call("set_beat", bi)
+		if st_text.text.find("<null>") >= 0:
+			v7 = false
+	# (b) Beat 内查看观点 → 覆盖层打开且节拍不丢失；关闭后仍在节拍
+	meeting.call("set_beat", 2)
+	var beat_before: int = int((meeting.call("get_state") as Dictionary).get("current_beat", -1))
+	meeting.call("show_viewpoint_in_beat", "VP-M")
+	var op: PanelContainer = meeting.get("overlay_panel")
+	var v7b: bool = op != null and op.visible \
+		and int((meeting.call("get_state") as Dictionary).get("current_beat", -1)) == beat_before
+	if op != null:
+		op.visible = false
+	# (c) 任务输入门控：view_map_situation 节拍隐藏判断框；submit_judgment_hint 节拍(B5)显示
+	meeting.call("set_beat", 1)
+	var je2: TextEdit = meeting.get("judgment_edit")
+	var v7c1: bool = je2 != null and not je2.visible
+	meeting.call("set_beat", 4)
+	var v7c2: bool = je2.visible
+	# (d) 黔北民居教学重建节点齐备（堂屋/屋顶/会议桌/马灯灯位）
+	var v7d: bool = meeting.get_node_or_null("GoubaSite/Hall") != null \
+		and meeting.get_node_or_null("GoubaSite/Hall/Roof") != null \
+		and meeting.get_node_or_null("GoubaSite/Hall/MeetingTable") != null \
+		and meeting.get_node_or_null("GoubaSite/LanternLight") != null \
+		and meeting.get_node_or_null("GoubaSite/Yard") != null
+	if v7 and v7b and v7c1 and v7c2 and v7d:
+		print("[PASS] V7 V10.1收口：Beat无<null>渲染+节拍内观点覆盖层不打断进度+判断/复盘输入门控+黔北民居节点齐备")
+	else:
+		fails.append("V7 V10.1异常 null=%s overlay=%s gate=%s/%s site=%s" % [v7, v7b, v7c1, v7c2, v7d])
+	meeting.call("set_stage", "S1")
 	print("=== GTEST %s ===" % ("全部通过" if fails.is_empty() else "失败"))
 	for x in fails:
 		print("[FAIL] ", x)
@@ -945,7 +1025,7 @@ func _run_wdemo(dir: String) -> void:
 ## 真实引擎输入队列驱动（Input.parse_input_event → GUI/_unhandled_input 全链路）；
 ## 全帧顺序捕获（未剪辑）；判定文本为程序插入（走查日志注明），其余均为真实输入事件。
 func _run_wtour() -> void:
-	var dir := "/e/ZCODE/work/V09_tour"
+	var dir := "E:/ZCODE/work/V101_tour"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tourdir="):
 			dir = a.get_slice("=", 1)
@@ -953,7 +1033,7 @@ func _run_wtour() -> void:
 	var rec := [true, 0]
 	_capture(dir, rec)
 	await _frames(20)
-	_shot(dir + "/V091_01_global.png")
+	await _shot(dir + "/V101_01_global.png")
 	await _frames(20)
 	# 类别4：时间轴推进（真实点击播放按钮）
 	_click_control(_play_btn)
@@ -963,7 +1043,7 @@ func _run_wtour() -> void:
 	# 类别3：双方同期态势（真实点击时间轴滑条至 3/15.9）
 	_slider_to(15.9)
 	await _frames(30)
-	_shot(dir + "/V091_03_both_sides.png")
+	await _shot(dir + "/V101_03_both_sides.png")
 	# 类别2：空间关系（真实右键拖动旋转 + 滚轮缩放）
 	await _drag(Vector2(800, 450), Vector2(260, 40))
 	await _frames(10)
@@ -971,7 +1051,7 @@ func _run_wtour() -> void:
 	await _frames(10)
 	_wheel(1)
 	await _frames(20)
-	_shot(dir + "/V091_02_spatial.png")
+	await _shot(dir + "/V101_02_spatial.png")
 	# 真实点击苟坝地点 → 面板 → 进入会议按钮（先回到 3/9.5：O2 未显示，行动拾取不拦截地点点击）
 	_slider_to(9.5)
 	await _frames(15)
@@ -980,19 +1060,18 @@ func _run_wtour() -> void:
 		_click(cam.unproject_position(gnode.global_position + Vector3(0, 0.5, 0)))
 		await _frames(20)
 	_click_control(_meeting_btn)
-	await _frames(50)
-	_shot(dir + "/V091_05_meeting_enter.png")
-	# 类别6：会议场景——真实点击毛泽东占位人物 → 观点卡；S4 史料；S5 判断提交
+	await _frames(40)   # V10.1：自动化模式相机直切，短等待后截图
+	await _shot(dir + "/V101_05_meeting_site.png")
+	# 类别6：会议场景——真实点击毛泽东（观点卡）；Beat 走查；节拍内人物覆盖层
 	if meeting != null:
-		# V10：Beat 叙事走查——真实点击人物（观点卡）→ Beat 1→3（真实点击下一步按钮）
 		var fig := meeting.get_node_or_null("GoubaSite/Fig_VP-M") as Node3D
 		if fig != null:
 			_click(cam.unproject_position(fig.global_position + Vector3(0, 0.3, 0)))
 			await _frames(30)
-			await _shot(dir + "/V091_06a_viewpoint.png")
+			await _shot(dir + "/V101_06a_viewpoint.png")
 		meeting.call("set_beat", 1)
-		await _frames(25)
-		await _shot(dir + "/V091_06b_beat1.png")
+		await _frames(45)
+		await _shot(dir + "/V101_06b_beat1.png")
 		var bn: Button = meeting.get("_beat_next")
 		# 状态校验式点击：点完核对 current_beat，未达目标重试（防相邻按钮误触）
 		for target in [2, 3]:
@@ -1001,15 +1080,28 @@ func _run_wtour() -> void:
 				await _frames(15)
 				if int((meeting.call("get_state") as Dictionary).get("current_beat", -1)) == target:
 					break
+			await _frames(30)
+		await _shot(dir + "/V101_06c_beat3.png")
+		# V10.1：Beat4 毛泽东聚焦近景（镜头平滑后）+ 节拍内点击人物（覆盖层不打断进度）
+		meeting.call("set_beat", 3)
+		await _frames(45)
+		await _shot(dir + "/V101_06c2_beat4_closeup.png")
+		var fig2 := meeting.get_node_or_null("GoubaSite/Fig_VP-E") as Node3D
+		if fig2 != null:
+			_click(cam.unproject_position(fig2.global_position + Vector3(0, 0.2, 0)))
+			await _frames(25)
+			await _shot(dir + "/V101_06d2_beat_overlay.png")
+			var ob: Button = meeting.get("overlay_close_btn")
+			if ob != null and ob.visible:
+				_click_control(ob)
 			await _frames(10)
-		await _shot(dir + "/V091_06c_beat3.png")
 		var bsit: Button = meeting.get("_situation_btn")
 		if bsit != null and bsit.visible:
 			_click_control(bsit)
-			await _frames(30)
+			await _frames(45)
 		meeting.call("set_stage", "S4")
 		await _frames(20)
-		await _shot(dir + "/V091_06d_evidence.png")
+		await _shot(dir + "/V101_06d_evidence.png")
 		meeting.call("set_stage", "S5")
 		await _frames(10)
 		var je: TextEdit = meeting.get("judgment_edit")
@@ -1021,12 +1113,12 @@ func _run_wtour() -> void:
 		# 类别7：S6 决策揭示 → 真实点击返回地图
 		meeting.call("set_stage", "S6")
 		await _frames(30)
-		await _shot(dir + "/V091_07a_decision.png")
+		await _shot(dir + "/V101_07a_decision.png")
 		_click_control(meeting.get("back_btn"))
-	await _frames(40)
+	await _frames(75)   # V10.1：退出会议相机平滑过渡
 	_slider_to(16.5)
 	await _frames(40)
-	_shot(dir + "/V091_07b_back_and_advance.png")
+	await _shot(dir + "/V101_07b_back_and_advance.png")
 	var ex := LearningRecord.export_learning_result()
 	print("[TOUR] export=", ex)
 	print("[TOUR] done frames=", int(rec[1]))
@@ -1106,6 +1198,9 @@ func _run_beatprobe() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	load_region("zg")
 	enter_meeting()
+	await _frames(40)
+	print("[PROBE] 进场后 orbit: target=", orbit_target, " dist=", orbit_dist, " pitch=", orbit_pitch,
+		" yaw=", orbit_yaw, " cam=", cam.global_position, " site_base=", _gouba_world_pos())
 	meeting.call("set_beat", 3)
 	await _frames(15)
 	var st: Dictionary = meeting.call("get_state")
@@ -1113,4 +1208,13 @@ func _run_beatprobe() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dir + "/probe_beat3.png")
 	print("[PROBE] saved")
+	# V10.1 位姿矩阵测试：多个俯角/距离截屏，判定会址遮挡来源
+	var pose_dir := "E:/ZCODE/work/V101_probe"
+	DirAccess.make_dir_recursive_absolute(pose_dir)
+	for pose in [[3.2, 0.95, 2.1], [1.6, 1.05, 2.1], [2.0, 1.35, 2.1], [4.0, 0.9, 2.1], [2.0, 0.6, 2.4], [1.2, 0.35, 2.1]]:
+		_goto(Vector3(193.3084, 3.34, 149.3393), float(pose[0]), float(pose[1]), float(pose[2]))
+		await _frames(8)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(pose_dir + "/pose_d%.1f_p%.2f_y%.1f.png" % [float(pose[0]), float(pose[1]), float(pose[2])])
+		print("[PROBE] pose saved d=", pose[0], " p=", pose[1], " y=", pose[2])
 	get_tree().quit(0)
