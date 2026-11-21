@@ -464,7 +464,8 @@ func _build_ui() -> void:
 	ui_root.add_child(roles)
 	for r in ["commander", "soldier", "kmt", "analyst"]:
 		var b := Button.new()
-		b.text = _role_label(r).replace("视角：", "")
+		var short := {"commander": "红军指挥员", "soldier": "红军战士", "kmt": "国民党军", "analyst": "后世复盘"}
+		b.text = str(short.get(r, r))
 		b.toggle_mode = true
 		if Fonts.get_font() != null:
 			b.add_theme_font_override("font", Fonts.get_font())
