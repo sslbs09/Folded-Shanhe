@@ -2,7 +2,7 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
 [HISTORY] HistoryData autoload ready
 [HISTORY] 数据加载完成，审计问题数: 0
-[WMAP] 区域载入 global: 118 ms
-[WMAP] 就绪 cold=274 ms
+[WMAP] 区域载入 global: 120 ms
+[WMAP] 就绪 cold=250 ms
 [PKGCHECK] gouba=1096 dagu=919 nodes=7 ok=true
 PKGCHECK_PASS

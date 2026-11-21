@@ -36,6 +36,8 @@ var marker_root: Node3D
 var line_root: Node3D
 var caption: Label3D
 var time_filter := -1.0               # <0 = 不按时间过滤（会议沙盘只显示当前 Beat 相关）
+var plan_root: Node3D
+var _plan_pts: Array = []
 
 func setup(gg: GeoMap, gl: GeoMap, locs: Array, acts: Array, rts: Array) -> void:
 	geo_global = gg
@@ -52,6 +54,9 @@ func setup(gg: GeoMap, gl: GeoMap, locs: Array, acts: Array, rts: Array) -> void
 	line_root = Node3D.new()
 	line_root.name = "SandboxLines"
 	add_child(line_root)
+	plan_root = Node3D.new()
+	plan_root.name = "StudentPlan"
+	add_child(plan_root)
 	caption = Label3D.new()
 	caption.name = "SandboxCaption"
 	caption.font_size = 28
@@ -366,6 +371,39 @@ func _dashed_segment(a: Vector3, b: Vector3, dashes: int, c: Color) -> Node3D:
 				seg.quaternion = Quaternion(axis.normalized(), up.angle_to(dir.normalized()))
 		holder.add_child(seg)
 	return holder
+
+## 学生推演线：两点，青色虚线 + “非史实”标签；与史料示意线（橙）视觉区分
+func add_plan_point(world_pos: Vector3) -> bool:
+	var local := to_local(world_pos)
+	local.y = maxf(local.y, 0.004)
+	_plan_pts.append(local)
+	if _plan_pts.size() < 2:
+		return false
+	var a: Vector3 = _plan_pts[_plan_pts.size() - 2]
+	var b: Vector3 = _plan_pts[_plan_pts.size() - 1]
+	var seg := _dashed_segment(a + Vector3(0, 0.008, 0), b + Vector3(0, 0.008, 0), 10,
+		Color(0.35, 0.85, 0.95, 0.95))
+	plan_root.add_child(seg)
+	var lb := Label3D.new()
+	lb.text = "学生推演（非史实）"
+	lb.font_size = 30
+	lb.pixel_size = 0.0007
+	lb.modulate = Color(0.55, 0.90, 1.0)
+	lb.outline_size = 6
+	lb.outline_modulate = Color(0.02, 0.05, 0.06, 0.9)
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.position = (a + b) * 0.5 + Vector3(0, 0.03, 0)
+	plan_root.add_child(lb)
+	_plan_pts = []
+	return true
+
+func plan_point_count() -> int:
+	return _plan_pts.size()
+
+func clear_plan() -> void:
+	for c in plan_root.get_children():
+		c.queue_free()
+	_plan_pts = []
 
 func press_at(world_pos: Vector3) -> String:
 	# 选取距点击点最近的标记（沙盘尺度 1.4m，容差 0.03m）

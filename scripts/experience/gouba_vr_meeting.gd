@@ -81,6 +81,8 @@ var ct_reason: LineEdit
 var ct_missing: LineEdit
 var ct_stance_buttons: Dictionary = {}
 var ct_reveal_btn: Button
+var ct_plan_btn: Button
+var plan_mode := false
 var ct_judge_btn: Button
 
 func _ready() -> void:
@@ -451,6 +453,10 @@ func _build_panels() -> void:
 	ct_reveal_btn.custom_minimum_size = Vector2(128, 28)
 	ct_reveal_btn.visible = false
 	ops.add_child(ct_reveal_btn)
+	ct_plan_btn = _btn("画推演线", 15, _toggle_plan)
+	ct_plan_btn.custom_minimum_size = Vector2(92, 28)
+	ops.add_child(ct_plan_btn)
+	ops.add_child(_btn("清除推演", 15, _clear_plan))
 	var jrow := HBoxContainer.new()
 	jrow.add_theme_constant_override("separation", 6)
 	vc.add_child(jrow)
@@ -649,6 +655,19 @@ func _focus_sandbox_for_beat(b: Dictionary) -> void:
 
 # ---------------------------------------------------------------- 判断
 
+func _toggle_plan() -> void:
+	plan_mode = not plan_mode
+	if ct_plan_btn != null:
+		ct_plan_btn.text = "推演线：点击沙盘两点" if plan_mode else "画推演线"
+	if ct_status != null:
+		ct_status.text = "推演模式：在沙盘上点两个点画线（青色虚线=非史实）；再点按钮退出。" if plan_mode else ""
+
+func _clear_plan() -> void:
+	if sandbox != null:
+		sandbox.clear_plan()
+		ct_status.text = "已清除学生推演线。"
+		LearningRecord.log_event("v12_plan_cleared", {"beat": str(_beat(current_beat).get("id", ""))})
+
 func _submit_judgment() -> void:
 	var reason := ct_reason.text.strip_edges()
 	if pending_stance == "":
@@ -727,6 +746,15 @@ func _ray_pick(from: Vector3, dir: Vector3) -> Dictionary:
 		if t > 0.0:
 			var hit := from + dir * t
 			if (hit - sandbox.global_position).length() < 1.2:
+				if plan_mode:
+					var done: bool = sandbox.add_plan_point(hit)
+					if done:
+						ct_status.text = "已画一条学生推演线（青色=非史实，仅用于对照）。"
+						LearningRecord.log_event("v12_plan_drawn", {"beat": str(_beat(current_beat).get("id", "")),
+							"type": "student_plan", "truth": false})
+					else:
+						ct_status.text = "已记录起点，请再点第二个点。"
+					return {"point": hit, "panel": null, "sandbox": true}
 				var lid: String = sandbox.press_at(hit)
 				if lid != "":
 					return {"point": hit, "panel": null, "sandbox": true}
@@ -797,6 +825,10 @@ func _run_v12test() -> void:
 	checks["sandbox_focus"] = sandbox.current_lid == "dagu_xinchang" and sandbox.source_tag == "global"
 	_on_sandbox_location("gouba")
 	checks["sandbox_local"] = sandbox.current_lid == "gouba" and sandbox.source_tag == "local"
+	# 学生推演线（与史料示意线区分）
+	sandbox.add_plan_point(sandbox.global_position + Vector3(-0.2, 0.2, 0.1))
+	var plan_done: bool = sandbox.add_plan_point(sandbox.global_position + Vector3(0.2, 0.2, -0.1))
+	checks["student_plan"] = plan_done and sandbox.plan_root.get_child_count() >= 2
 	# 判断
 	set_beat(4, false)
 	pending_stance = "oppose"

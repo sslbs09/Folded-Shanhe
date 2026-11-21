@@ -386,6 +386,10 @@ func _run_hshots(dir: String) -> void:
 	(meeting.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
 	(meeting.get("ct_missing") as LineEdit).text = "滇军到达时间"
 	meeting.call("_submit_judgment")
+	var sb: TableSandbox = meeting.get("sandbox") as TableSandbox
+	if sb != null:
+		sb.add_plan_point(sb.global_position + Vector3(-0.25, 0.2, 0.12))
+		sb.add_plan_point(sb.global_position + Vector3(0.22, 0.2, -0.10))
 	await get_tree().process_frame
 	await _shot(dir + "/v12_14_judgment.png")
 	meeting.call("_reveal")
@@ -431,6 +435,12 @@ func _setup_hdemo() -> void:
 				meeting.set("pending_stance", "oppose")
 				(meeting.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
 				(meeting.get("ct_missing") as LineEdit).text = "滇军到达时间"},
+		{"frame": 470, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
+			"act": func() -> void:
+				var sb: TableSandbox = meeting.get("sandbox") as TableSandbox
+				if sb != null:
+					sb.add_plan_point(sb.global_position + Vector3(-0.25, 0.2, 0.12))
+					sb.add_plan_point(sb.global_position + Vector3(0.22, 0.2, -0.10))},
 		{"frame": 500, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
 			"act": func() -> void: meeting.call("_submit_judgment")},
 		{"frame": 580, "pos": func() -> Vector2: return _panel_screen("PanelControl"),

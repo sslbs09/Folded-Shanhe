@@ -3,8 +3,8 @@ Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 La
 
 [HISTORY] HistoryData autoload ready
 [HISTORY] 数据加载完成，审计问题数: 0
-[WMAP] 区域载入 global: 201 ms
-[WMAP] 就绪 cold=503 ms
+[WMAP] 区域载入 global: 214 ms
+[WMAP] 就绪 cold=430 ms
 [HSHOT] E:/ZCODE/work/V12/shots/v12_10_hub_global.png
 [SANDBOX] verts=6912 h=377-2103 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
 [HSHOT] E:/ZCODE/work/V12/shots/v12_11_meeting_enter.png
