@@ -93,8 +93,19 @@ func _repair_image(dem: Image) -> Image:
 		for col in range(w):
 			var i3 := row * stride + col * 3
 			var hh := (float(data[i3]) * 256.0 + float(data[i3 + 1]) + float(data[i3 + 2]) / 256.0) - 32768.0
+			var fix := false
+			var v := 0.0
 			if hh < 0.0:
-				var v := _repair_h(data, stride, col, row, w, h)
+				v = _repair_h(data, stride, col, row, w, h)
+				fix = true
+			elif hh < 100.0:
+				# V10 §八：负值同簇的异常低值（1–55m 内陆河谷伪值；该纬度带赤水河实际约250m）——
+				# 证据：与负值像素同簇相邻 + 环8中位>200m 强对比。规则：h<100 且环8中位>200 → 环中位修补
+				var rm := _ring_median(data, stride, col, row, w, h, 8)
+				if rm > 200.0:
+					v = rm
+					fix = true
+			if fix:
 				out.set_pixel(col, row, Color(0, 0, 0) if v <= 0.0 else Color(
 					float(int(v + 32768.0) >> 8) / 255.0,
 					float((int(v + 32768.0) >> 0) % 256) / 255.0,
@@ -102,6 +113,21 @@ func _repair_image(dem: Image) -> Image:
 				count += 1
 	_last_repair_count = count
 	return out
+
+func _ring_median(data: PackedByteArray, stride: int, col: int, row: int, w: int, h: int, r: int) -> float:
+	var vals := []
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var iy := clampi(row + dy, 0, h - 1)
+			var ix := clampi(col + dx, 0, w - 1)
+			var i3 := iy * stride + ix * 3
+			var hv := (float(data[i3]) * 256.0 + float(data[i3 + 1]) + float(data[i3 + 2]) / 256.0) - 32768.0
+			if hv > 0.0:
+				vals.append(hv)
+	if vals.size() < 12:
+		return 0.0
+	vals.sort()
+	return float(vals[vals.size() / 2])
 
 var _last_repair_count: int = 0
 

@@ -197,6 +197,8 @@ func build_gouba_walkthrough() -> Dictionary:
 	var sources := {}
 	var judgment := {}
 	var review := {}
+	var beats := {}
+	var claims := {}
 	for e in _events:
 		var p: Dictionary = e.get("payload", {})
 		match str(e.get("type", "")):
@@ -212,13 +214,19 @@ func build_gouba_walkthrough() -> Dictionary:
 			"gouba_review":
 				review = {"text": str(p.get("text", "")), "chars": int(p.get("chars", 0)),
 					"refs_cited": p.get("refs_cited", [])}
+			"gouba_beat_viewed":
+				beats[str(p.get("beat", ""))] = true
+			"gouba_claim_viewed":
+				claims[str(p.get("viewpoint", ""))] = true
 	return {
 		"stages_viewed": stages.keys(),
 		"viewpoints_viewed": viewpoints.keys(),
 		"sources_viewed": sources.keys(),
 		"judgment": judgment,
 		"review": review,
-		"field_note": "V09 苟坝会议独立字段；V05 四项成果定义与 V07 perspective_walkthrough 均保持不变",
+		"beats_viewed": beats.keys(),
+		"claims_viewed": claims.keys(),
+		"field_note": "V09/V10 苟坝会议独立字段（追加式）；V05 四项成果定义与 V07 perspective_walkthrough 均保持不变",
 	}
 
 ## 落盘为 JSON 文件；同时维护 latest.json 便于教师端直接读取

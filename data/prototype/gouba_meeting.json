@@ -23,7 +23,57 @@
     "GX-19"
    ],
    "certainty": "理由为权威转述，非毛原话",
-   "later_knowledge": false
+   "later_knowledge": false,
+   "claims": [
+    {
+     "id": "C-M1",
+     "type": "B",
+     "text": "毛泽东在会上不同意进攻打鼓新场，是全场唯一反对者。",
+     "ref": "GX-05",
+     "time_label": "3月10日会议",
+     "uncertainty": "会议发言原话无记录"
+    },
+    {
+     "id": "C-M2",
+     "type": "B",
+     "text": "反对理由（权威转述）：红军主力12日才能赶到；滇军将与黔军会合；川军可侧击红军。",
+     "ref": "GX-10",
+     "time_label": "3月10日会议",
+     "uncertainty": "转述非原话"
+    },
+    {
+     "id": "C-M3",
+     "type": "B",
+     "text": "研究考证展开：打鼓新场四周有周浑元、吴奇伟两纵队及孙渡4个旅，攻黔军将面临蒋在黔全部兵力。",
+     "ref": "GX-19",
+     "time_label": "后世考证",
+     "uncertainty": "综合考证，非会议记录"
+    },
+    {
+     "id": "C-M4",
+     "type": "A",
+     "text": "“你们硬要打，我就不当这个前敌总指挥了。”",
+     "ref": "GX-11（党史文章转述引语）",
+     "time_label": "3月10日表决时",
+     "uncertainty": "转述引语，未见独立档案佐证"
+    },
+    {
+     "id": "C-M5",
+     "type": "A",
+     "text": "深夜提马灯到周恩来处：“叫我把命令暂时晚一点发，还是想一想。”（周恩来1943年回忆）",
+     "ref": "GX-16",
+     "time_label": "3月10日深夜",
+     "uncertainty": "回忆材料"
+    },
+    {
+     "id": "C-M6",
+     "type": "A",
+     "text": "“比如苟坝会议，我先还有三票，后头只有一票。”（毛泽东1959年4月5日上海会议）",
+     "ref": "GX-09",
+     "time_label": "1959年回忆",
+     "uncertainty": "经党史月刊转述"
+    }
+   ]
   },
   {
    "id": "VP-N",
@@ -37,7 +87,33 @@
     "GX-06"
    ],
    "certainty": "可靠（原文引述）",
-   "later_knowledge": false
+   "later_knowledge": false,
+   "claims": [
+    {
+     "id": "C-N1",
+     "type": "A",
+     "text": "“……大家一致要打驻守在打鼓新场的敌人。硬要去攻那个堡垒，只主席一个人说不能打。由于‘大家一致通过’，‘主席那个时候只好服从’。”（周恩来1943年回忆转述）",
+     "ref": "GX-16",
+     "time_label": "3月10日会议",
+     "uncertainty": "多数意见归集体，不归属无记载的具体个人"
+    },
+    {
+     "id": "C-N2",
+     "type": "B",
+     "text": "会后经再议，一致同意放弃进攻计划。",
+     "ref": "GX-06",
+     "time_label": "3月11日",
+     "uncertainty": ""
+    },
+    {
+     "id": "C-N3",
+     "type": "B",
+     "text": "朱德：深夜被毛、周登门说服（中纪委文“两个人又一起去说服朱德”）。",
+     "ref": "GX-06（中纪委转学习时报）",
+     "time_label": "3月10日深夜",
+     "uncertainty": "回忆性叙述；朱德在会中的具体表态无独立记载"
+    }
+   ]
   },
   {
    "id": "VP-L",
@@ -49,7 +125,25 @@
     "GX-04"
    ],
    "certainty": "引句可靠；电报全文未核",
-   "later_knowledge": false
+   "later_knowledge": false,
+   "claims": [
+    {
+     "id": "C-L1",
+     "type": "A",
+     "text": "3月10日1时林彪、聂荣臻急电建议：“关于目前行动，建议野战军应向打鼓新场、三重堰前进，消灭西安寨、新场、三重堰之敌。”",
+     "ref": "GX-04",
+     "time_label": "3月10日1时",
+     "uncertainty": "引句两版本并存（GX-04/GX-16），待权威原件核定"
+    },
+    {
+     "id": "C-L2",
+     "type": "B",
+     "text": "林聂部队当时在平正、干溪一线活动。",
+     "ref": "GX-04",
+     "time_label": "3月10日",
+     "uncertainty": "区域级位置"
+    }
+   ]
   },
   {
    "id": "VP-Z",
@@ -62,7 +156,33 @@
     "GX-08"
    ],
    "certainty": "可靠（原文引述）",
-   "later_knowledge": false
+   "later_knowledge": false,
+   "claims": [
+    {
+     "id": "C-Z1",
+     "type": "B",
+     "text": "主持会议并依少数服从多数民主表决；进攻意见通过。",
+     "ref": "GX-05",
+     "time_label": "3月10日会议",
+     "uncertainty": "其本人对进攻的具体表态无直接记载——不作个人台词"
+    },
+    {
+     "id": "C-Z2",
+     "type": "A",
+     "text": "“3月12日，张闻天在苟坝‘新房子’主持中央政治局会议，提议由毛泽东、周恩来、王稼祥组成三人小组（新‘三人团’），全权指挥红军军事行动。”",
+     "ref": "GX-08",
+     "time_label": "3月12日",
+     "uncertainty": ""
+    },
+    {
+     "id": "C-Z3",
+     "type": "A",
+     "text": "张闻天自述：“在抢渡乌江以前，泽东同志提议以毛泽东、周恩来、王稼祥三人成立三人团全权指挥军事。”",
+     "ref": "GX-16（探源文引自述材料）",
+     "time_label": "1943年自述",
+     "uncertainty": "回忆材料"
+    }
+   ]
   },
   {
    "id": "VP-E",
@@ -75,7 +195,55 @@
     "GX-08"
    ],
    "certainty": "可靠（原文引述）",
-   "later_knowledge": false
+   "later_knowledge": false,
+   "claims": [
+    {
+     "id": "C-E1",
+     "type": "A",
+     "text": "“半夜里提马灯又到我那里来，叫我把命令暂时晚一点发，还是想一想。我接受了主席的意见，一早再开会议，把大家说服了。”（周恩来1943年回忆）",
+     "ref": "GX-16",
+     "time_label": "3月10日深夜—11日晨",
+     "uncertainty": "回忆材料"
+    },
+    {
+     "id": "C-E2",
+     "type": "B",
+     "text": "会前身份：遵义会议决定“恩来同志是党内委托的对于指挥军事上下最后决心的负责者”，毛泽东为其军事指挥上的帮助者。",
+     "ref": "GX-16（探源文引遵义会议决定）",
+     "time_label": "1935年1月起",
+     "uncertainty": ""
+    },
+    {
+     "id": "C-E3",
+     "type": "B",
+     "text": "3月12日进入毛周王三人团——从“帮助下最后决心者”变为“下最后的决心者”之一。",
+     "ref": "GX-08/GX-16/GX-17",
+     "time_label": "3月12日",
+     "uncertainty": ""
+    }
+   ]
+  },
+  {
+   "id": "VP-CHEN",
+   "person": "陈云",
+   "stance": "与会者（具体表态无记载）",
+   "identity": "中共中央政治局委员（GX-01参会名单）",
+   "summary": "参会见 GX-01 名单；会中具体表态无独立史料记载——本场景不为其编造台词，身份卡仅注身份。",
+   "refs": [
+    "GX-01"
+   ],
+   "certainty": "身份可靠/表态无记载",
+   "later_knowledge": false,
+   "claims": [
+    {
+     "id": "C-CH1",
+     "type": "B",
+     "text": "参会（GX-01 名单）；会中具体表态无独立史料记载。",
+     "ref": "GX-01",
+     "time_label": "3月10日",
+     "uncertainty": "表态无记载"
+    }
+   ]
   }
  ],
  "evidence_items": [
@@ -213,5 +381,436 @@
   "question": "根据当时可获得的证据，说明这场争论的核心分歧，并分析为什么需要重新评估既定军事计划。（请引用史料编号，如 GX-07）",
   "min_length": 30,
   "citation_regex": "GX-\\d+"
- }
+ },
+ "figures_v10": {
+  "VP-M": {
+   "display": "毛泽东",
+   "person_id": "mao",
+   "height_m": 1.75,
+   "seated": false,
+   "coat": [
+    0.42,
+    0.45,
+    0.5
+   ],
+   "cap": true,
+   "long_hair": true,
+   "glasses": false,
+   "beard": false,
+   "stance": "stand",
+   "source_basis": "1935年长征期形象为今人熟识（存世照片）——服装/坐姿细节无可靠记录，教学艺术重建"
+  },
+  "VP-E": {
+   "display": "周恩来",
+   "person_id": "zhou_enlai",
+   "height_m": 1.72,
+   "seated": false,
+   "coat": [
+    0.4,
+    0.43,
+    0.48
+   ],
+   "cap": true,
+   "long_hair": false,
+   "glasses": false,
+   "beard": true,
+   "stance": "stand",
+   "source_basis": "长征期“大胡子”形象多见于照片与回忆——教学艺术重建"
+  },
+  "VP-Z": {
+   "display": "张闻天",
+   "person_id": "zhang_wentian",
+   "height_m": 1.7,
+   "seated": false,
+   "coat": [
+    0.45,
+    0.44,
+    0.42
+   ],
+   "cap": false,
+   "long_hair": false,
+   "glasses": true,
+   "beard": false,
+   "stance": "stand",
+   "source_basis": "存世照片示戴眼镜——教学艺术重建"
+  },
+  "VP-N1": {
+   "display": "朱德",
+   "person_id": "zhu_de",
+   "height_m": 1.7,
+   "seated": false,
+   "coat": [
+    0.4,
+    0.42,
+    0.46
+   ],
+   "cap": true,
+   "long_hair": false,
+   "glasses": false,
+   "beard": false,
+   "stance": "stand",
+   "bulky": true,
+   "source_basis": "照片体型特征（宽肩厚实）——教学艺术重建"
+  },
+  "VP-N2": {
+   "display": "王稼祥",
+   "person_id": "wang_jiaxiang",
+   "height_m": 1.7,
+   "seated": true,
+   "coat": [
+    0.44,
+    0.46,
+    0.5
+   ],
+   "cap": true,
+   "long_hair": false,
+   "glasses": false,
+   "beard": false,
+   "stance": "sit",
+   "source_basis": "长征中负重伤坐担架为党史通行记载——坐姿教学艺术重建"
+  },
+  "VP-N3": {
+   "display": "陈云",
+   "person_id": "chen_yun",
+   "height_m": 1.68,
+   "seated": false,
+   "coat": [
+    0.46,
+    0.45,
+    0.44
+   ],
+   "cap": false,
+   "long_hair": false,
+   "glasses": true,
+   "beard": false,
+   "stance": "stand",
+   "source_basis": "存世照片示戴眼镜——教学艺术重建；参会见GX-01，其具体表态无记载——身份卡仅注身份"
+  }
+ },
+ "beats": [
+  {
+   "id": "B1",
+   "order": 1,
+   "time_label": "3月上旬",
+   "title": "会前军事形势",
+   "tags": [
+    "pre_situation"
+   ],
+   "who": [
+    "VP-N"
+   ],
+   "question": "遵义战役之后，红军为什么在寻找新的战机？",
+   "lines": [
+    {
+     "type": "B",
+     "person": null,
+     "text": "遵义战役（2月底—3月初）红军重创中央军两个师、黔军8个团，士气大振；中革军委号召“打大胜仗”，欲在云贵川边创造根据地。",
+     "ref": "GX-01"
+    },
+    {
+     "type": "B",
+     "person": null,
+     "text": "国民党军：周浑元纵队进至仁怀鲁班场—坛厂一带构筑碉堡，坚守不出。",
+     "ref": "GX-03"
+    }
+   ],
+   "evidence": [
+    "E-GX01"
+   ],
+   "events": [
+    "K0",
+    "K1"
+   ],
+   "interaction": "view_map_situation",
+   "advance": "next"
+  },
+  {
+   "id": "B2",
+   "order": 2,
+   "time_label": "3月10日1时",
+   "title": "林聂建议电到",
+   "tags": [
+    "dispute"
+   ],
+   "who": [
+    "VP-L"
+   ],
+   "question": "这份建议电提出了什么？",
+   "lines": [
+    {
+     "type": "A",
+     "person": "林彪、聂荣臻",
+     "text": "“关于目前行动，建议野战军应向打鼓新场、三重堰前进，消灭西安寨、新场、三重堰之敌。”",
+     "ref": "GX-04"
+    }
+   ],
+   "evidence": [
+    "E-GX04"
+   ],
+   "events": [
+    "O1",
+    "K2"
+   ],
+   "interaction": "view_map_situation",
+   "advance": "next"
+  },
+  {
+   "id": "B3",
+   "order": 3,
+   "time_label": "3月10日天亮后",
+   "title": "会议开始：打还是不打",
+   "tags": [
+    "dispute"
+   ],
+   "who": [
+    "VP-Z",
+    "VP-N"
+   ],
+   "question": "20多人的会议为何几乎一致主攻？",
+   "lines": [
+    {
+     "type": "B",
+     "person": null,
+     "text": "张闻天在苟坝“新房子”主持，20多人参加（周恩来、朱德、毛泽东、王稼祥、刘伯承、张云逸、李富春、叶剑英等——GX-01名单）。",
+     "ref": "GX-01"
+    },
+    {
+     "type": "A",
+     "person": "周恩来（1943年回忆转述）",
+     "text": "“大家一致要打驻守在打鼓新场的敌人。硬要去攻那个堡垒，只主席一个人说不能打。”",
+     "ref": "GX-16"
+    },
+    {
+     "type": "C",
+     "person": "教学改编（非史实原话）",
+     "text": "会议桌旁的争论在此处用教学改编示意——多数意见是“打”，反对的只有一个人。",
+     "ref": "教学改编徽标"
+    }
+   ],
+   "evidence": [
+    "E-GX01"
+   ],
+   "events": [
+    "O2"
+   ],
+   "interaction": "view_viewpoints",
+   "advance": "next"
+  },
+  {
+   "id": "B4",
+   "order": 4,
+   "time_label": "3月10日会议",
+   "title": "毛泽东反对进攻的依据",
+   "tags": [
+    "mao_basis"
+   ],
+   "who": [
+    "VP-M"
+   ],
+   "question": "反对的依据是什么？",
+   "lines": [
+    {
+     "type": "B",
+     "person": null,
+     "text": "理由（权威转述）：红军主力12日才能赶到；滇军将与黔军会合；川军可侧击。",
+     "ref": "GX-10"
+    },
+    {
+     "type": "B",
+     "person": null,
+     "text": "考证展开：打鼓新场四周有周浑元、吴奇伟两纵队及孙渡4旅——攻击黔军将面对蒋在黔全部兵力。",
+     "ref": "GX-19"
+    },
+    {
+     "type": "A",
+     "person": "毛泽东（党史文章转述引语）",
+     "text": "“你们硬要打，我就不当这个前敌总指挥了。”",
+     "ref": "GX-11"
+    }
+   ],
+   "evidence": [
+    "E-GX04",
+    "E-GX07"
+   ],
+   "events": [
+    "O2"
+   ],
+   "interaction": "view_viewpoints",
+   "advance": "next"
+  },
+  {
+   "id": "B5",
+   "order": 5,
+   "time_label": "3月10日夜",
+   "title": "表决：少数服从多数",
+   "tags": [
+    "reassess"
+   ],
+   "who": [
+    "VP-Z",
+    "VP-M"
+   ],
+   "question": "表决结果如何？这说明了什么程序问题？",
+   "lines": [
+    {
+     "type": "B",
+     "person": null,
+     "text": "民主表决：进攻意见通过；毛泽东前敌司令部政委职务被表决掉。",
+     "ref": "GX-05"
+    },
+    {
+     "type": "A",
+     "person": "毛泽东（1959年回忆）",
+     "text": "“比如苟坝会议，我先还有三票，后头只有一票。”",
+     "ref": "GX-09"
+    }
+   ],
+   "evidence": [
+    "E-GX01"
+   ],
+   "events": [
+    "O3"
+   ],
+   "interaction": "submit_judgment_hint",
+   "advance": "next"
+  },
+  {
+   "id": "B6",
+   "order": 6,
+   "time_label": "3月10日深夜",
+   "title": "马灯",
+   "tags": [
+    "reassess"
+   ],
+   "who": [
+    "VP-M",
+    "VP-E"
+   ],
+   "question": "深夜发生了什么？",
+   "lines": [
+    {
+     "type": "A",
+     "person": "周恩来（1943年回忆）",
+     "text": "“半夜里提马灯又到我那里来，叫我把命令暂时晚一点发，还是想一想。我接受了主席的意见，一早再开会议，把大家说服了。”",
+     "ref": "GX-16"
+    },
+    {
+     "type": "B",
+     "person": null,
+     "text": "两人再去说服朱德（回忆性叙述）；次日周恩来提议续会，一致同意放弃进攻。",
+     "ref": "GX-06"
+    }
+   ],
+   "evidence": [
+    "E-GX08"
+   ],
+   "events": [
+    "O3"
+   ],
+   "interaction": "focus_figures",
+   "advance": "next"
+  },
+  {
+   "id": "B7",
+   "order": 7,
+   "time_label": "3月11日凌晨1时半",
+   "title": "历史决策：不进攻新场",
+   "tags": [
+    "decision"
+   ],
+   "who": [
+    "VP-E"
+   ],
+   "question": "正式决策如何下达？",
+   "lines": [
+    {
+     "type": "A",
+     "person": "中革军委（朱德名义）",
+     "text": "“滇军鲁旅已到黔西，十二号可到新场，安龚两旅则跟进。依此，我主力进攻新场已失时机……”",
+     "ref": "GX-07（原件藏中央档案馆）"
+    }
+   ],
+   "evidence": [
+    "E-GX07"
+   ],
+   "events": [
+    "O4"
+   ],
+   "interaction": "view_map_situation",
+   "advance": "next"
+  },
+  {
+   "id": "B8",
+   "order": 8,
+   "time_label": "3月12日",
+   "title": "三人团成立",
+   "tags": [
+    "aftermath"
+   ],
+   "who": [
+    "VP-Z",
+    "VP-E",
+    "VP-M"
+   ],
+   "question": "指挥体制为何改变？",
+   "lines": [
+    {
+     "type": "A",
+     "person": null,
+     "text": "“3月12日，张闻天在苟坝‘新房子’主持中央政治局会议，提议由毛泽东、周恩来、王稼祥组成三人小组（新‘三人团’），全权指挥红军军事行动。该提议在会上获得一致通过。”",
+     "ref": "GX-08"
+    },
+    {
+     "type": "B",
+     "person": null,
+     "text": "考证：成立日期3月12日有伍云甫日记+叶剑英回忆双证，地点苟坝（排除鸭溪说）；1943年当事人回忆均称“三人团”。",
+     "ref": "GX-17/GX-18"
+    }
+   ],
+   "evidence": [
+    "E-GX08"
+   ],
+   "events": [
+    "O5"
+   ],
+   "interaction": "view_viewpoints",
+   "advance": "next"
+  },
+  {
+   "id": "B9",
+   "order": 9,
+   "time_label": "3月15—17日",
+   "title": "决策之后：鲁班场与三渡赤水",
+   "tags": [
+    "aftermath"
+   ],
+   "who": [],
+   "question": "取消进攻之后，军事行动如何展开？",
+   "lines": [
+    {
+     "type": "B",
+     "person": null,
+     "text": "3月15日红军进攻鲁班场周浑元纵队未克（后世战史概括：伤亡约1500人）；16日进占茅台，16—17日三渡赤水。",
+     "ref": "GX-12/GX-13"
+    },
+    {
+     "type": "B",
+     "person": null,
+     "text": "党史概括：不进攻指令避免一次将要发生的重大损失，为三渡/四渡的战略机动创造条件。",
+     "ref": "GX-12"
+    }
+   ],
+   "evidence": [
+    "E-GX13"
+   ],
+   "events": [
+    "O7",
+    "O8",
+    "K3"
+   ],
+   "interaction": "view_map_situation",
+   "advance": "next",
+   "note": "此段关联为后世确认——当时与会者并不知晓后续展开"
+  }
+ ]
 }

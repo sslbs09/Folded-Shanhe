@@ -73,6 +73,9 @@ func _ready() -> void:
 		if arg == "--wperf":
 			_run_wperf()
 			return
+		if arg == "--beatprobe":
+			_run_beatprobe()
+			return
 		if arg == "--wtour":
 			_run_wtour()
 			return
@@ -755,6 +758,78 @@ func _run_gtest() -> void:
 		print("[PASS] G12 导出包旧字段齐备（teaching_checks/perspective_walkthrough）；全量回归以 --autotest 22 项为准")
 	else:
 		fails.append("G12 旧字段异常")
+	# ---- V10 专项（人物/观点/Beat/叙事） ----
+	var mt2: Dictionary = {}
+	if meeting == null:
+		enter_meeting()
+	mt2 = meeting.call("get_state")
+	# V1 claims 完整性：类型合法+ref非空；A类必含引号
+	var v1 := true
+	var claim_n := 0
+	for v in meeting.get("data").get("viewpoints", []):
+		for c in v.get("claims", []):
+			claim_n += 1
+			if not str(c.get("type", "")) in ["A", "B", "C"]:
+				v1 = false
+			if str(c.get("ref", "")) == "":
+				v1 = false
+			if str(c.get("type", "")) == "A" and str(c.get("text", "")).find("“") < 0:
+				v1 = false
+	# V2 beats 覆盖六段 + 数量
+	var tags := {}
+	for b in meeting.get("data").get("beats", []):
+		for t in b.get("tags", []):
+			tags[str(t)] = true
+	var v2: bool = int(mt2.get("beat_count", 0)) >= 9 and tags.has("pre_situation") and tags.has("dispute") 		and tags.has("mao_basis") and tags.has("reassess") and tags.has("decision") and tags.has("aftermath")
+	# V3 figures：>=5 可辨识+教学重建标注
+	var v3: bool = int(mt2.get("figures", 0)) >= 5
+	var figs_note_ok := true
+	for k in meeting.get("data").get("figures_v10", {}):
+		var cfg: Dictionary = (meeting.get("data").get("figures_v10", {}) as Dictionary)[k]
+		if str(cfg.get("source_basis", "")).find("教学艺术重建") < 0:
+			figs_note_ok = false
+	v3 = v3 and figs_note_ok
+	# V4 A/B/C 徽标在 Beat 渲染中可区分（数据层断言：每 beat lines 均带 type）
+	var v4 := true
+	for b in meeting.get("data").get("beats", []):
+		for ln in b.get("lines", []):
+			if not str(ln.get("type", "")) in ["A", "B", "C"]:
+				v4 = false
+	# V5 地图往返保留 Beat 进度
+	enter_meeting()
+	meeting.call("set_beat", 4)
+	exit_meeting()
+	enter_meeting()
+	var v5: bool = int((meeting.call("get_state") as Dictionary).get("current_beat", -1)) == 4
+	exit_meeting()
+	# V6 beat/claim 记录入导出
+	var ex2 := LearningRecord.export_learning_result()
+	var gw2: Dictionary = (JSON.parse_string(FileAccess.open(ex2, FileAccess.READ).get_as_text()) as Dictionary).get("gouba_walkthrough", {})
+	var v6: bool = (gw2.get("beats_viewed", []) as Array).size() > 0 and (gw2.get("claims_viewed", []) as Array).size() > 0
+	if v1 and claim_n >= 12:
+		print("[PASS] V1 观点claims完整性：%d 条，类型A/B/C合法+ref齐备+引语带引号" % claim_n)
+	else:
+		fails.append("V1 claims 异常 n=%d ok=%s" % [claim_n, str(v1)])
+	if v2:
+		print("[PASS] V2 Beat覆盖六段（pre_situation/dispute/mao_basis/reassess/decision/aftermath），%d 节拍" % int(mt2.get("beat_count", 0)))
+	else:
+		fails.append("V2 Beat覆盖异常")
+	if v3:
+		print("[PASS] V3 可辨识人物 >=5 且全部带教学艺术重建标注")
+	else:
+		fails.append("V3 人物异常")
+	if v4:
+		print("[PASS] V4 话语类型徽标数据齐备（A/B/C 可区分）")
+	else:
+		fails.append("V4 徽标数据异常")
+	if v5:
+		print("[PASS] V5 地图往返保留Beat进度（beat4→往返→仍为beat4）")
+	else:
+		fails.append("V5 进度保持异常")
+	if v6:
+		print("[PASS] V6 beat/claim 浏览记录入导出包（追加字段，旧字段未动）")
+	else:
+		fails.append("V6 记录导出异常")
 	print("=== GTEST %s ===" % ("全部通过" if fails.is_empty() else "失败"))
 	for x in fails:
 		print("[FAIL] ", x)
@@ -816,11 +891,14 @@ func _run_wperf() -> void:
 			hitches += 1
 	var n := dts.size()
 	report["sample_frames"] = n
+	# V10 §八：统一统计口径——全部由同一帧时间序列计算，不混用指标
+	report["frame_ms_mean"] = dsum / maxf(1.0, float(n))
 	report["fps_avg"] = 1000.0 / (dsum / maxf(1.0, float(n)))
-	report["fps_p5"] = 1000.0 / dts[mini(n - 1, int(n * 0.95))]   # 最差5%帧时下界
-	report["fps_min_sampled"] = 1000.0 / dts[n - 1]
-	report["hitch_gt100ms_count"] = hitches
+	report["frame_ms_p95"] = dts[mini(n - 1, int(n * 0.95))]
+	report["frame_ms_p99"] = dts[mini(n - 1, int(n * 0.99))]
+	report["fps_1pct_low"] = 1000.0 / dts[mini(n - 1, int(n * 0.99))]
 	report["frame_ms_max"] = dts[n - 1]
+	report["hitch_gt100ms_count"] = hitches
 	report["mem_end_mb"] = OS.get_static_memory_usage() / 1048576.0
 	var f := FileAccess.open("res://data/terrain_real/cache9/v09_perf_report.json", FileAccess.WRITE)
 	if f != null:
@@ -906,14 +984,32 @@ func _run_wtour() -> void:
 	_shot(dir + "/V091_05_meeting_enter.png")
 	# 类别6：会议场景——真实点击毛泽东占位人物 → 观点卡；S4 史料；S5 判断提交
 	if meeting != null:
+		# V10：Beat 叙事走查——真实点击人物（观点卡）→ Beat 1→3（真实点击下一步按钮）
 		var fig := meeting.get_node_or_null("GoubaSite/Fig_VP-M") as Node3D
 		if fig != null:
 			_click(cam.unproject_position(fig.global_position + Vector3(0, 0.3, 0)))
 			await _frames(30)
-			_shot(dir + "/V091_06a_viewpoint.png")
+			await _shot(dir + "/V091_06a_viewpoint.png")
+		meeting.call("set_beat", 1)
+		await _frames(25)
+		await _shot(dir + "/V091_06b_beat1.png")
+		var bn: Button = meeting.get("_beat_next")
+		# 状态校验式点击：点完核对 current_beat，未达目标重试（防相邻按钮误触）
+		for target in [2, 3]:
+			for attempt in range(3):
+				_click_control(bn)
+				await _frames(15)
+				if int((meeting.call("get_state") as Dictionary).get("current_beat", -1)) == target:
+					break
+			await _frames(10)
+		await _shot(dir + "/V091_06c_beat3.png")
+		var bsit: Button = meeting.get("_situation_btn")
+		if bsit != null and bsit.visible:
+			_click_control(bsit)
+			await _frames(30)
 		meeting.call("set_stage", "S4")
 		await _frames(20)
-		_shot(dir + "/V091_06b_evidence.png")
+		await _shot(dir + "/V091_06d_evidence.png")
 		meeting.call("set_stage", "S5")
 		await _frames(10)
 		var je: TextEdit = meeting.get("judgment_edit")
@@ -925,7 +1021,7 @@ func _run_wtour() -> void:
 		# 类别7：S6 决策揭示 → 真实点击返回地图
 		meeting.call("set_stage", "S6")
 		await _frames(30)
-		_shot(dir + "/V091_07a_decision.png")
+		await _shot(dir + "/V091_07a_decision.png")
 		_click_control(meeting.get("back_btn"))
 	await _frames(40)
 	_slider_to(16.5)
@@ -1003,3 +1099,18 @@ func _slider_to(t: float) -> void:
 	var vx := get_viewport().get_visible_rect().size.x
 	var x := 130.0 + (t - 8.0) / 10.0 * (vx - 150.0)
 	_click(Vector2(x, vx * 0.0 + get_viewport().get_visible_rect().size.y - 49.0))
+
+## V10 调试探针：进入会议→set_beat(3)→截图（验证 Beat 标签渲染）
+func _run_beatprobe() -> void:
+	var dir := "E:/ZCODE/work/V09_tour"
+	DirAccess.make_dir_recursive_absolute(dir)
+	load_region("zg")
+	enter_meeting()
+	meeting.call("set_beat", 3)
+	await _frames(15)
+	var st: Dictionary = meeting.call("get_state")
+	print("[PROBE] current_beat=", st.get("current_beat"), " stage=", st.get("current_stage"))
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir + "/probe_beat3.png")
+	print("[PROBE] saved")
+	get_tree().quit(0)
