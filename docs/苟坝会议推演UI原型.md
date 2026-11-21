@@ -96,7 +96,7 @@ rem 完整走查录像（引擎输入注入，非真人操作）
 
 ## 6. 自检结果（2026-11-21）
 
-`--prototest` 23 项全部通过（新增 5 项见 `docs/苟坝会议人物肖像与授权档案.md` §7）：
+`--prototest` 24 项全部通过（新增 6 项见 `docs/苟坝会议人物肖像与授权档案.md` §7）：
 
 ```
 beats_9, snapshots_4, viewpoints_6, evidence_6,
