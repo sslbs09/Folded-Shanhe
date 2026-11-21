@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3 uid="uid://v11goubaimmer01"]
+
+[ext_resource type="Script" path="res://scripts/event/gouba_meeting.gd" id="1"]
+
+[sub_resource type="Environment" id="Environment_v11"]
+background_mode = 1
+background_color = Color(0.12, 0.11, 0.10, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.85, 0.78, 0.68, 1)
+ambient_light_energy = 0.9
+
+[node name="GoubaMeetingImmersive" type="Node3D"]
+script = ExtResource("1")
+spatial_mode = "immersive"
+
+[node name="WorldEnv" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_v11")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.72, 2.4, 0)
+light_color = Color(1, 0.94, 0.85, 1)
+light_energy = 1.1

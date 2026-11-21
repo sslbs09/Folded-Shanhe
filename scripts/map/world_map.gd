@@ -909,6 +909,34 @@ func _run_gtest() -> void:
 		print("[PASS] V7 V10.1收口：Beat无<null>渲染+节拍内观点覆盖层不打断进度+判断/复盘输入门控+黔北民居节点齐备")
 	else:
 		fails.append("V7 V10.1异常 null=%s overlay=%s gate=%s/%s site=%s" % [v7, v7b, v7c1, v7c2, v7d])
+	# ---- V11 专项（双尺度空间）：会内战略↔沉浸切换状态保持 + 战略侧尺寸断言
+	var v8 := true
+	var fig_sm: Node3D = meeting.get_node_or_null("GoubaSite/Fig_VP-M")
+	var strat_h: float = FigureV10.measured_aabb(fig_sm).size.y * 0.55 if fig_sm != null else -1.0
+	var ridge_sm: MeshInstance3D = meeting.get_node_or_null("GoubaSite/Hall/Roof/Ridge")
+	var hall_sm: Node3D = meeting.get_node_or_null("GoubaSite/Hall")
+	var strat_ridge: float = -1.0
+	if ridge_sm != null and hall_sm != null:
+		strat_ridge = (ridge_sm.global_position.y + 0.015) - hall_sm.global_position.y   # 相对堂屋地面（台基顶）的屋脊高度
+	if fig_sm == null or strat_h < 0.44 or strat_h > 0.52:
+		v8 = false   # 战略沙盘人物站高应≈0.48 单位（km 尺度教学沙盘）
+	if ridge_sm == null or absf(strat_ridge - 0.72) > 0.05:
+		v8 = false   # 战略堂屋屋脊 ≈0.72 单位
+	enter_meeting()
+	var st_pre8: Dictionary = meeting.call("get_state")
+	meeting.call("enter_immersive")
+	var imm_st: Dictionary = meeting.call("get_state")
+	var v8a: bool = str(imm_st.get("spatial_mode", "")) == "immersive" and int(imm_st.get("imm_figures", -1)) >= 5
+	meeting.call("set_beat", 6)
+	meeting.call("exit_immersive")
+	var back_st8: Dictionary = meeting.call("get_state")
+	var v8b: bool = str(back_st8.get("spatial_mode", "")) == "strategic" \
+		and int(back_st8.get("current_beat", -1)) == 6 \
+		and int(back_st8.get("judgment_count", -1)) == int(st_pre8.get("judgment_count", -1))
+	if v8 and v8a and v8b:
+		print("[PASS] V8 双尺度：战略尺寸（人物%.2f单位/屋脊%.2f单位）+会内切沉浸（沉浸人物%d）+返回状态保持（beat6/判断数不变）" % [strat_h, strat_ridge, int(imm_st.get("imm_figures", -1))])
+	else:
+		fails.append("V8 双尺度异常 strat_h=%.2f ridge=%.2f imm=%s back=%s" % [strat_h, strat_ridge, v8a, v8b])
 	meeting.call("set_stage", "S1")
 	print("=== GTEST %s ===" % ("全部通过" if fails.is_empty() else "失败"))
 	for x in fails:
@@ -1095,6 +1123,17 @@ func _run_wtour() -> void:
 			if ob != null and ob.visible:
 				_click_control(ob)
 			await _frames(10)
+		# V11：双尺度切换走查（真实点击"进入历史现场"→沉浸视角→返回，学习进度连续）
+		var imb: Button = meeting.get("_imm_btn")
+		if imb != null:
+			_click_control(imb)
+			await _frames(30)
+			meeting.call("set_beat", 3)
+			await _frames(20)
+			await _shot(dir + "/V111_08_immersive_beat.png")
+			_click_control(imb)
+			await _frames(30)
+			await _shot(dir + "/V111_09_back_strategic.png")
 		var bsit: Button = meeting.get("_situation_btn")
 		if bsit != null and bsit.visible:
 			_click_control(bsit)

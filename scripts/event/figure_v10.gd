@@ -7,6 +7,47 @@ class_name FigureV10
 ## 不做面部拟真、不做语音。发言=足下光环脉冲；注视=头部朝向发言者；性能：7人×~8个低模网格，可忽略。
 
 ## cfg: {display, person_id, height_m, seated, coat:[r,g,b], cap, long_hair, glasses, beard, bulky, source_basis}
+
+## 程序化几何的固有身高（单位内建）：站立 ≈0.87、坐姿 ≈0.55（build() 不做整体缩放）。
+## 沉浸模式按 目标身高_m / 本常量 自校准缩放（V11 阶段三），X6 测试实测 AABB 断言。
+const PROC_STANDING_H := 0.87
+const PROC_SEATED_H := 0.55
+
+## 合并 root 下全部 MeshInstance3D 的 AABB（root 本地坐标系，不含 root 自身 scale）——实测几何尺寸
+## （size.x<0 表示无网格；返回 y 尺寸即身高）
+static func measured_aabb(root: Node3D) -> AABB:
+	var merged := AABB()
+	var first := true
+	for c in root.get_children():
+		var sub := _aabb_recurse(c, Transform3D.IDENTITY)
+		if sub.size.x >= 0.0:
+			if first:
+				merged = sub
+				first = false
+			else:
+				merged = merged.merge(sub)
+	return merged
+
+static func _aabb_recurse(n: Node, xf: Transform3D) -> AABB:
+	var local_xf := xf
+	if n is Node3D:
+		local_xf = xf * (n as Node3D).transform
+	if n is MeshInstance3D:
+		return local_xf * (n as MeshInstance3D).get_aabb()
+	var merged := AABB()
+	var first := true
+	for c in n.get_children():
+		var sub := _aabb_recurse(c, local_xf)
+		if sub.size.x >= 0.0:
+			if first:
+				merged = sub
+				first = false
+			else:
+				merged = merged.merge(sub)
+	if first:
+		return AABB(Vector3.ZERO, Vector3(-1, -1, -1))
+	return merged
+
 static func build(cfg: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Fig_" + str(cfg.get("person_id", "?"))
@@ -145,11 +186,11 @@ static func _sph(r: float, color: Color) -> MeshInstance3D:
 	mi.mesh = m
 	return _mat(mi, color)
 
-static func _torus(inner: float, outer: float, color: Color) -> MeshInstance3D:
+static func _torus(ring_r: float, tube: float, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var m := TorusMesh.new()
-	m.inner_radius = inner
-	m.outer_radius = outer
+	m.inner_radius = ring_r - tube   # V11 勘误：原实现 inner>outer 为退化网格（眼镜/发言光环渲染异常）
+	m.outer_radius = ring_r
 	mi.mesh = m
 	return _mat(mi, color)
 

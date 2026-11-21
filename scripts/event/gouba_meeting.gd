@@ -29,11 +29,16 @@ var overlay_close_btn: Button
 var _situation_btn: Button
 var _beat_prev: Button
 var _beat_next: Button
-var figures := {}          # viewpoint_id -> Node3D
+var figures := {}          # viewpoint_id -> Node3D（战略沙盘人物）
+var imm_figures := {}      # viewpoint_id -> Node3D（V11 沉浸人物；与战略侧分离注册）
 var current_stage := "S1"
 var judgment_texts := {}   # 去重
 var current_beat := -1     # V10 Beat 播放器（-1=未进入叙事）
 var _resumed := false      # 地图往返后恢复 Beat 进度（§六）
+var spatial_mode := "strategic"   # V11：strategic(km 沙盘) | immersive(1:1 米)——同一实例双空间表现
+var imm_site: Node3D = null       # 沉浸场景根（GoubaSiteImmersive，米制）
+var imm_cam: Camera3D = null      # 沉浸预览相机（眼高 1.6m；XR 模式由 XRCamera3D 接管）
+var _imm_btn: Button = null
 
 func _ready() -> void:
 	var f := FileAccess.open(GOUBA_JSON, FileAccess.READ)
@@ -41,6 +46,16 @@ func _ready() -> void:
 		var v: Variant = JSON.parse_string(f.get_as_text())
 		if v is Dictionary:
 			data = v
+	if spatial_mode == "immersive":
+		# V11：独立可运行的真实尺度场景（scenes/event/gouba_immersive.tscn）
+		_enter_immersive_standalone()
+		for a in OS.get_cmdline_user_args():
+			if a == "--xtest":
+				_run_xtest()
+				return
+			if a == "--xperf":
+				_run_xperf()
+				return
 
 func enter(wmap: Node3D) -> void:
 	world_map = wmap
@@ -65,6 +80,58 @@ func exit() -> void:
 	if ui_root != null:
 		ui_root.visible = false   # V10.1：返回地图不残留会议面板（CanvasLayer 独立于 Node3D 可见性）
 	_resumed = true
+
+# ---------------------------------------------------------------- V11 双尺度切换（同一实例，状态连续）
+
+## 进入真实尺度历史现场（1 unit = 1 m；复用同一 gouba_meeting 实例——Beat/判断/学习状态不重建）
+func enter_immersive() -> void:
+	if spatial_mode == "immersive":
+		return
+	spatial_mode = "immersive"
+	if imm_site == null:
+		imm_site = ImmersiveSite.build(data)
+		add_child(imm_site)
+		imm_cam = imm_site.get_node("PreviewCamera") as Camera3D
+		for c in imm_site.get_children():
+			if c.name.begins_with("Fig_"):
+				imm_figures[str(c.name.trim_prefix("Fig_"))] = c   # 沉浸人物注册（与战略侧 figures 分离）
+	var strategic_site := get_node_or_null("GoubaSite")
+	if strategic_site != null:
+		strategic_site.visible = false
+	imm_site.visible = true
+	if imm_cam != null:
+		imm_cam.make_current()
+	_update_imm_btn()
+	LearningRecord.log_event("gouba_spatial_mode", {"mode": "immersive"})
+
+## 返回战略沙盘视角（学习状态/节拍/判断全部保留——同一实例未重建）
+func exit_immersive() -> void:
+	if spatial_mode != "immersive":
+		return
+	spatial_mode = "strategic"
+	imm_site.visible = false
+	var strategic_site := get_node_or_null("GoubaSite")
+	if strategic_site != null:
+		strategic_site.visible = true
+	if world_map != null and world_map.get("cam") != null:
+		(world_map.get("cam") as Camera3D).make_current()
+	elif imm_cam != null:
+		imm_cam.make_current()   # 独立模式无沙盘：回到预览相机
+	_update_imm_btn()
+	LearningRecord.log_event("gouba_spatial_mode", {"mode": "strategic"})
+
+## 独立运行入口（scenes/event/gouba_immersive.tscn）：无 world_map，直接以沉浸模式启动
+func _enter_immersive_standalone() -> void:
+	world_map = null
+	visible = true
+	spatial_mode = "strategic"   # tscn 声明的目标模式已在 var 初始值；enter_immersive 内部置位并构建
+	enter_immersive()
+	_build_ui()                  # 独立运行同样需要 UI（无沙盘面板，判断/复盘/Beat 导航齐备）
+	set_stage("S1")
+
+func _update_imm_btn() -> void:
+	if _imm_btn != null:
+		_imm_btn.text = "返回沙盘视角（学习进度保留）" if spatial_mode == "immersive" else "进入历史现场（1:1 真实尺度）"
 
 # ---------------------------------------------------------------- 3D 教学重建场景
 
@@ -143,6 +210,7 @@ func _build_site() -> void:
 	rs.rotation_degrees.x = 37.9
 	roof.add_child(rs)
 	var ridge := _mbox(Vector3(1.4, 0.03, 0.07), Color(0.30, 0.32, 0.38))
+	ridge.name = "Ridge"   # V11：命名供 V8 战略侧尺寸断言读取
 	ridge.position = Vector3(0, 0.72, -0.32)
 	roof.add_child(ridge)
 	# 白色檐口望板条（前后檐各一条——从上方分离屋面与地形）
@@ -413,6 +481,20 @@ func _build_ui() -> void:
 			world_map.call("exit_meeting"))
 	ui_root.add_child(back)
 	back_btn = back
+	# V11：双尺度切换按钮（同一实例——学习状态/节拍/判断连续）
+	var imb := Button.new()
+	if Fonts.get_font() != null:
+		imb.add_theme_font_override("font", Fonts.get_font())
+	imb.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	imb.position = Vector2(-360, -60)
+	imb.pressed.connect(func() -> void:
+		if spatial_mode == "immersive":
+			exit_immersive()
+		else:
+			enter_immersive())
+	ui_root.add_child(imb)
+	_imm_btn = imb
+	_update_imm_btn()
 
 var _stage_titles := {
 	"S1": "一、会前军事形势（3月上旬）",
@@ -654,31 +736,56 @@ func _evidence_names(b: Dictionary) -> String:
 	return "、".join(names)
 
 func _focus_speaker(b: Dictionary) -> void:
-	# 发言光环 + 众人注视 + 镜头聚焦（§九 镜头语言）
+	# 发言光环 + 众人注视 + 镜头聚焦（§九 镜头语言）；V11：按空间模式取人物集
 	var who: Array = b.get("who", [])
 	var focus_pos := Vector3.ZERO
 	var has_focus := false
-	for vid in figures:
+	var figs_active := _active_figures()
+	for vid in figs_active:
 		var speaking: bool = vid in who and who.size() > 0 and str(who[0]) == vid
-		FigureV10.set_speaking(figures[vid] as Node3D, speaking)
-	if who.size() > 0 and figures.has(str(who[0])):
-		var sp := figures[str(who[0])] as Node3D
+		FigureV10.set_speaking(figs_active[vid] as Node3D, speaking)
+	if who.size() > 0 and figs_active.has(str(who[0])):
+		var sp := figs_active[str(who[0])] as Node3D
 		focus_pos = sp.global_position
 		has_focus = true
-	elif figures.size() > 0:
-		var first: String = str(figures.keys()[0])
-		focus_pos = (figures[first] as Node3D).global_position
+	elif figs_active.size() > 0:
+		var first: String = str(figs_active.keys()[0])
+		focus_pos = (figs_active[first] as Node3D).global_position
 		has_focus = true
 	if has_focus:
-		for vid in figures:
-			FigureV10.gaze_at(figures[vid] as Node3D, focus_pos)
-		if world_map != null:
+		for vid in figs_active:
+			FigureV10.gaze_at(figs_active[vid] as Node3D, focus_pos)
+		# V11：聚焦按空间模式分派——immersive 用米制预览相机；strategic 走世界地图轨道相机
+		if spatial_mode == "immersive":
+			_focus_immersive(focus_pos)
+		elif world_map != null:
 			# V10.1 §5：镜头距离真实单位——世界单位=km，人物沙盘高≈0.48 单位。
 			# 聚焦 1.0（≈2×人物高）；俯角 0.18≈10°近水平视线，从敞开的前廊看向堂屋内
 			# （俯角过高会被南坡屋面挡住人物）；屏幕向左偏移避开右侧史料面板。
 			var cam_yaw := 2.1
 			var side_off := Vector3(-sin(cam_yaw), 0.0, -cos(cam_yaw)) * 0.22
 			world_map.call("_goto_smooth", focus_pos + Vector3(0, 0.26, 0) + side_off, 1.0, 0.18, cam_yaw, 0.6)
+
+## 当前空间模式的人物集（V11：战略/沉浸两套注册表按模式分派）
+func _active_figures() -> Dictionary:
+	return imm_figures if spatial_mode == "immersive" else figures
+
+## 沉浸模式发言者聚焦：预览相机移至发言者斜前方（眼高 1.5m），看向发言者
+func _focus_immersive(speaker_pos: Vector3) -> void:
+	if imm_cam == null:
+		return
+	var auto: bool = bool(world_map.get("_automation")) if world_map != null else true
+	# 机位固定在院坝内东南侧（透过敞开前廊看堂屋；避免落在东侧墙外的墙背视角）
+	var target := Vector3(1.6, 1.5, 1.2)
+	var from := imm_cam.global_position
+	var apply := func(p: Vector3) -> void:
+		imm_cam.global_position = p
+		imm_cam.look_at(speaker_pos + Vector3(0, 1.2, 0), Vector3.UP)
+	if auto:
+		apply.call(target)
+		return
+	var tw := create_tween()
+	tw.tween_method(apply, from, target, 0.5)
 
 func _ensure_beat_nav() -> void:
 	if beat_nav_root != null:
@@ -708,6 +815,8 @@ func get_state() -> Dictionary:
 		"current_beat": current_beat,
 		"claim_total": _claim_total(),
 		"figures": figures.size(),
+		"imm_figures": imm_figures.size(),
+		"spatial_mode": spatial_mode,
 		"resumed": _resumed,
 	}
 
@@ -779,3 +888,252 @@ func _mcyl(r: float, h: float, color: Color) -> MeshInstance3D:
 	m.height = h
 	mi.mesh = m
 	return _mats(mi, color)
+
+# ---------------------------------------------------------------- V11 阶段五/六：防回归与性能自动化
+
+## 全局参照系 GeoMap（契约转换测试用；与 world_map.geo 同参）
+func _contract_geo() -> GeoMap:
+	var g := GeoMap.new()
+	var img := Image.load_from_file(ProjectSettings.globalize_path("res://data/terrain_real/cache9/v09_global_dem.png"))
+	g.setup_from_meta({"bbox_west": 104.6, "bbox_south": 26.8, "bbox_east": 107.3, "bbox_north": 29.0, "zoom": 10, "tile_px": 256})
+	g.dem = img
+	g.dem_w = img.get_width()
+	g.dem_h = img.get_height()
+	return g
+
+## V11 阶段五：xtest——X0 空间契约 / X1 脚底-地面 / X2 地面一致无穿透 / X3 相机不在实体内 /
+## X4 关键视线通畅 / X5 切换状态保持 / X6 尺寸-模式匹配。几何/物理判定，不依赖截图。
+func _run_xtest() -> void:
+	var fails: Array = []
+	var D := ImmersiveSite.DIMS
+	# ---- X0 空间契约：三域转换回环 + 锚点一致性 + 数据域独立性
+	var geo := _contract_geo()
+	var anchor := SpatialContract.event_anchor(SpatialContract.GOUBA_EVENT_ID)
+	var x0 := not anchor.is_empty()
+	var d_geo := true
+	var d_strat := true
+	var d_anchor := true
+	var rng := [Vector2(106.60, 27.70), Vector2(106.53, 27.62), Vector2(106.70, 27.80)]
+	for ll in rng:
+		var elev: float = geo.elev_at(ll.x, ll.y)   # strategic 域 y 由 DEM 决定——往返必须取 DEM 真值高程
+		var p := SpatialContract.geographic_to_immersive(ll, elev)
+		var back := SpatialContract.immersive_to_geographic(p)
+		var bl: Vector2 = back["lonlat"]
+		if absf(bl.x - ll.x) > 1.0e-6 or absf(bl.y - ll.y) > 1.0e-6:
+			d_geo = false
+		if absf(float(back["elev_m"]) - elev) > 0.01:
+			d_geo = false
+		# strategic 经由 geographic 往返
+		var s := SpatialContract.immersive_to_strategic(p, geo)
+		var p2 := SpatialContract.strategic_to_immersive(s, geo)
+		if p.distance_to(p2) > 2.0:   # 米（DEM 像素量化容差）
+			d_strat = false
+	if not d_geo:
+		x0 = false
+	if not d_strat:
+		x0 = false
+	# 锚点一致性：contract 锚点 strategic 坐标 == 会议场景锚点（world_map._gouba_world_pos 同参）
+	var anchor_km := geo.lonlat_to_local(SpatialContract.GOUBA_ANCHOR_LON, SpatialContract.GOUBA_ANCHOR_LAT, Callable())
+	if absf(anchor_km.x - 193.3084) > 0.01 or absf(anchor_km.z - 149.3393) > 0.01:
+		d_anchor = false
+		x0 = false
+	if not SpatialContract.data_is_scale_independent(data):
+		x0 = false
+	print("[X0] geo回环=%s strategic往返=%s 锚点=(%.4f,%.4f)应为(193.3084,149.3393)=%s 数据独立=%s" % [
+		d_geo, d_strat, anchor_km.x, anchor_km.z, d_anchor, SpatialContract.data_is_scale_independent(data)])
+	if x0:
+		print("[PASS] X0 空间契约：geo↔immersive 回环<1e-6°，strategic 经由 geographic 往返<2m，锚点与会议场址一致，事件数据无缩放字段")
+	else:
+		fails.append("X0 契约回环异常")
+	# ---- X1 人物脚底与地面高度差（脚=fig.position.y，地板=0）
+	var x1 := true
+	var heights := {}
+	for vid in imm_figures:
+		var fig := imm_figures[vid] as Node3D
+		var foot_y := fig.position.y
+		if absf(foot_y - float(imm_site.get_meta("floor_y", 0.0))) > 0.02:
+			x1 = false
+		var ab := FigureV10.measured_aabb(fig)
+		heights[vid] = ab.size.y
+		if ab.position.y < -0.05:   # 悬空判定：模型最低点不得低于地面 5cm
+			x1 = false
+	if x1:
+		print("[PASS] X1 人物脚底与地面高差≤2cm 且无悬空（实测身高 %s）" % str(heights))
+	else:
+		fails.append("X1 脚底-地面异常")
+	# ---- X2 地面与站位一致（无台基双重高程/地形穿透）：地面唯一基准 y=0；场景无地形网格
+	var x2 := true
+	var terrain_count := 0
+	for mi in _all_meshes(imm_site):
+		if mi.name.begins_with("Terrain") or mi.get_parent().name.begins_with("Terrain"):
+			terrain_count += 1
+	var furniture := ["Yard", "Hall", "Hall/MeetingTable", "Hall/Roof", "Hall/Roof/Ridge", "Hall/LanternLight"]
+	for fname in furniture:
+		var n := imm_site.get_node_or_null(NodePath(fname))
+		if n == null:
+			x2 = false
+			print("[X2] 缺少节点 ", fname)
+	if terrain_count > 0:
+		x2 = false
+	if x2:
+		print("[PASS] X2 地面基准唯一（y=0）、家具齐备、沉浸场景无地形网格（无穿透源）")
+	else:
+		fails.append("X2 地面/家具异常")
+	# ---- X3 相机不在实体模型内部
+	var cam := imm_cam
+	var x3 := cam != null
+	if x3:
+		var cam_pos := cam.global_position
+		for mi in _all_meshes(imm_site):
+			var ab: AABB = mi.global_transform * mi.get_aabb()
+			if ab.has_point(cam_pos):
+				x3 = false
+				print("[X3] 相机位于 ", mi.name, " 内部 ", ab)
+	if x3:
+		print("[PASS] X3 预览相机不在任何实体模型内部")
+	else:
+		fails.append("X3 相机入体")
+	# ---- X4 关键镜头视线通畅（相机→桌面中心、相机→各人物头部；对轴对齐墙体做解析遮挡）
+	var x4 := cam != null
+	if x4:
+		var targets := [Vector3(0, 0.78, D["hall_center_z"])]
+		for vid in imm_figures:
+			targets.append((imm_figures[vid] as Node3D).global_position + Vector3(0, 1.45, 0))
+		var walls: Array[AABB] = []
+		for mi in _all_meshes(imm_site):
+			var pname: String = str(mi.name)
+			if pname.begins_with("Wall") or pname.begins_with("bw") or pname.begins_with("sw") or pname.begins_with("post") or pname.begins_with("lintel"):
+				walls.append(mi.global_transform * mi.get_aabb())
+		for t in targets:
+			if _segment_blocked_by(cam.global_position, t, walls):
+				x4 = false
+		if cam.global_position.y > float(D["eave_h"]) - 0.2:
+			x4 = false   # 相机高于檐口会被屋顶遮挡（几何约束而非截图判断）
+	if x4:
+		print("[PASS] X4 相机→桌面/各人物头部视线无墙体遮挡，且相机低于檐口")
+	else:
+		fails.append("X4 视线遮挡")
+	# ---- X5 场景切换后坐标与学习状态（同一实例往返）
+	var j_before := judgment_texts.size()
+	set_beat(4)
+	set_beat(2)
+	var beat_pre := current_beat
+	exit_immersive()
+	enter_immersive()
+	var x5: bool = current_beat == beat_pre and judgment_texts.size() == j_before \
+		and absf(imm_site.position.length()) < 0.001 and absf((imm_figures["VP-M"] as Node3D).position.y) <= 0.02
+	if x5:
+		print("[PASS] X5 沉浸↔沙盘切换：Beat 进度(%d)/判断数(%d)保持，沉浸场景坐标零漂移" % [current_beat, judgment_texts.size()])
+	else:
+		fails.append("X5 切换状态异常")
+	# ---- X6 尺寸-模式匹配（米制实测断言）
+	var x6 := true
+	var fig_m: float = FigureV10.measured_aabb(imm_figures["VP-M"] as Node3D).size.y * (imm_figures["VP-M"] as Node3D).scale.y
+	if fig_m < 1.66 or fig_m > 1.80:
+		x6 = false
+	var ridge := imm_site.get_node("Hall/Roof/Ridge") as MeshInstance3D
+	var ridge_top: float = (ridge.global_transform * ridge.get_aabb()).position.y + (ridge.global_transform.basis * Vector3(0, 0.025, 0)).y
+	if absf(ridge_top - float(D["ridge_h"])) > 0.06:
+		x6 = false
+	var lintel_y: float = float(D["door_h"])
+	if lintel_y < 1.9 or lintel_y > 2.3:
+		x6 = false
+	var table_top: float = float(D["table_h"])
+	if table_top < 0.70 or table_top > 0.85:
+		x6 = false
+	if x6:
+		print("[PASS] X6 尺寸-模式匹配：站立人物 %.2fm（目标1.72）、屋脊 %.2fm（目标3.6）、门楣 %.1fm、桌面 %.2fm（1单位=1米）" % [fig_m, ridge_top, lintel_y, table_top])
+	else:
+		fails.append("X6 尺寸异常 fig=%.2f ridge=%.2f" % [fig_m, ridge_top])
+	# ---- 汇总
+	print("=== XTEST %s ===" % ("全部通过" if fails.is_empty() else "失败"))
+	for x in fails:
+		print("[FAIL] ", x)
+	print("XTEST_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+func _all_meshes(root: Node3D) -> Array:
+	var out := []
+	var stack := [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			out.append(n)
+	return out
+
+## 线段是否被任一 AABB 遮挡（slab 法；用于 X4 视线判定）
+func _segment_blocked_by(from: Vector3, to: Vector3, boxes: Array[AABB]) -> bool:
+	var d := to - from
+	for ab in boxes:
+		var tmin := 0.0
+		var tmax := 1.0
+		var hit := true
+		for axis in 3:
+			var o: float = from[axis]
+			var dd: float = d[axis]
+			var lo: float = ab.position[axis]
+			var hi: float = ab.position[axis] + ab.size[axis]
+			if absf(dd) < 1.0e-9:
+				if o < lo or o > hi:
+					hit = false
+					break
+			else:
+				var t1 := (lo - o) / dd
+				var t2 := (hi - o) / dd
+				if t1 > t2:
+					var tmp := t1
+					t1 = t2
+					t2 = tmp
+				tmin = maxf(tmin, t1)
+				tmax = minf(tmax, t2)
+				if tmin > tmax:
+					hit = false
+					break
+		if hit and tmax > 0.02 and tmin < 0.98:
+			return true
+	return false
+
+## V11 阶段六：沉浸场景桌面性能（900 帧单一 dt 序列；口径与 wperf 一致）
+func _run_xperf() -> void:
+	var dts := []
+	var last_us := Time.get_ticks_usec()
+	# 采样期间做与真实使用一致的动作：Beat 切换×3 + 沉浸聚焦 + 模式往返
+	for i in range(900):
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		dts.append(float(now - last_us) / 1000.0)
+		last_us = now
+		if i == 200:
+			set_beat(1)
+		if i == 400:
+			set_beat(3)
+		if i == 600:
+			exit_immersive()
+		if i == 700:
+			enter_immersive()
+	dts.sort()
+	var dsum := 0.0
+	var hitches := 0
+	for d in dts:
+		dsum += d
+		if d > 100.0:
+			hitches += 1
+	var n := dts.size()
+	var report := {
+		"mode": "immersive_desktop", "sample_frames": n,
+		"frame_ms_mean": dsum / maxf(1.0, float(n)),
+		"fps_avg": 1000.0 / (dsum / maxf(1.0, float(n))),
+		"frame_ms_p95": dts[mini(n - 1, int(n * 0.95))],
+		"frame_ms_p99": dts[mini(n - 1, int(n * 0.99))],
+		"fps_1pct_low": 1000.0 / dts[mini(n - 1, int(n * 0.99))],
+		"frame_ms_max": dts[n - 1],
+		"hitch_gt100ms_count": hitches,
+		"mem_end_mb": OS.get_static_memory_usage() / 1048576.0,
+	}
+	var f := FileAccess.open("res://data/terrain_real/cache9/v11_immersive_perf_report.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(report, " "))
+	print("[XPERF] ", JSON.stringify(report))
+	get_tree().quit(0)

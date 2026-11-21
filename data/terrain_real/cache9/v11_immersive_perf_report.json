@@ -1,0 +1,12 @@
+{
+ "fps_1pct_low": 61.6598840794179,
+ "fps_avg": 113.449301209029,
+ "frame_ms_max": 19.68,
+ "frame_ms_mean": 8.81451,
+ "frame_ms_p95": 15.886,
+ "frame_ms_p99": 16.218,
+ "hitch_gt100ms_count": 0,
+ "mem_end_mb": 73.7753448486328,
+ "mode": "immersive_desktop",
+ "sample_frames": 900
+}
