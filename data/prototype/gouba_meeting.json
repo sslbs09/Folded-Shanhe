@@ -1,58 +1,213 @@
 {
  "schema_version": "0.1-candidate",
  "purpose": "V09 苟坝会议场景数据：观点卡/史料/教学阶段/拟制依据。审定候选。观点卡一律为'有出处的观点概述'，不虚构历史人物逐字对话；转述引语显式标注。",
- "meeting": {"id": "gouba", "date_label": "1935年3月10日—12日", "location_id": "gouba",
-  "scene_note": "会址建筑尺寸、室内陈设、人物站位缺少可靠依据——场景为教学重建（场景内显式标注），不伪造陈设与表情"},
+ "meeting": {
+  "id": "gouba",
+  "date_label": "1935年3月10日—12日",
+  "location_id": "gouba",
+  "scene_note": "会址建筑尺寸、室内陈设、人物站位缺少可靠依据——场景为教学重建（场景内显式标注），不伪造陈设与表情"
+ },
  "viewpoints": [
-  {"id": "VP-M", "person": "毛泽东", "stance": "反对进攻", "identity": "前敌司令部政治委员（3月4日任职，GX-02）",
-   "summary": "不同意进攻打鼓新场。理由（权威转述，GX-10）：红军主力12日才能赶到；滇军将与黔军会合；川军可侧击红军。会议表决中以辞去前敌政委抗争（GX-05），深夜提马灯向周恩来力陈己见（GX-06）。",
-   "refs": ["GX-02", "GX-05", "GX-06", "GX-10"], "certainty": "理由为权威转述，非毛原话", "later_knowledge": false},
-  {"id": "VP-N", "person": "与会多数（周恩来、朱德、王稼祥、刘伯承、张云逸、李富春、叶剑英等20多人）", "stance": "赞成进攻", "identity": "政治局及军委参会者（GX-01/GX-05）",
+  {
+   "id": "VP-M",
+   "person": "毛泽东",
+   "stance": "反对进攻",
+   "identity": "前敌司令部政治委员（3月4日任职，GX-02）",
+   "summary": "不同意进攻打鼓新场。理由（权威转述，GX-10）：红军主力12日才能赶到；滇军将与黔军会合；川军可侧击红军。会议表决中以辞去前敌政委抗争（GX-05），深夜提马灯向周恩来力陈己见（GX-06）。 研究考证展开：打鼓新场四周有周浑元、吴奇伟两纵队及孙渡4个旅，攻击黔军将面临蒋在黔全部兵力（GX-19）。",
+   "refs": [
+    "GX-02",
+    "GX-05",
+    "GX-06",
+    "GX-10",
+    "GX-16",
+    "GX-19"
+   ],
+   "certainty": "理由为权威转述，非毛原话",
+   "later_knowledge": false
+  },
+  {
+   "id": "VP-N",
+   "person": "与会多数（周恩来、朱德、王稼祥、刘伯承、张云逸、李富春、叶剑英等20多人）",
+   "stance": "赞成进攻",
+   "identity": "政治局及军委参会者（GX-01/GX-05）",
    "summary": "在遵义战役大捷鼓舞下希望多打胜仗、创造云贵川三省根据地，故多数赞同进攻打鼓新场（GX-01/GX-05）。会后经再议一致同意放弃（GX-06）。",
-   "refs": ["GX-01", "GX-05", "GX-06"], "certainty": "可靠（原文引述）", "later_knowledge": false},
-  {"id": "VP-L", "person": "林彪、聂荣臻", "stance": "发起建议", "identity": "红一军团军团长/政委（在平正、干溪一线，GX-04）",
+   "refs": [
+    "GX-01",
+    "GX-05",
+    "GX-06"
+   ],
+   "certainty": "可靠（原文引述）",
+   "later_knowledge": false
+  },
+  {
+   "id": "VP-L",
+   "person": "林彪、聂荣臻",
+   "stance": "发起建议",
+   "identity": "红一军团军团长/政委（在平正、干溪一线，GX-04）",
    "summary": "3月10日1时急电建议进攻打鼓新场、歼灭驻扎黔军；建议电引句：'关于目前行动，建议野战军应向打鼓新场、三重堰前进，消灭西安寨、新场、三重堰之敌'（GX-04）。",
-   "refs": ["GX-04"], "certainty": "引句可靠；电报全文未核", "later_knowledge": false},
-  {"id": "VP-Z", "person": "张闻天", "stance": "主持/程序", "identity": "中央政治局常委（负总责）",
+   "refs": [
+    "GX-04"
+   ],
+   "certainty": "引句可靠；电报全文未核",
+   "later_knowledge": false
+  },
+  {
+   "id": "VP-Z",
+   "person": "张闻天",
+   "stance": "主持/程序",
+   "identity": "中央政治局常委（负总责）",
    "summary": "主持会议并依'少数服从多数'民主表决（GX-05）；3月12日主持政治局会议，一致通过毛周王三人小组全权指挥军事（GX-08）。",
-   "refs": ["GX-05", "GX-08"], "certainty": "可靠（原文引述）", "later_knowledge": false},
-  {"id": "VP-E", "person": "周恩来", "stance": "关键转变", "identity": "中革军委副主席（当时'下最后决心者'）",
+   "refs": [
+    "GX-05",
+    "GX-08"
+   ],
+   "certainty": "可靠（原文引述）",
+   "later_knowledge": false
+  },
+  {
+   "id": "VP-E",
+   "person": "周恩来",
+   "stance": "关键转变",
+   "identity": "中革军委副主席（当时'下最后决心者'）",
    "summary": "深夜听毛泽东力陈己见；第二天提议继续召开20多人会议，一番争论后一致同意放弃进攻计划（GX-06）；3月12日进入三人小组（GX-08）。",
-   "refs": ["GX-06", "GX-08"], "certainty": "可靠（原文引述）", "later_knowledge": false}
+   "refs": [
+    "GX-06",
+    "GX-08"
+   ],
+   "certainty": "可靠（原文引述）",
+   "later_knowledge": false
+  }
  ],
  "evidence_items": [
-  {"id": "E-GX01", "gx": "GX-01", "label": "会议时间地点", "grade": "primary_published",
+  {
+   "id": "E-GX01",
+   "gx": "GX-01",
+   "label": "会议时间地点",
+   "grade": "primary_published",
    "text": "“1935年3月10日至12日……在遵义县第十二下区平安乡（现遵义县枫香镇苟坝村）一所当地人称为‘新房子’的堂屋召开了有20多人参加的会议。”",
-   "ref": "人民网党史频道转《福建党史月刊》", "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"},
-  {"id": "E-GX04", "gx": "GX-04", "label": "3月10日1时林聂建议电（引句）", "grade": "primary_published",
+   "ref": "人民网党史频道转《福建党史月刊》",
+   "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"
+  },
+  {
+   "id": "E-GX04",
+   "gx": "GX-04",
+   "label": "3月10日1时林聂建议电（引句）",
+   "grade": "primary_published",
    "text": "“关于目前行动，建议野战军应向打鼓新场、三重堰前进，消灭西安寨、新场、三重堰之敌。”",
-   "ref": "《学习时报》2026-11-07（人民网党史频道转载）", "url": "https://cpc.people.com.cn/n1/2026/1107/c443712-40829632.html"},
-  {"id": "E-GX07", "gx": "GX-07", "label": "3月11日凌晨1时半《关于我军不进攻新场的指令》（引文）", "grade": "primary_published",
+   "ref": "《学习时报》2026-11-07（人民网党史频道转载）",
+   "url": "https://cpc.people.com.cn/n1/2026/1107/c443712-40829632.html"
+  },
+  {
+   "id": "E-GX07",
+   "gx": "GX-07",
+   "label": "3月11日凌晨1时半《关于我军不进攻新场的指令》（引文）",
+   "grade": "primary_published",
    "text": "“滇军鲁旅已到黔西，十二号可到新场，安龚两旅则跟进。依此，我主力进攻新场已失时机……”（配图注：原件藏中央档案馆）",
-   "ref": "《学习时报》同文", "url": "https://cpc.people.com.cn/n1/2026/1107/c443712-40829632.html"},
-  {"id": "E-GX08", "gx": "GX-08", "label": "3月12日三人军事小组", "grade": "primary_published",
-   "text": "“3月12日，张闻天在苟坝‘新房子’主持中央政治局会议，提议由毛泽东、周恩来、王稼祥组成三人小组（新‘三人团’），全权指挥红军军事行动。该提议在会上获得一致通过。”",
-   "ref": "人民网党史频道转《福建党史月刊》", "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"},
-  {"id": "E-GX09", "gx": "GX-09", "label": "毛泽东1959年回忆（引语）", "grade": "primary_published",
+   "ref": "《学习时报》同文",
+   "url": "https://cpc.people.com.cn/n1/2026/1107/c443712-40829632.html"
+  },
+  {
+   "id": "E-GX08",
+   "gx": "GX-08",
+   "label": "3月12日三人军事小组",
+   "grade": "primary_published",
+   "text": "“3月12日，张闻天在苟坝‘新房子’主持中央政治局会议，提议由毛泽东、周恩来、王稼祥组成三人小组（新‘三人团’），全权指挥红军军事行动。该提议在会上获得一致通过。”（考证：成立日期与地点有伍云甫日记+叶剑英回忆双证；1943年当事人回忆均称“三人团”，见 GX-17/GX-18）",
+   "ref": "人民网党史频道转《福建党史月刊》",
+   "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"
+  },
+  {
+   "id": "E-GX09",
+   "gx": "GX-09",
+   "label": "毛泽东1959年回忆（引语）",
+   "grade": "primary_published",
    "text": "“……大会都通过了，你来变更？有时大会也可以搞错误……我也有许多经验。比如苟坝会议，我先还有三票，后头只有一票。”（1959年4月5日，上海会议）",
-   "ref": "同 GX-01 页（回忆引语，经党史月刊转述）", "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"},
-  {"id": "E-GX13", "gx": "GX-13", "label": "鲁班场战斗（后世战史概括）", "grade": "party_history",
+   "ref": "同 GX-01 页（回忆引语，经党史月刊转述）",
+   "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"
+  },
+  {
+   "id": "E-GX13",
+   "gx": "GX-13",
+   "label": "鲁班场战斗（后世战史概括）",
+   "grade": "party_history",
    "text": "3月15日红军进攻鲁班场周浑元纵队未克，撤出后16日进占茅台随即三渡赤水（兵力伤亡数字为后世概括）。",
-   "ref": "四渡赤水纪念馆", "url": "https://www.sdcs1935.com/html/yanjiu/sdcs/202009/40319dac3490e4db.shtml"}
+   "ref": "四渡赤水纪念馆",
+   "url": "https://www.sdcs1935.com/html/yanjiu/sdcs/202009/40319dac3490e4db.shtml"
+  }
  ],
  "stages": [
-  {"id": "S1", "title": "会前军事形势", "content_refs": ["K0", "K1", "K2"], "note": "全局地图已提供同期态势"},
-  {"id": "S2", "title": "当时能够获得的情报", "content_refs": ["E-GX07", "E-GX04"], "note": "指令原文本身即情报载体（滇军动向）"},
-  {"id": "S3", "title": "人物观点", "content_refs": ["VP-M", "VP-N", "VP-L", "VP-Z", "VP-E"]},
-  {"id": "S4", "title": "关键史料", "content_refs": ["E-GX01", "E-GX08", "E-GX09", "E-GX13"]},
-  {"id": "S5", "title": "学生判断（提交，不预判对错）", "interactive": "judgment"},
-  {"id": "S6", "title": "历史上实际形成的决策", "content_refs": ["E-GX07", "E-GX08"], "note": "揭示后区分'当时可知'与'后世确认'"},
-  {"id": "S7", "title": "返回地图观察后续行动", "interactive": "return_map"}
+  {
+   "id": "S1",
+   "title": "会前军事形势",
+   "content_refs": [
+    "K0",
+    "K1",
+    "K2"
+   ],
+   "note": "全局地图已提供同期态势"
+  },
+  {
+   "id": "S2",
+   "title": "当时能够获得的情报",
+   "content_refs": [
+    "E-GX07",
+    "E-GX04"
+   ],
+   "note": "指令原文本身即情报载体（滇军动向）"
+  },
+  {
+   "id": "S3",
+   "title": "人物观点",
+   "content_refs": [
+    "VP-M",
+    "VP-N",
+    "VP-L",
+    "VP-Z",
+    "VP-E"
+   ]
+  },
+  {
+   "id": "S4",
+   "title": "关键史料",
+   "content_refs": [
+    "E-GX01",
+    "E-GX08",
+    "E-GX09",
+    "E-GX13"
+   ]
+  },
+  {
+   "id": "S5",
+   "title": "学生判断（提交，不预判对错）",
+   "interactive": "judgment"
+  },
+  {
+   "id": "S6",
+   "title": "历史上实际形成的决策",
+   "content_refs": [
+    "E-GX07",
+    "E-GX08"
+   ],
+   "note": "揭示后区分'当时可知'与'后世确认'"
+  },
+  {
+   "id": "S7",
+   "title": "返回地图观察后续行动",
+   "interactive": "return_map"
+  }
  ],
  "teaching_fabrication": [
-  {"id": "DG-01", "note": "场景人物为轻量3D占位+身份卡，建筑/陈设无可靠依据→场景标注'教学重建'"},
-  {"id": "DG-02", "note": "不制作人物表情/心理/逐字对白；观点卡=有出处的观点概述；GX-11 会场引语以'党史文章转述引语'类型标注显示"},
-  {"id": "DG-03", "note": "决策揭示时区分：当时可知（指令文本/会议进程）与需后世确认（毛判断被证明正确——GX-14）"}
+  {
+   "id": "DG-01",
+   "note": "场景人物为轻量3D占位+身份卡，建筑/陈设无可靠依据→场景标注'教学重建'"
+  },
+  {
+   "id": "DG-02",
+   "note": "不制作人物表情/心理/逐字对白；观点卡=有出处的观点概述；GX-11 会场引语以'党史文章转述引语'类型标注显示"
+  },
+  {
+   "id": "DG-03",
+   "note": "决策揭示时区分：当时可知（指令文本/会议进程）与需后世确认（毛判断被证明正确——GX-14）"
+  }
  ],
  "review_task": {
   "question": "根据当时可获得的证据，说明这场争论的核心分歧，并分析为什么需要重新评估既定军事计划。（请引用史料编号，如 GX-07）",

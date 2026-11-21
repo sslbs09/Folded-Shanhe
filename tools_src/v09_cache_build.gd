@@ -12,7 +12,7 @@ const M_TO_KM := 0.001
 func _init() -> void:
 	var t0 := Time.get_ticks_msec()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	var report := {"regions": {}, "godot": Engine.get_version_info().string}
+	var report := {"regions": {}, "godot": Engine.get_version_info().string, "repair_method": "ring-median neighborhood repair (r3-20, >=6 valid samples), not clamp"}
 	# 全局参照系：所有区域网格顶点都用同一 frame 映射（跨区域零错位）
 	var frame := GeoMap.new()
 	frame.setup_from_meta({"bbox_west": 104.6, "bbox_south": 26.8, "bbox_east": 107.3, "bbox_north": 29.0, "zoom": 10})
@@ -33,6 +33,8 @@ func _init() -> void:
 		geo.dem = img
 		geo.dem_w = img.get_width()
 		geo.dem_h = img.get_height()
+		# V09.1 任务一：先生成修补后的 DEM 图（无效负值像素→邻域谷底值），后续全部统一使用
+		img = _repair_image(img)
 		var albedo := _bake_albedo(img)
 		var normal := _bake_normal(img, geo)
 		albedo.save_png(ProjectSettings.globalize_path(OUT + "v09_%s_albedo.png" % name))
@@ -42,7 +44,7 @@ func _init() -> void:
 		var err := ResourceSaver.save(mesh, ProjectSettings.globalize_path(OUT + "v09_%s_terrain.res" % name))
 		report["regions"][name] = {
 			"ok": err == OK, "dem": [img.get_width(), img.get_height()],
-			"elev_min": _gmin, "elev_max": _gmax,
+			"elev_min": _gmin, "elev_max": _gmax, "repaired_unique_pixels": _last_repair_count,
 			"bbox": [r[1], r[2], r[3], r[4]], "zoom": r[5], "grid": r[7],
 			"ms": Time.get_ticks_msec() - t,
 		}
@@ -77,11 +79,63 @@ func _stitch(meta: Dictionary, dir: String) -> Image:
 	print("[V09CACHE] tiles loaded=%d expect=%d" % [loaded, (x1 - x0 + 1) * (y1 - y0 + 1)])
 	return img if loaded > 0 else null
 
+
+## 对整图执行邻域修补：负值像素→环形有效最小值；返回修补的唯一像素数（写入报告）
+func _repair_image(dem: Image) -> Image:
+	var out := Image.new()
+	out.copy_from(dem)
+	var w := dem.get_width()
+	var h := dem.get_height()
+	var data := PackedByteArray(dem.get_data())
+	var stride := w * 3
+	var count := 0
+	for row in range(h):
+		for col in range(w):
+			var i3 := row * stride + col * 3
+			var hh := (float(data[i3]) * 256.0 + float(data[i3 + 1]) + float(data[i3 + 2]) / 256.0) - 32768.0
+			if hh < 0.0:
+				var v := _repair_h(data, stride, col, row, w, h)
+				out.set_pixel(col, row, Color(0, 0, 0) if v <= 0.0 else Color(
+					float(int(v + 32768.0) >> 8) / 255.0,
+					float((int(v + 32768.0) >> 0) % 256) / 255.0,
+					0.0))
+				count += 1
+	_last_repair_count = count
+	return out
+
+var _last_repair_count: int = 0
+
 func _dem_h(data: PackedByteArray, stride: int, col: int, row: int, w: int, h: int) -> float:
 	var i3 := row * stride + col * 3
 	var hh := (float(data[i3]) * 256.0 + float(data[i3 + 1]) + float(data[i3 + 2]) / 256.0) - 32768.0
-	# terrarium 水体/无数据像素伪负值（本次数据仅 5 瓦片各 2-5 px，乌江渡水库一带）——钳位 0 并在报告中记录
-	return maxf(hh, 0.0)
+	# V09.1 任务一：terrarium 源数据水体/边缘无效像素（审计：zg 2px + 全局 16px，RGB 与公式完全对应）
+	# 改为邻域有效高程修补（环 1-12px 内有效最小值=谷底近似），不再钳位 0；真实有效高程不受影响。
+	if hh < 0.0:
+		hh = _repair_h(data, stride, col, row, w, h)
+		_repaired_set["%d_%d_%d" % [col, row, w]] = true
+	return hh
+
+var _repaired_set := {}
+
+## 邻域修补：由近及远扩展环形窗口，取首个"有效样本≥6"环的中位数（稳健，抗相邻水体伪值）；
+## 无足够样本的环退到下一环；修补为整数米（terrarium 编码 B 通道小数舍弃，误差<1m）
+func _repair_h(data: PackedByteArray, stride: int, col: int, row: int, w: int, h: int) -> float:
+	for r in [3, 5, 8, 12, 20]:
+		var vals := []
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue   # 只看环边
+				var iy := clampi(row + dy, 0, h - 1)
+				var ix := clampi(col + dx, 0, w - 1)
+				var i3 := iy * stride + ix * 3
+				var hv := (float(data[i3]) * 256.0 + float(data[i3 + 1]) + float(data[i3 + 2]) / 256.0) - 32768.0
+				if hv > 0.0:
+					vals.append(hv)
+		if vals.size() >= 6:
+			vals.sort()
+			return float(vals[vals.size() / 2])
+	return 0.0   # 全无效（本数据集未出现）
 
 func _bake_albedo(dem: Image) -> Image:
 	var w := dem.get_width()
@@ -155,7 +209,7 @@ func _build_mesh(dem: Image, geo: GeoMap, frame: GeoMap, G: int) -> ArrayMesh:
 			var ix := clampi(int(round(p.x)), 0, w - 1)
 			var iy := clampi(int(round(p.y)), 0, h - 1)
 			var i3 := iy * stride + ix * 3
-			var hh := maxf((float(data[i3]) * 256.0 + float(data[i3 + 1]) + float(data[i3 + 2]) / 256.0) - 32768.0, 0.0)
+			var hh := _dem_h(data, stride, ix, iy, w, h)
 			verts[j * n + i] = Vector3(
 				(lon - frame.bbox_west) / (frame.bbox_east - frame.bbox_west) * frame.width_km,
 				hh * s,

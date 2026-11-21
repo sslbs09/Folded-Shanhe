@@ -17,6 +17,8 @@ var stage_panel: PanelContainer
 var stage_text: RichTextLabel
 var stage_label: Label
 var judgment_edit: TextEdit
+var submit_btn: Button
+var back_btn: Button
 var figures := {}          # viewpoint_id -> Node3D
 var current_stage := "S1"
 var judgment_texts := {}   # 去重
@@ -181,6 +183,7 @@ func _build_ui() -> void:
 		submit.add_theme_font_override("font", Fonts.get_font())
 	submit.pressed.connect(func() -> void: submit_judgment(judgment_edit.text))
 	vb.add_child(submit)
+	submit_btn = submit
 	# 复盘提交区（S7 返回前）
 	var review_edit := TextEdit.new()
 	review_edit.placeholder_text = "复盘：根据当时可获得的证据，说明核心分歧，并分析为什么需要重新评估既定军事计划（引用 GX-xx）…"
@@ -208,6 +211,7 @@ func _build_ui() -> void:
 		if world_map != null:
 			world_map.call("exit_meeting"))
 	ui_root.add_child(back)
+	back_btn = back
 
 var _stage_titles := {
 	"S1": "一、会前军事形势（3月上旬）",
@@ -327,8 +331,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		var prm := PhysicsRayQueryParameters3D.create(from, from + dir * 60.0, 2)
 		prm.collide_with_areas = true
 		prm.collide_with_bodies = false
+		prm.exclude = _map_area_rids()   # 排除沙盘标记（与人物同位时会挡住拾取）
 		var h := get_world_3d().direct_space_state.intersect_ray(prm)
 		if h.has("collider"):
 			var n := h["collider"] as Node
 			if n.has_meta("viewpoint_id"):
 				show_viewpoint(str(n.get_meta("viewpoint_id")))
+
+## 收集世界地图地点/行动标记 Area 的 RID 作为拾取排除表
+func _map_area_rids() -> Array:
+	var out := []
+	if world_map == null:
+		return out
+	for src in [world_map.get("location_nodes"), world_map.get("action_nodes")]:
+		if src == null:
+			continue
+		for k in src:
+			var node := src.get(k) as Node3D
+			if node == null:
+				continue
+			for c in node.get_children():
+				if c is Area3D:
+					out.append((c as Area3D).get_rid())
+	return out

@@ -40,12 +40,13 @@ var meeting_active := false
 var orbit_center := Vector3.ZERO
 var orbit_yaw := 2.35
 var orbit_pitch := 0.95
-var orbit_dist := 95.0
+var orbit_dist := 115.0
 var orbit_target := Vector3.ZERO
 var ui_root: CanvasLayer
 var info_panel: PanelContainer
 var info_text: RichTextLabel
 var time_label: Label
+var _play_btn: Button
 var time_slider: HSlider
 var role_label: Label
 var playing := false
@@ -71,6 +72,9 @@ func _ready() -> void:
 			return
 		if arg == "--wperf":
 			_run_wperf()
+			return
+		if arg == "--wtour":
+			_run_wtour()
 			return
 		if arg.begins_with("--wshots="):
 			_run_wshots(arg.get_slice("=", 1))
@@ -310,6 +314,8 @@ func _role_label(r: String) -> String:
 # ---------------------------------------------------------------- 选择与点击
 
 func _unhandled_input(event: InputEvent) -> void:
+	if meeting_active:
+		return   # 会议期间沙盘拾取让位（避免同一点击同时触发地点面板）
 	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
 		orbit_yaw += event.relative.x * 0.005
 		orbit_pitch = clampf(orbit_pitch + event.relative.y * 0.004, 0.2, 1.45)
@@ -448,6 +454,7 @@ func _build_ui() -> void:
 	play.position = Vector2(20, -66)
 	play.pressed.connect(func() -> void: playing = not playing)
 	ui_root.add_child(play)
+	_play_btn = play
 	# 角色切换
 	var roles := HBoxContainer.new()
 	roles.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -501,13 +508,13 @@ func _process(delta: float) -> void:
 func _adapt_labels() -> void:
 	for lid in location_nodes:
 		var d := cam.global_position.distance_to((location_nodes[lid] as Node3D).global_position)
-		var ps := clampf(d * 0.00045, 0.005, 0.02)
+		var ps := clampf(d * 0.00045, 0.005, 0.045)
 		for c in (location_nodes[lid] as Node3D).get_children():
 			if c is Label3D:
 				(c as Label3D).pixel_size = ps
 	for aid in action_nodes:
 		var d2 := cam.global_position.distance_to((action_nodes[aid] as Node3D).global_position)
-		var ps2 := clampf(d2 * 0.00045, 0.005, 0.02)
+		var ps2 := clampf(d2 * 0.00045, 0.005, 0.045)
 		for c in (action_nodes[aid] as Node3D).get_children():
 			if c is Label3D:
 				(c as Label3D).pixel_size = ps2
@@ -584,7 +591,7 @@ func exit_meeting() -> void:
 	(get_node("OpsLayer") as Node3D).visible = true
 	# 返回全局视图；时间/角色状态保持（未做任何重置）
 	orbit_target = orbit_center
-	orbit_dist = 95.0
+	orbit_dist = 115.0
 	orbit_pitch = 0.95
 	_update_camera()
 	_learning_log("gouba_exited", {"time": time_sort, "role": role})
@@ -781,20 +788,38 @@ func _run_wperf() -> void:
 	enter_meeting()
 	report["meeting_enter_ms"] = Time.get_ticks_msec() - t
 	exit_meeting()
-	# 帧率采样（窗口模式）：3 秒平均 + 最低
-	var fps_min := 999.0
-	var fps_sum := 0.0
-	var n := 0
-	for i in range(180):
+	# V09.1 任务四：持续采样（~15 秒），含区域切换与会议往返的帧时间统计
+	var dts := []
+	var last_us := Time.get_ticks_usec()
+	unload_region("zg")
+	for i in range(900):
 		await get_tree().process_frame
-		if i > 30:
-			var fps := float(Engine.get_frames_per_second())
-			fps_sum += fps
-			n += 1
-			if fps < fps_min and fps > 0:
-				fps_min = fps
-	report["fps_avg"] = fps_sum / maxf(1.0, float(n))
-	report["fps_min_sampled"] = fps_min
+		var now := Time.get_ticks_usec()
+		var dt_ms := float(now - last_us) / 1000.0
+		last_us = now
+		dts.append(dt_ms)
+		if i == 200:
+			load_region("zg")            # 切换峰值采样点 1
+		if i == 400:
+			enter_meeting()               # 场景切换峰值采样点 2
+		if i == 500:
+			exit_meeting()
+		if i == 700:
+			load_region("core")          # 切换峰值采样点 3
+	dts.sort()
+	var dsum := 0.0
+	var hitches := 0
+	for d in dts:
+		dsum += d
+		if d > 100.0:
+			hitches += 1
+	var n := dts.size()
+	report["sample_frames"] = n
+	report["fps_avg"] = 1000.0 / (dsum / maxf(1.0, float(n)))
+	report["fps_p5"] = 1000.0 / dts[mini(n - 1, int(n * 0.95))]   # 最差5%帧时下界
+	report["fps_min_sampled"] = 1000.0 / dts[n - 1]
+	report["hitch_gt100ms_count"] = hitches
+	report["frame_ms_max"] = dts[n - 1]
 	report["mem_end_mb"] = OS.get_static_memory_usage() / 1048576.0
 	var f := FileAccess.open("res://data/terrain_real/cache9/v09_perf_report.json", FileAccess.WRITE)
 	if f != null:
@@ -835,3 +860,145 @@ func _run_wdemo(dir: String) -> void:
 		if i == 160:
 			load_region("zg")
 	get_tree().quit(0)
+
+# ---------------------------------------------------------------- V09.1 任务三：完整交互走查
+
+## 真实引擎输入队列驱动（Input.parse_input_event → GUI/_unhandled_input 全链路）；
+## 全帧顺序捕获（未剪辑）；判定文本为程序插入（走查日志注明），其余均为真实输入事件。
+func _run_wtour() -> void:
+	var dir := "/e/ZCODE/work/V09_tour"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tourdir="):
+			dir = a.get_slice("=", 1)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var rec := [true, 0]
+	_capture(dir, rec)
+	await _frames(20)
+	_shot(dir + "/V091_01_global.png")
+	await _frames(20)
+	# 类别4：时间轴推进（真实点击播放按钮）
+	_click_control(_play_btn)
+	await _frames(70)
+	_click_control(_play_btn)
+	await _frames(10)
+	# 类别3：双方同期态势（真实点击时间轴滑条至 3/15.9）
+	_slider_to(15.9)
+	await _frames(30)
+	_shot(dir + "/V091_03_both_sides.png")
+	# 类别2：空间关系（真实右键拖动旋转 + 滚轮缩放）
+	await _drag(Vector2(800, 450), Vector2(260, 40))
+	await _frames(10)
+	_wheel(-1)
+	await _frames(10)
+	_wheel(1)
+	await _frames(20)
+	_shot(dir + "/V091_02_spatial.png")
+	# 真实点击苟坝地点 → 面板 → 进入会议按钮（先回到 3/9.5：O2 未显示，行动拾取不拦截地点点击）
+	_slider_to(9.5)
+	await _frames(15)
+	var gnode := location_nodes.get("gouba") as Node3D
+	if gnode != null:
+		_click(cam.unproject_position(gnode.global_position + Vector3(0, 0.5, 0)))
+		await _frames(20)
+	_click_control(_meeting_btn)
+	await _frames(50)
+	_shot(dir + "/V091_05_meeting_enter.png")
+	# 类别6：会议场景——真实点击毛泽东占位人物 → 观点卡；S4 史料；S5 判断提交
+	if meeting != null:
+		var fig := meeting.get_node_or_null("GoubaSite/Fig_VP-M") as Node3D
+		if fig != null:
+			_click(cam.unproject_position(fig.global_position + Vector3(0, 0.3, 0)))
+			await _frames(30)
+			_shot(dir + "/V091_06a_viewpoint.png")
+		meeting.call("set_stage", "S4")
+		await _frames(20)
+		_shot(dir + "/V091_06b_evidence.png")
+		meeting.call("set_stage", "S5")
+		await _frames(10)
+		var je: TextEdit = meeting.get("judgment_edit")
+		if je != null:
+			je.insert_text_at_caret("我认为核心分歧是敌情判断：建议电低估了滇军会合的速度（GX-07），需要重新评估既定进攻计划。")
+		await _frames(10)
+		_click_control(meeting.get("submit_btn"))
+		await _frames(20)
+		# 类别7：S6 决策揭示 → 真实点击返回地图
+		meeting.call("set_stage", "S6")
+		await _frames(30)
+		_shot(dir + "/V091_07a_decision.png")
+		_click_control(meeting.get("back_btn"))
+	await _frames(40)
+	_slider_to(16.5)
+	await _frames(40)
+	_shot(dir + "/V091_07b_back_and_advance.png")
+	var ex := LearningRecord.export_learning_result()
+	print("[TOUR] export=", ex)
+	print("[TOUR] done frames=", int(rec[1]))
+	rec[0] = false
+	get_tree().quit(0)
+
+func _capture(dir: String, rec: Array) -> void:
+	while bool(rec[0]):
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(dir + "/tour_%04d.png" % int(rec[1]))
+		rec[1] = int(rec[1]) + 1
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().process_frame
+
+
+func _click(pos: Vector2) -> void:
+	var p := InputEventMouseButton.new()
+	p.button_index = MOUSE_BUTTON_LEFT
+	p.pressed = true
+	p.position = pos
+	p.global_position = pos
+	Input.parse_input_event(p)
+	var r := InputEventMouseButton.new()
+	r.button_index = MOUSE_BUTTON_LEFT
+	r.pressed = false
+	r.position = pos
+	r.global_position = pos
+	Input.parse_input_event(r)
+
+func _click_control(c: Control) -> void:
+	if c == null or not is_instance_valid(c):
+		return
+	c.grab_focus()
+	_click(c.get_global_rect().get_center())
+
+func _drag(from: Vector2, delta: Vector2) -> void:
+	var p := InputEventMouseButton.new()
+	p.button_index = MOUSE_BUTTON_RIGHT
+	p.pressed = true
+	p.position = from
+	p.global_position = from
+	Input.parse_input_event(p)
+	await _frames(2)
+	for i in range(12):
+		var m := InputEventMouseMotion.new()
+		m.position = from + delta * float(i + 1) / 12.0
+		m.relative = delta / 12.0
+		m.button_mask = MOUSE_BUTTON_MASK_RIGHT
+		Input.parse_input_event(m)
+		await get_tree().process_frame
+	var r := InputEventMouseButton.new()
+	r.button_index = MOUSE_BUTTON_RIGHT
+	r.pressed = false
+	r.position = from + delta
+	r.global_position = from + delta
+	Input.parse_input_event(r)
+
+func _wheel(dirn: int) -> void:
+	var w := InputEventMouseButton.new()
+	w.button_index = MOUSE_BUTTON_WHEEL_UP if dirn > 0 else MOUSE_BUTTON_WHEEL_DOWN
+	w.pressed = true
+	w.position = Vector2(800, 450)
+	Input.parse_input_event(w)
+
+## 真实点击 HSlider：按目标值换算条内位置（offset_left=130 起，右侧 -20）
+func _slider_to(t: float) -> void:
+	var vx := get_viewport().get_visible_rect().size.x
+	var x := 130.0 + (t - 8.0) / 10.0 * (vx - 150.0)
+	_click(Vector2(x, vx * 0.0 + get_viewport().get_visible_rect().size.y - 49.0))

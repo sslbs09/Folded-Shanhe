@@ -13,10 +13,11 @@
     2048
    ],
    "elev_max": 2869.0,
-   "elev_min": 0.0,
+   "elev_min": 1.0,
    "grid": 360,
-   "ms": 10619,
+   "ms": 16082,
    "ok": true,
+   "repaired_unique_pixels": 16,
    "zoom": 10
   },
   "zg": {
@@ -31,11 +32,13 @@
     2048
    ],
    "elev_max": 1698.0,
-   "elev_min": 0.0,
+   "elev_min": 11.0,
    "grid": 512,
-   "ms": 13170,
+   "ms": 18813,
    "ok": true,
+   "repaired_unique_pixels": 2,
    "zoom": 12
   }
- }
+ },
+ "repair_method": "ring-median neighborhood repair (r3-20, >=6 valid samples), not clamp"
 }
