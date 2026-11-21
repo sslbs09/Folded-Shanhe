@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[PROTOTEST] checks={ "beats_9": true, "snapshots_4": true, "viewpoints_6": true, "evidence_6": true, "snapshot_layers": true, "snapshot_refs": true, "beat_snapshot_map": true, "figure_cards": true, "portraits_6": true, "portrait_assets": true, "portrait_map": true, "snapshot_map": true, "default_snapshot": true, "state_continuity": true, "speaker_sync": true, "portrait_archive": true, "evidence_panel": true, "judgment_record": true, "viewpoint_overlay": true, "evidence_overlay": true, "unresolved_ref_note": true, "location_link": true, "focus_roundtrip": true, "learning_export": true }
+PROTOTEST_PASS

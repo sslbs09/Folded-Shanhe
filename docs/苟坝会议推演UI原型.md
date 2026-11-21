@@ -33,15 +33,18 @@ rem 完整走查录像（引擎输入注入，非真人操作）
 │ 标题 ｜ 节拍/时间/快照/学习记录状态                          │
 ├──────────────┬───────────────────────────┬───────────────────┤
 │ 左：与会人物 │ 中：会议对话/观点/史料/判断 │ 右：地点快照/态势 │
-│ 当前发言大卡 │ Beat 问题 + 话语类型徽标    │ 4 个快照切换      │
-│ 其他人物小卡 │ 可点击地名 / GX 编号        │ 地形+河流+兵线示意 │
-│              │ B5/B9 判断与修正            │ 当时可知/尚未知/后世│
+│ 当前发言者   │ 当前发言条（肖像+立场）      │ 4 个快照切换      │
+│ 大肖像卡     │ Beat 问题 + 话语类型徽标     │ 地形+河流+兵线示意 │
+│ 六人缩略图   │ 可展开“史料依据”面板         │ 当时可知/尚未知/后世│
+│ +两个集体条目│ 可点击地名 / GX 编号         │                   │
+│              │ B5/B9 判断与修正             │                   │
 ├──────────────┴───────────────────────────┴───────────────────┤
 │ 上一拍 ｜ 1–9 节拍按钮 ｜ 下一拍 ｜ 进度与快捷键提示           │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- 当前发言者使用更大的金色边框卡片；其他人小卡固定顺序，不因切换 Beat 重排。
+- 当前发言者：左栏顶部大肖像卡（124×165，金色边框）+ 中栏顶部“当前发言”条（44×58 肖像 + 姓名 + 立场）；其余人物为缩略图（约 78×100），固定顺序，不因切换 Beat 重排。
+- 无单一发言者的节拍（B9 会后复盘）显示“○ 本拍无单独发言”，不指定任何人；集体条目（与会多数 / 林彪·聂荣臻）用原创剪影并注明“不做单人口吻推定”。
 - 中间的话语类型始终区分：`A 直接引语/回忆转述`、`B 史料概述`、`C 教学改编`。
 - 右侧地图为现代 DEM/OSM 教学底图裁剪；红色=红军、蓝灰=国民党军、虚线=区域带/示意线，图内与图下双重标注。
 
@@ -54,7 +57,9 @@ rem 完整走查录像（引擎输入注入，非真人操作）
 | 点击快照标签（鲁班场/打鼓新场/苟坝/茅台·三渡） | 切换快照；当前 Beat 不变 |
 | 点击“查看态势 / 专注态势”（或按 F） | 打开全屏专注态势；右侧地图放大，左侧人物与中间对话保留在原页面，不重建状态 |
 | 专注态势右上“返回会议 / Esc” | 关闭专注层，回到原 Beat 与已查看状态 |
-| 点击人物卡 | 打开观点卡（观点概述、claims、出处、确定性）；不改变 Beat |
+| 点击人物缩略图 / “人物档案” | 打开人物档案：肖像 + 来源/机构/年代/作者/许可/可否参赛 + “照片与观点分开” + 观点入口 + 出现节拍；不改变 Beat |
+| 点击“观点卡” | 打开观点卡（观点概述、claims、出处、确定性）；左侧附同一张肖像 |
+| 点击“史料依据 ▸（N）” | 展开/收起 GX 原文按钮；正文仍保留“依据：GX-xx（点击查原文）” |
 | 点击 GX 编号 / “GX-xx 原文” | 打开已收录原文；未收录编号显示“出处注记（未收录原文）”，不伪造原文 |
 | B5 / B9 判断 | 选择支持进攻/反对进攻/信息不足，填写理由与“还缺什么信息”；B9 自动带出 B5 初始判断供修正 |
 | 底部节拍/←→ | 切换 1–9 Beat；顶部状态与右侧快照联动 |
@@ -91,15 +96,16 @@ rem 完整走查录像（引擎输入注入，非真人操作）
 
 ## 6. 自检结果（2026-11-21）
 
-`--prototest` 18 项全部通过：
+`--prototest` 23 项全部通过（新增 5 项见 `docs/苟坝会议人物肖像与授权档案.md` §7）：
 
 ```
 beats_9, snapshots_4, viewpoints_6, evidence_6,
 snapshot_layers, snapshot_refs, beat_snapshot_map,
 figure_cards, snapshot_map, default_snapshot,
-state_continuity, judgment_record,
-viewpoint_overlay, evidence_overlay, unresolved_ref_note,
-location_link, focus_roundtrip, learning_export
+state_continuity, speaker_sync, portrait_archive, evidence_panel,
+judgment_record, viewpoint_overlay, evidence_overlay, unresolved_ref_note,
+location_link, focus_roundtrip, learning_export,
+portraits_6, portrait_assets, portrait_map
 ```
 
 回归（本轮改动 `LearningRecord` 追加字段后复跑）：
@@ -123,4 +129,6 @@ location_link, focus_roundtrip, learning_export
 - `scripts/prototype/gouba_dialogue.gd`
 - `scripts/prototype/snapshot_map.gd`
 - `data/prototype/gouba_snapshots.json`
+- `data/prototype/portraits_gouba.json`（六人 + 两集体的肖像来源与授权档案）
+- `assets/portraits/gouba/*.png`（600×800 统一黑白人物卡）
 - `scripts/records/learning_record.gd`（追加 `snapshots_viewed` / `judgment_sequence`）

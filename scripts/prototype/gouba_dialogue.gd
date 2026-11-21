@@ -14,6 +14,7 @@ extends Control
 
 const GOUBA_JSON := "res://data/prototype/gouba_meeting.json"
 const SNAP_JSON := "res://data/prototype/gouba_snapshots.json"
+const PORTRAIT_JSON := "res://data/prototype/portraits_gouba.json"
 const LOC_JSON := "res://data/prototype/locations_v09.json"
 const OPS_JSON := "res://data/prototype/ops_v09.json"
 const RIVER_JSON := "res://data/terrain_real/chishui_river_layer.json"
@@ -48,6 +49,13 @@ var routes: Array = []
 var beat_snapshot_map: Dictionary = {}
 var location_aliases: Dictionary = {}
 
+var portraits_data: Dictionary = {}
+var portrait_persons: Array = []
+var portrait_groups: Array = []
+var portrait_by_id: Dictionary = {}
+var viewpoint_person_map: Dictionary = {}
+var speaker_person_id := ""
+
 var current_beat := 0
 var current_snapshot_id := ""
 var focus_snapshot := false
@@ -64,6 +72,21 @@ var center_panel: PanelContainer
 var right_panel: PanelContainer
 var figure_buttons: Dictionary = {}
 var figure_box: VBoxContainer
+var speaker_portrait: TextureRect
+var speaker_name: Label
+var speaker_role: Label
+var speaker_stance: Label
+var speaker_badge: Label
+var speaker_doc_btn: Button
+var center_speaker_btn: Button
+var person_tiles: Dictionary = {}
+var person_name_labels: Dictionary = {}
+var center_speaker_portrait: TextureRect
+var center_speaker_label: Label
+var center_speaker_meta: Label
+var evidence_toggle: Button
+var evidence_panel: PanelContainer
+var evidence_open := false
 var beat_meta_label: Label
 var beat_title_label: Label
 var beat_question_label: Label
@@ -98,6 +121,8 @@ var overlay: Control
 var overlay_panel: PanelContainer
 var overlay_title: Label
 var overlay_text: RichTextLabel
+var overlay_image: TextureRect
+var overlay_image_frame: Control
 var overlay_close: Button
 var focus_overlay: Control
 var focus_map: Control
@@ -124,7 +149,6 @@ func _ready() -> void:
 		return
 	_build_theme()
 	_build_ui()
-	_build_figure_cards()
 	_build_snapshot_tabs()
 	_build_bottom_steps()
 	_build_focus_overlay()
@@ -167,6 +191,16 @@ func _load_data() -> bool:
 	routes = ops_data.get("schematic_routes", [])
 	beat_snapshot_map = snapshots_data.get("beat_snapshot_map", {})
 	location_aliases = snapshots_data.get("location_aliases", {})
+	portraits_data = _load_json(PORTRAIT_JSON)
+	portrait_persons = portraits_data.get("persons", [])
+	portrait_groups = portraits_data.get("groups", [])
+	viewpoint_person_map = portraits_data.get("viewpoint_person_map", {})
+	portrait_by_id.clear()
+	for p in portrait_persons + portrait_groups:
+		var rec := p as Dictionary
+		var pid := str(rec.get("person_id", ""))
+		if pid != "":
+			portrait_by_id[pid] = rec
 	albedo = Image.new()
 	if albedo.load(ProjectSettings.globalize_path(ALBEDO_PATH)) != OK:
 		albedo = null
@@ -183,6 +217,27 @@ func _viewpoint_by_id(vid: String) -> Dictionary:
 		if str((v as Dictionary).get("id", "")) == vid:
 			return v as Dictionary
 	return {}
+
+func _portrait_by_id(pid: String) -> Dictionary:
+	if portrait_by_id.has(pid):
+		return portrait_by_id[pid] as Dictionary
+	return {}
+
+func _portrait_tex(pid: String) -> Texture2D:
+	var rec := _portrait_by_id(pid)
+	var path := str(rec.get("asset", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+func _person_for_viewpoint(vid: String) -> String:
+	return str(viewpoint_person_map.get(vid, ""))
+
+func _person_in_who(pid: String, who: Array) -> bool:
+	for w in who:
+		if _person_for_viewpoint(str(w)) == pid:
+			return true
+	return false
 
 func _snapshot_by_id(sid: String) -> Dictionary:
 	for s in snapshots:
@@ -366,15 +421,18 @@ func _build_ui() -> void:
 	lv.add_theme_constant_override("separation", 7)
 	left_panel.add_child(lv)
 	lv.add_child(_label("与会人物", 17, C_GOLD))
-	lv.add_child(_label("点击人物卡查看观点与出处；▶ 为当前发言", 11, C_MUTED, true))
+	lv.add_child(_label("上方为当前发言者（大卡），下方为六人肖像（缩略图）。点图看人物档案与出处。", 11, C_MUTED, true))
 	var lscroll := ScrollContainer.new()
 	lscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	lv.add_child(lscroll)
 	figure_box = VBoxContainer.new()
 	figure_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	figure_box.add_theme_constant_override("separation", 6)
+	figure_box.add_theme_constant_override("separation", 8)
 	lscroll.add_child(figure_box)
+	_build_speaker_block()
+	_build_person_grid()
+
 
 	# 中：对话
 	center_panel = _panel()
@@ -396,15 +454,49 @@ func _build_ui() -> void:
 	cv.add_child(beat_title_label)
 	beat_question_label = _label("", 14, Color(0.82, 0.70, 0.48), true)
 	cv.add_child(beat_question_label)
+	# 当前发言者条：肖像 + 姓名 + 立场，突出“这一拍是谁在说”
+	var spk := PanelContainer.new()
+	spk.add_theme_stylebox_override("panel", _style(Color(0.13, 0.12, 0.10), C_GOLD.darkened(0.35), 1, 5, 5))
+	cv.add_child(spk)
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 10)
+	spk.add_child(sh)
+	center_speaker_portrait = TextureRect.new()
+	center_speaker_portrait.custom_minimum_size = Vector2(44, 58)
+	center_speaker_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	center_speaker_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	sh.add_child(center_speaker_portrait)
+	var sv := VBoxContainer.new()
+	sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sv.add_theme_constant_override("separation", 1)
+	sh.add_child(sv)
+	center_speaker_label = _label("当前发言：—", 14, C_INK)
+	sv.add_child(center_speaker_label)
+	center_speaker_meta = _label("", 11, C_MUTED)
+	sv.add_child(center_speaker_meta)
+	var spb := _small_button("观点卡", _open_speaker_viewpoint)
+	center_speaker_btn = spb
+	spb.custom_minimum_size = Vector2(80, 28)
+	spb.add_theme_font_size_override("font_size", 11)
+	sh.add_child(spb)
 	cv.add_child(_label("点击蓝色地名或下方地名按钮联动右侧快照；点击 GX 编号查原文；F 专注态势，←/→ 切拍", 11, C_MUTED, true))
 	dialogue = _rich(14)
 	dialogue.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dialogue.custom_minimum_size = Vector2(0, 240)
 	cv.add_child(dialogue)
+	# 史料依据收进可展开面板：正文只留“依据：GX-xx”，需要时再展开
+	evidence_toggle = _small_button("史料依据 ▸（0）", _toggle_evidence_panel)
+	evidence_toggle.custom_minimum_size = Vector2(132, 26)
+	evidence_toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	evidence_toggle.add_theme_font_size_override("font_size", 11)
+	cv.add_child(evidence_toggle)
+	evidence_panel = _panel(_style(Color(0.10, 0.095, 0.088), C_BORDER, 1, 5, 5))
+	evidence_panel.visible = false
+	cv.add_child(evidence_panel)
 	evidence_row = HFlowContainer.new()
 	evidence_row.add_theme_constant_override("h_separation", 6)
 	evidence_row.add_theme_constant_override("v_separation", 4)
-	cv.add_child(evidence_row)
+	evidence_panel.add_child(evidence_row)
 	location_row = HFlowContainer.new()
 	location_row.add_theme_constant_override("h_separation", 6)
 	location_row.add_theme_constant_override("v_separation", 4)
@@ -534,6 +626,71 @@ func _build_ui() -> void:
 	progress_label = _label("1 / 9", 12, C_MUTED)
 	bh.add_child(progress_label)
 
+func _build_speaker_block() -> void:
+	var sp := PanelContainer.new()
+	sp.add_theme_stylebox_override("panel", _style(Color(0.16, 0.145, 0.115), C_GOLD, 2, 6, 6))
+	figure_box.add_child(sp)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	sp.add_child(h)
+	speaker_portrait = TextureRect.new()
+	speaker_portrait.custom_minimum_size = Vector2(124, 165)
+	speaker_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	speaker_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	h.add_child(speaker_portrait)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 2)
+	h.add_child(v)
+	speaker_badge = _label("▶ 当前发言", 10, C_GOLD)
+	v.add_child(speaker_badge)
+	speaker_name = _label("—", 21, C_INK)
+	v.add_child(speaker_name)
+	speaker_role = _label("", 10, C_MUTED, true)
+	v.add_child(speaker_role)
+	speaker_stance = _label("", 11, Color(0.82, 0.70, 0.48), true)
+	v.add_child(speaker_stance)
+	var vb := _small_button("人物档案", func() -> void: _open_portrait(speaker_person_id))
+	speaker_doc_btn = vb
+	vb.custom_minimum_size = Vector2(84, 26)
+	vb.add_theme_font_size_override("font_size", 11)
+	v.add_child(vb)
+
+func _build_person_grid() -> void:
+	figure_box.add_child(_label("六人肖像（末两格为集体条目）", 12, C_GOLD))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 6)
+	figure_box.add_child(grid)
+	var entries: Array = portrait_persons + portrait_groups
+	for e in entries:
+		var rec := e as Dictionary
+		var pid := str(rec.get("person_id", ""))
+		if pid == "":
+			continue
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 1)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tb := TextureButton.new()
+		tb.texture_normal = _portrait_tex(pid)
+		tb.ignore_texture_size = true
+		tb.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_COVERED
+		tb.custom_minimum_size = Vector2(0, 100)
+		tb.tooltip_text = "%s ｜ 点击查看人物档案与图片出处" % str(rec.get("display", pid))
+		var key := pid
+		tb.pressed.connect(func() -> void: _open_portrait(key))
+		cell.add_child(tb)
+		var nl := _label(_short(str(rec.get("short_display", rec.get("display", pid))), 6), 10, C_MUTED)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cell.add_child(nl)
+		grid.add_child(cell)
+		person_tiles[pid] = tb
+		person_name_labels[pid] = nl
+		if str(rec.get("viewpoint_id", "")) != "":
+			figure_buttons[pid] = tb
+
 func _small_button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -542,54 +699,86 @@ func _small_button(text: String, cb: Callable) -> Button:
 	b.pressed.connect(cb)
 	return b
 
-func _build_figure_cards() -> void:
-	for v in viewpoints:
-		var vp := v as Dictionary
-		var vid := str(vp.get("id", ""))
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 66)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_size_override("font_size", 13)
-		b.add_theme_color_override("font_color", C_INK)
-		b.add_theme_stylebox_override("normal", _figure_style(false, false))
-		b.add_theme_stylebox_override("hover", _figure_style(false, true))
-		b.add_theme_stylebox_override("pressed", _figure_style(true, true))
-		b.pressed.connect(func() -> void: _show_viewpoint(vid))
-		figure_box.add_child(b)
-		figure_buttons[vid] = b
-	_update_figure_labels([])
-
-func _figure_style(speaker: bool, hover: bool) -> StyleBoxFlat:
-	var bg := Color(0.16, 0.145, 0.115) if speaker else Color(0.105, 0.10, 0.092)
-	if hover:
-		bg = bg.lightened(0.08)
-	var border := C_GOLD if speaker else C_BORDER
-	return _style(bg, border, 2 if speaker else 1, 5, 7)
-
 func _update_figure_labels(who: Array) -> void:
-	for v in viewpoints:
-		var vp := v as Dictionary
-		var vid := str(vp.get("id", ""))
-		var b := figure_buttons.get(vid) as Button
-		if b == null:
-			continue
-		var speaking := vid in who
-		var primary := who.size() > 0 and str(who[0]) == vid
-		var mark := "▶" if speaking else "●"
-		var person := str(vp.get("person", ""))
-		if person.length() > 16:
-			person = person.substr(0, 16) + "…"
-		b.custom_minimum_size = Vector2(0, 94 if primary else 62)
-		b.add_theme_font_size_override("font_size", 14 if primary else 12)
-		b.text = "%s %s\n%s ｜ %s" % [mark, person, str(vp.get("stance", "")),
-			_short(str(vp.get("identity", "")), 30 if primary else 18)]
-		b.add_theme_stylebox_override("normal", _figure_style(speaking, false))
-		b.add_theme_stylebox_override("hover", _figure_style(speaking, true))
-		if speaking:
-			b.add_theme_color_override("font_color", Color(1.0, 0.92, 0.72))
-		else:
-			b.add_theme_color_override("font_color", C_INK)
+	var primary_vp := str(who[0]) if who.size() > 0 else ""
+	var pid := _person_for_viewpoint(primary_vp)
+	speaker_person_id = pid
+	if who.is_empty():
+		# 会后复盘等没有单一发言者的节拍：不冒充谁在说话
+		if speaker_portrait != null:
+			speaker_portrait.texture = null
+			speaker_portrait.visible = false
+		if speaker_doc_btn != null:
+			speaker_doc_btn.visible = false
+		if center_speaker_btn != null:
+			center_speaker_btn.visible = false
+		if speaker_badge != null:
+			speaker_badge.text = "○ 本拍无单独发言"
+		if speaker_name != null:
+			speaker_name.text = "会后复盘"
+		if speaker_role != null:
+			speaker_role.text = "由学生自己判断，界面不代拟发言"
+		if speaker_stance != null:
+			speaker_stance.text = ""
+		if center_speaker_portrait != null:
+			center_speaker_portrait.texture = null
+			center_speaker_portrait.visible = false
+		if center_speaker_label != null:
+			center_speaker_label.text = "当前发言：—"
+		if center_speaker_meta != null:
+			center_speaker_meta.text = "本拍无单独发言，依据与地名联动照常可用"
+		for key in person_tiles:
+			(person_tiles[key] as TextureButton).modulate = Color(0.66, 0.64, 0.58)
+			var n0 := person_name_labels[key] as Label
+			if n0 != null:
+				n0.text = _short(str(_portrait_by_id(str(key)).get("short_display",
+					_portrait_by_id(str(key)).get("display", key))), 6)
+				n0.add_theme_color_override("font_color", C_MUTED)
+		return
+	var rec := _portrait_by_id(pid)
+	var vp := _viewpoint_by_id(primary_vp)
+	var display := str(rec.get("display", ""))
+	if display == "" and not vp.is_empty():
+		display = str(vp.get("person", ""))
+	if display == "":
+		display = "—"
+	# 大卡
+	if speaker_portrait != null:
+		speaker_portrait.visible = true
+		speaker_portrait.texture = _portrait_tex(pid)
+	if speaker_doc_btn != null:
+		speaker_doc_btn.visible = true
+	if center_speaker_btn != null:
+		center_speaker_btn.visible = true
+	if speaker_name != null:
+		speaker_name.text = display
+	if speaker_role != null:
+		speaker_role.text = _short(str(vp.get("identity", "")), 34) if not vp.is_empty() else "与会成员"
+	if speaker_stance != null:
+		speaker_stance.text = "立场：%s" % str(vp.get("stance", "")) if not vp.is_empty() else ""
+	if speaker_badge != null:
+		speaker_badge.text = "▶ 当前发言" if not vp.is_empty() else "▶ 当前发言（集体）"
+	# 中央条
+	if center_speaker_portrait != null:
+		center_speaker_portrait.visible = true
+		center_speaker_portrait.texture = _portrait_tex(pid)
+	if center_speaker_label != null:
+		center_speaker_label.text = "当前发言：%s" % display
+	if center_speaker_meta != null:
+		center_speaker_meta.text = "%s ｜ %s" % [str(vp.get("stance", "")), str(vp.get("identity", ""))] \
+			if not vp.is_empty() else "集体条目：不做单人口吻推定"
+	# 缩略图高亮
+	for key in person_tiles:
+		var tb := person_tiles[key] as TextureButton
+		var nl := person_name_labels[key] as Label
+		var is_primary := str(key) == pid
+		var related := _person_in_who(str(key), who)
+		tb.modulate = Color(1, 1, 1) if (is_primary or related) else Color(0.66, 0.64, 0.58)
+		var nm := _short(str((_portrait_by_id(str(key)).get("display", key))), 6)
+		var mark := "▶ " if is_primary else ("● " if related else "")
+		if nl != null:
+			nl.text = mark + nm
+			nl.add_theme_color_override("font_color", C_GOLD if is_primary else (C_INK if related else C_MUTED))
 
 func _build_snapshot_tabs() -> void:
 	var tabs := snapshot_tabs_box
@@ -681,7 +870,7 @@ func _build_overlay() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
 	overlay_panel = _panel(_style(Color(0.09, 0.085, 0.078, 0.99), C_GOLD.darkened(0.2), 2, 8, 16))
-	overlay_panel.custom_minimum_size = Vector2(900, 620)
+	overlay_panel.custom_minimum_size = Vector2(1000, 640)
 	center.add_child(overlay_panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
@@ -695,9 +884,27 @@ func _build_overlay() -> void:
 	h.add_child(sp)
 	overlay_close = _small_button("关闭 (Esc)", _close_overlay)
 	h.add_child(overlay_close)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 12)
+	v.add_child(body)
+	var iframe := Control.new()
+	iframe.custom_minimum_size = Vector2(240, 320)
+	iframe.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	iframe.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	iframe.visible = false
+	body.add_child(iframe)
+	overlay_image = TextureRect.new()
+	overlay_image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	overlay_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	overlay_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	iframe.add_child(overlay_image)
+	overlay_image_frame = iframe
 	overlay_text = _rich(14)
 	overlay_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(overlay_text)
+	overlay_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(overlay_text)
 
 # ---------------------------------------------------------------- Beat 与对话
 
@@ -793,6 +1000,7 @@ func _link_locations(text: String) -> String:
 func _update_evidence_row(b: Dictionary) -> void:
 	for c in evidence_row.get_children():
 		c.queue_free()
+	var n := 0
 	for e in b.get("evidence", []):
 		var ev := _evidence_by_id(str(e))
 		if ev.is_empty():
@@ -802,6 +1010,19 @@ func _update_evidence_row(b: Dictionary) -> void:
 		btn.custom_minimum_size = Vector2(92, 28)
 		btn.add_theme_font_size_override("font_size", 11)
 		evidence_row.add_child(btn)
+		n += 1
+	if evidence_toggle != null:
+		evidence_toggle.text = "史料依据 %s（%d）" % ["▾" if evidence_open else "▸", n]
+		evidence_toggle.visible = n > 0
+	if evidence_panel != null:
+		evidence_panel.visible = evidence_open and n > 0
+
+func _toggle_evidence_panel() -> void:
+	evidence_open = not evidence_open
+	var b := beats[current_beat] as Dictionary
+	_update_evidence_row(b)
+	if evidence_open:
+		evidence_panel.visible = true
 
 func _update_location_row(b: Dictionary) -> void:
 	for c in location_row.get_children():
@@ -936,7 +1157,8 @@ func _show_viewpoint(vid: String) -> void:
 			txt += "  [color=#8f8468]依据：[color=#8fc8e8][url=ref:%s]%s[/url][/color] ｜ 确定性：%s[/color]\n" % [
 				ref, ref, str(cl.get("uncertainty", ""))]
 	txt += "\n[color=#9a8f6f]refs：%s ｜ 教学艺术重建，不代表完整复原人物形象与座次[/color]" % "、".join(vp.get("refs", []))
-	_open_overlay("%s · 观点卡" % str(vp.get("person", "")), txt, "viewpoint")
+	_open_overlay_tex("%s · 观点卡" % str(vp.get("person", "")), txt, "viewpoint",
+		_portrait_tex(_person_for_viewpoint(vid)))
 	_update_status()
 
 func _open_speaker_viewpoint() -> void:
@@ -981,6 +1203,10 @@ func _on_meta_clicked(url: Variant) -> void:
 		_show_evidence(u.substr(4))
 	elif u.begins_with("beat:"):
 		set_beat(int(u.substr(5)))
+	elif u.begins_with("vp:"):
+		_show_viewpoint(u.substr(3))
+	elif u.begins_with("person:"):
+		_open_portrait(u.substr(7))
 	else:
 		_show_evidence(u)
 
@@ -1001,11 +1227,85 @@ func _on_location_link(lid: String) -> void:
 		LearningRecord.log_event("gouba_location_link_clicked", {"location": lid, "snapshot": ""})
 
 func _open_overlay(title: String, bbcode: String, kind: String) -> void:
+	_open_overlay_tex(title, bbcode, kind, null)
+
+func _open_overlay_tex(title: String, bbcode: String, kind: String, tex: Texture2D) -> void:
 	_overlay_kind = kind
 	overlay_title.text = title
 	overlay_text.text = bbcode
 	overlay_text.scroll_to_line(0)
+	if overlay_image != null:
+		overlay_image.texture = tex
+		overlay_image.visible = tex != null
+	if overlay_image_frame != null:
+		overlay_image_frame.visible = tex != null
 	overlay.visible = true
+
+func _open_portrait(pid: String) -> void:
+	var rec := _portrait_by_id(pid)
+	if rec.is_empty():
+		return
+	var display := str(rec.get("display", pid))
+	var vp := _viewpoint_by_id(str(rec.get("viewpoint_id", "")))
+	var is_group := str(rec.get("status", "")) == "original_placeholder"
+	var can_use := "可以" if bool(rec.get("can_use_in_submission", false)) else "不可以（仅内部参考）"
+	var txt := "[b][font_size=18]%s[/font_size][/b]  [color=#c8b88a]%s[/color]\n" % [
+		display, str(rec.get("viewpoint_id", "")) if not is_group else "集体条目"]
+	if is_group:
+		txt += "[color=#d87f5f]原创剪影 · 教学示意（不是任何人的肖像）[/color]\n"
+	txt += "\n[b]图片出处[/b]\n"
+	txt += "文件页：%s\n" % (str(rec.get("source_page", "")) if str(rec.get("source_page", "")) != "" else "本仓库绘制（原创剪影，无外部照片）")
+	txt += "所属机构：%s\n" % str(rec.get("institution", ""))
+	txt += "摄影年代：%s ｜ 是否长征时期：%s\n" % [
+		str(rec.get("photo_date", "年代不详")), _long_march_label(str(rec.get("is_long_march", "")))]
+	txt += "作者/权利主体：%s\n" % str(rec.get("author", ""))
+	if not is_group:
+		txt += "许可：%s ｜ 需署名：%s\n" % [
+			str(rec.get("license", "")), "否" if not bool(rec.get("attribution_required", true)) else "是"]
+	txt += "可否用于参赛展示：%s\n" % can_use
+	txt += "[color=#8f8468]%s[/color]\n" % str(rec.get("card_note", ""))
+	txt += "\n[b]照片与观点分开[/b]\n"
+	txt += "%s\n" % str(rec.get("speech_note", ""))
+	if bool(rec.get("members_note", "").length() > 0):
+		txt += "%s\n" % str(rec.get("members_note", ""))
+	if not vp.is_empty():
+		txt += "\n[b]该条目的观点（不是从照片推断的）[/b]\n"
+		txt += "立场：%s ｜ 身份：%s\n" % [str(vp.get("stance", "")), str(vp.get("identity", ""))]
+		txt += "%s\n" % _short(str(vp.get("summary", "")), 220)
+		txt += "[color=#8fc8e8][url=vp:%s]打开完整观点卡（claims 与出处）[/url][/color]\n" % str(vp.get("id", ""))
+	else:
+		txt += "\n[b]该人物的观点[/b]\n"
+		txt += "本原型只在“与会多数”（VP-N）中呈现该人物，没有独立发言条目；"
+		txt += "界面不把群体条目拆成个人台词，也不为个人补写立场。\n"
+	var bps := _beats_for_viewpoint(str(vp.get("id", "")))
+	if bps.size() > 0:
+		txt += "\n[b]出现在这些节拍[/b]\n%s\n" % "、".join(bps)
+	txt += "\n[color=#9a8f6f]边界：照片只用于标示“谁在发言”；参会名单与发言依据一律来自 GX 史料与 Beat 数据，照片不作为参会或表态的证据。[/color]"
+	_open_overlay_tex("%s · 人物档案" % display, txt, "portrait", _portrait_tex(pid))
+	if not vp.is_empty():
+		viewed_viewpoints[str(vp.get("id", ""))] = true
+	LearningRecord.log_event("gouba_portrait_viewed", {
+		"person": pid, "viewpoint": str(vp.get("id", "")),
+		"status": str(rec.get("status", "")), "beat": str((beats[current_beat] as Dictionary).get("id", "")),
+		"source": "dialogue_prototype"})
+	_update_status()
+
+func _long_march_label(v: String) -> String:
+	match v:
+		"yes": return "是"
+		"likely": return "可能在长征前后（年代为区间标注）"
+		"no": return "否（其他时期，已标注）"
+	return "不详"
+
+func _beats_for_viewpoint(vid: String) -> Array:
+	var out: Array = []
+	if vid == "":
+		return out
+	for b in beats:
+		var beat := b as Dictionary
+		if vid in (beat.get("who", []) as Array):
+			out.append("%s %s" % [str(beat.get("id", "")), str(beat.get("title", ""))])
+	return out
 
 func _close_overlay() -> void:
 	overlay.visible = false
@@ -1258,6 +1558,20 @@ func _run_prototest() -> void:
 			map_ok = false
 	checks["beat_snapshot_map"] = map_ok
 	checks["figure_cards"] = figure_buttons.size() == 6
+	checks["portraits_6"] = portrait_persons.size() == 6
+	var assets_ok := true
+	for p in portrait_persons + portrait_groups:
+		var prec := p as Dictionary
+		if not ResourceLoader.exists(str(prec.get("asset", ""))):
+			assets_ok = false
+	checks["portrait_assets"] = assets_ok
+	var pmap_ok := true
+	for v in viewpoints:
+		var vid0 := str((v as Dictionary).get("id", ""))
+		var pid0 := _person_for_viewpoint(vid0)
+		if pid0 == "" or _portrait_tex(pid0) == null:
+			pmap_ok = false
+	checks["portrait_map"] = pmap_ok
 	checks["snapshot_map"] = snapshot_map != null
 	checks["default_snapshot"] = current_snapshot_id != ""
 	# 状态连续性：Beat→快照→Beat，快照切换不改变 Beat
@@ -1270,6 +1584,26 @@ func _run_prototest() -> void:
 	set_beat(4)
 	var b3 := current_beat
 	checks["state_continuity"] = b0 == 3 and b1 == b0 and b2 == b0 and b3 == 4
+	# 当前发言者与肖像同步（B4 首位发言者为毛泽东）
+	set_beat(3)
+	var who4: Array = (beats[3] as Dictionary).get("who", [])
+	var expect_pid := _person_for_viewpoint(str(who4[0])) if who4.size() > 0 else ""
+	var expect_name := str(_portrait_by_id(expect_pid).get("display", "")) if expect_pid != "" else ""
+	checks["speaker_sync"] = speaker_person_id == expect_pid \
+		and speaker_name.text == expect_name and center_speaker_label.text.find(expect_name) >= 0
+	# 人物档案：朱德为 1955 年照片，档案必须自己写明年份与“非长征时期”
+	_open_portrait("zhu")
+	var penc_ok := overlay.visible and _overlay_kind == "portrait" and overlay_image.visible \
+		and overlay_text.text.find("1955") >= 0 and overlay_text.text.find("非长征时期") >= 0
+	_close_overlay()
+	checks["portrait_archive"] = penc_ok
+	# 史料依据面板默认收起，展开后可见原文按钮
+	set_beat(0)
+	var ev_closed := not evidence_panel.visible
+	_toggle_evidence_panel()
+	var ev_panel_open := evidence_panel.visible and evidence_row.get_child_count() > 0
+	_toggle_evidence_panel()
+	checks["evidence_panel"] = ev_closed and ev_panel_open and not evidence_panel.visible
 	# 判断记录（仅用于自检，写入 LearningRecord）
 	set_beat(4)
 	_set_pending_stance("oppose")
@@ -1345,6 +1679,14 @@ func _run_shots(dir: String) -> void:
 	await _frames(3)
 	await _shot(dir + "/02_viewpoint_mao.png")
 	_close_overlay()
+	_open_portrait("zhu")
+	await _frames(3)
+	await _shot(dir + "/02b_portrait_zhu_1955.png")
+	_close_overlay()
+	_toggle_evidence_panel()
+	await _frames(3)
+	await _shot(dir + "/02c_evidence_panel_open.png")
+	_toggle_evidence_panel()
 	select_snapshot("dagu_xinchang", true)
 	await _frames(3)
 	await _shot(dir + "/03_snapshot_dagu.png")
@@ -1395,44 +1737,46 @@ func _setup_demo() -> void:
 	_demo_actions = [
 		{"frame": 45, "pos": func() -> Vector2: return _center(step_buttons[3] as Control),
 			"act": func() -> void: set_beat(3)},
-		{"frame": 105, "pos": func() -> Vector2: return _center(figure_buttons["VP-M"] as Control),
-			"act": func() -> void: _show_viewpoint("VP-M")},
-		{"frame": 165, "pos": func() -> Vector2: return _center(overlay_close, Vector2(1185, 170)),
+		{"frame": 105, "pos": func() -> Vector2: return _center(person_tiles["mao"] as Control),
+			"act": func() -> void: _open_portrait("mao")},
+		{"frame": 195, "pos": func() -> Vector2: return _center(overlay_close, Vector2(1185, 170)),
 			"act": func() -> void: _close_overlay()},
-		{"frame": 225, "pos": func() -> Vector2: return _center(location_buttons.get("dagu_xinchang", snapshot_tabs["dagu_xinchang"]) as Control),
+		{"frame": 245, "pos": func() -> Vector2: return _center(evidence_toggle),
+			"act": func() -> void: _toggle_evidence_panel()},
+		{"frame": 305, "pos": func() -> Vector2: return _center(evidence_toggle),
+			"act": func() -> void: _toggle_evidence_panel()},
+		{"frame": 355, "pos": func() -> Vector2: return _center(location_buttons.get("dagu_xinchang", snapshot_tabs["dagu_xinchang"]) as Control),
 			"act": func() -> void: _on_location_link("dagu_xinchang")},
-		{"frame": 285, "pos": func() -> Vector2: return _center(focus_btn),
+		{"frame": 415, "pos": func() -> Vector2: return _center(focus_btn),
 			"act": func() -> void: _set_focus(true)},
-		{"frame": 405, "pos": func() -> Vector2: return Vector2(1520, 36),
+		{"frame": 535, "pos": func() -> Vector2: return Vector2(1520, 36),
 			"act": func() -> void: _set_focus(false)},
-		{"frame": 465, "pos": func() -> Vector2: return _center(step_buttons[4] as Control),
+		{"frame": 595, "pos": func() -> Vector2: return _center(step_buttons[4] as Control),
 			"act": func() -> void: set_beat(4)},
-		{"frame": 525, "pos": func() -> Vector2: return _center(stance_buttons["support"] as Control),
+		{"frame": 655, "pos": func() -> Vector2: return _center(stance_buttons["support"] as Control),
 			"act": func() -> void:
 				_set_pending_stance("support")
 				judgment_edit.text = "支持进攻：新场驻黔军，似可乘遵义战役之余威歼敌（GX-04）。"
 				missing_edit.text = "滇军到达新场的准确时间"},
-		{"frame": 600, "pos": func() -> Vector2: return _center(judgment_submit_btn),
+		{"frame": 730, "pos": func() -> Vector2: return _center(judgment_submit_btn),
 			"act": func() -> void: _submit_judgment()},
-		{"frame": 690, "pos": func() -> Vector2: return _center(step_buttons[8] as Control),
+		{"frame": 820, "pos": func() -> Vector2: return _center(step_buttons[8] as Control),
 			"act": func() -> void: set_beat(8)},
-		{"frame": 735, "pos": func() -> Vector2: return _center(location_buttons.get("lubanchang", snapshot_tabs["lubanchang"]) as Control),
+		{"frame": 865, "pos": func() -> Vector2: return _center(location_buttons.get("lubanchang", snapshot_tabs["lubanchang"]) as Control),
 			"act": func() -> void: _on_location_link("lubanchang")},
-		{"frame": 780, "pos": func() -> Vector2: return _center(location_buttons.get("maotai", snapshot_tabs["maotai"]) as Control),
+		{"frame": 915, "pos": func() -> Vector2: return _center(location_buttons.get("maotai", snapshot_tabs["maotai"]) as Control),
 			"act": func() -> void: _on_location_link("maotai")},
-		{"frame": 825, "pos": func() -> Vector2: return _center(focus_btn),
+		{"frame": 970, "pos": func() -> Vector2: return _center(focus_btn),
 			"act": func() -> void: _set_focus(true)},
-		{"frame": 945, "pos": func() -> Vector2: return Vector2(1520, 36),
+		{"frame": 1090, "pos": func() -> Vector2: return Vector2(1520, 36),
 			"act": func() -> void: _set_focus(false)},
-		{"frame": 1005, "pos": func() -> Vector2: return _center(stance_buttons["oppose"] as Control),
+		{"frame": 1150, "pos": func() -> Vector2: return _center(stance_buttons["oppose"] as Control),
 			"act": func() -> void:
 				_set_pending_stance("oppose")
 				judgment_edit.text = "会后修正：3/11 指令确认滇军鲁旅十二号可到新场，进攻已失时机（GX-07）。"
 				missing_edit.text = "蒋介石在黔全部兵力的合围进度"},
-		{"frame": 1080, "pos": func() -> Vector2: return _center(judgment_submit_btn),
+		{"frame": 1225, "pos": func() -> Vector2: return _center(judgment_submit_btn),
 			"act": func() -> void: _submit_judgment()},
-		{"frame": 1160, "pos": func() -> Vector2: return _center(step_buttons[8] as Control),
-			"act": func() -> void: pass},
 	]
 	_demo_cursor_target = _center(step_buttons[3] as Control)
 
@@ -1460,7 +1804,7 @@ func _process(_delta: float) -> void:
 			var act: Callable = a2.get("act", Callable())
 			if act.is_valid():
 				act.call()
-	if _demo_frame == 1230:
+	if _demo_frame == 1300:
 		get_tree().quit(0)
 
 func _draw_demo_cursor() -> void:
