@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[XR][STARTUP] request=desktop result=desktop xr_active=false code=0
+[XR][STARTUP] runtime=未检测到 ActiveRuntime
+[XR][STARTUP] default_action_map=res://openxr_action_map.tres exists=true
+[XR][STARTUP] interfaces=[{ "id": 0, "name": &"Native mobile" }, { "id": 1, "name": &"OpenXR" }]
+[XR][STARTUP] 桌面模拟回退【模拟，非头显实测】
+[XRSIM] OpenXR initialized=false（false=桌面模拟回退；真机需 --xr-mode on + 运行时）
+[PASS] XRSIM-1 XR节点集：XROrigin3D/XRCamera3D/XRController3D 齐备（OpenXR initialized=false）
+[PASS] XRSIM-2 头部位置与姿态更新（模拟驱动；真机由追踪驱动同一 XRCamera3D）
+[PASS] XRSIM-3 基础指向与选择：射线命中人物→观点覆盖层，节拍进度不丢
+[PASS] XRSIM-4 节拍切换（模拟输入路径）
+[PASS] XRSIM-5 返回：spatial_mode=strategic，Beat(3)与判断数(0)保持
+[XRSIM] 标注：本会话为桌面模拟，未完成 VR 实机验证（无头显/无运行时）
+=== XRSIM 全部通过 ===
+XRSIM_PASS

@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[XR][STARTUP] request=xr-auto result=xr-auto-fallback xr_active=false code=0
+[XR][STARTUP] runtime=未检测到 ActiveRuntime
+[XR][STARTUP] default_action_map=res://openxr_action_map.tres exists=true
+[XR][STARTUP] interfaces=[{ "id": 0, "name": &"Native mobile" }, { "id": 1, "name": &"OpenXR" }]
+[XR][STARTUP] 桌面模拟回退【模拟，非头显实测】
+[XRSTARTUP] request=xr-auto result=xr-auto-fallback xr_active=false
+[XRSTARTUP] action_map profiles=["/interaction_profiles/khr/generic_controller", "/interaction_profiles/oculus/touch_controller", "/interaction_profiles/bytedance/pico4_controller", "/interaction_profiles/ext/hand_interaction_ext"]
+[XRSTARTUP] action_map hands_ok=true actions_ok=true
+[XRSTARTUP] checks={ "action_map": true, "default_action_map_setting": true, "rig": true, "focus_guard": true, "resume_debounce": true }
+XRSTARTUP_PASS
+[XRSTARTUP] wrote E:/ZCODE/work/V11_xr_startup/startup_matrix_xr-auto_fallback.json
