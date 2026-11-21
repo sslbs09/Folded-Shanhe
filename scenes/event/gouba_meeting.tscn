@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://v09goubameet01"]
+
+[ext_resource type="Script" path="res://scripts/event/gouba_meeting.gd" id="1"]
+
+[node name="GoubaMeeting" type="Node3D"]
+script = ExtResource("1")

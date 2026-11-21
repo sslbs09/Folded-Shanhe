@@ -1,0 +1,232 @@
+{
+ "schema_version": "0.1-candidate",
+ "purpose": "V09 统一地点索引：历史地名/现代地名/坐标/来源/精度/核验状态/关联事件/所属地形区域。审定候选——坐标与地名对应经 OSM/Nominatim+权威文献交叉核对，权威审图核准仍待教师端。",
+ "regions": {
+  "global": {
+   "bbox": [
+    104.6,
+    26.8,
+    107.3,
+    29.0
+   ],
+   "zoom": 10,
+   "note": "全域低精度底图（72瓦片）"
+  },
+  "core": {
+   "bbox": [
+    105.85,
+    27.65,
+    106.45,
+    28.35
+   ],
+   "zoom": 12,
+   "note": "V08 渡口核心区高精度块（80瓦片，已缓存）"
+  },
+  "zunyi_gouba": {
+   "bbox": [
+    106.3,
+    27.35,
+    107.1,
+    27.9
+   ],
+   "zoom": 12,
+   "note": "遵义—苟坝—鲁班场高精度块（80瓦片，按需载入）"
+  }
+ },
+ "locations": [
+  {
+   "location_id": "gouba",
+   "historical_name": "苟坝（新房子）",
+   "modern_name": "遵义市播州区枫香镇苟坝村",
+   "longitude": 106.5649,
+   "latitude": 27.6524,
+   "source": "OSM museum 节点（Nominatim 2026-11-21）+ GX-01 会议地点文献",
+   "precision": "建筑级",
+   "verification_status": "OSM可追溯-审图待核",
+   "related_event_ids": [
+    "O2",
+    "O3",
+    "O4",
+    "O5",
+    "M-GOUBA"
+   ],
+   "region": "zunyi_gouba",
+   "meeting_id": "gouba"
+  },
+  {
+   "location_id": "zunyi_site",
+   "historical_name": "遵义会议会址",
+   "modern_name": "遵义市红花岗区会址路",
+   "longitude": 106.9161,
+   "latitude": 27.6915,
+   "source": "OSM building（Nominatim 2026-11-21）",
+   "precision": "建筑级",
+   "verification_status": "OSM可追溯-审图待核",
+   "related_event_ids": [
+    "Z1"
+   ],
+   "region": "zunyi_gouba"
+  },
+  {
+   "location_id": "dagu_xinchang",
+   "historical_name": "打鼓新场",
+   "modern_name": "毕节市金沙县县城（鼓场街道）",
+   "longitude": 106.2167,
+   "latitude": 27.4625,
+   "source": "Nominatim 城镇点 + GX-15 地名对应（中纪委文：今金沙县城）",
+   "precision": "城镇级",
+   "verification_status": "地名对应已核-审图待核",
+   "related_event_ids": [
+    "O1",
+    "K2"
+   ],
+   "region": "global_only"
+  },
+  {
+   "location_id": "lubanchang",
+   "historical_name": "鲁班场",
+   "modern_name": "仁怀市鲁班街道",
+   "longitude": 106.3108,
+   "latitude": 27.7247,
+   "source": "Nominatim neighbourhood + GX-03/GX-13",
+   "precision": "街道级",
+   "verification_status": "OSM可追溯-审图待核",
+   "related_event_ids": [
+    "K1",
+    "O7",
+    "K3"
+   ],
+   "region": "core"
+  },
+  {
+   "location_id": "tanchang",
+   "historical_name": "坛厂",
+   "modern_name": "仁怀市坛厂街道",
+   "longitude": 106.38,
+   "latitude": 27.75,
+   "source": "GX-03 提及地名，坐标未独立核准",
+   "precision": "区域级推定",
+   "verification_status": "推定待核",
+   "related_event_ids": [
+    "K1"
+   ],
+   "region": "core"
+  },
+  {
+   "location_id": "pingzheng_ganxi",
+   "historical_name": "平正、干溪一线",
+   "modern_name": "播州区平正仡佬族乡一带",
+   "longitude": 106.62,
+   "latitude": 27.55,
+   "source": "GX-04 提及地名（平正、干溪一线），坐标为区域推定",
+   "precision": "区域级推定",
+   "verification_status": "推定待核",
+   "related_event_ids": [
+    "O1"
+   ],
+   "region": "zunyi_gouba"
+  },
+  {
+   "location_id": "maotai",
+   "historical_name": "茅台",
+   "modern_name": "仁怀市茅台镇",
+   "longitude": 106.3717,
+   "latitude": 27.8547,
+   "source": "V08 标定（OSM+DEM交叉验证）",
+   "precision": "镇级-河道互验",
+   "verification_status": "OSM可追溯-审图待核",
+   "related_event_ids": [
+    "O8",
+    "C3"
+   ],
+   "region": "core"
+  },
+  {
+   "location_id": "tucheng",
+   "historical_name": "土城",
+   "modern_name": "习水县土城镇",
+   "longitude": 106.0026,
+   "latitude": 28.2764,
+   "source": "V08 标定",
+   "precision": "镇级-河道互验",
+   "verification_status": "OSM可追溯-审图待核",
+   "related_event_ids": [
+    "C1"
+   ],
+   "region": "core"
+  },
+  {
+   "location_id": "erlangtan",
+   "historical_name": "二郎滩",
+   "modern_name": "古蔺县二郎镇",
+   "longitude": 106.1709,
+   "latitude": 28.1488,
+   "source": "V08 标定",
+   "precision": "镇级-河道互验",
+   "verification_status": "OSM可追溯-审图待核",
+   "related_event_ids": [
+    "C2",
+    "C4"
+   ],
+   "region": "core"
+  },
+  {
+   "location_id": "taipingdu",
+   "historical_name": "太平渡",
+   "modern_name": "古蔺县太平镇",
+   "longitude": 106.0373,
+   "latitude": 28.1392,
+   "source": "V08 标定",
+   "precision": "镇级-河道互验",
+   "verification_status": "OSM可追溯-审图待核",
+   "related_event_ids": [
+    "C2",
+    "C4"
+   ],
+   "region": "core"
+  },
+  {
+   "location_id": "jiuxikou",
+   "historical_name": "九溪口",
+   "modern_name": "古蔺县二郎镇境（沿河）",
+   "longitude": 106.0905,
+   "latitude": 28.1658,
+   "source": "V08 推定（沿河道二郎滩下游≈2km，无独立核准）",
+   "precision": "推定",
+   "verification_status": "推定待核",
+   "related_event_ids": [
+    "C4"
+   ],
+   "region": "core"
+  },
+  {
+   "location_id": "zhaxi",
+   "historical_name": "扎西（威信）",
+   "modern_name": "昭通市威信县扎西镇",
+   "longitude": 105.0487,
+   "latitude": 27.8463,
+   "source": "Nominatim 城镇设施点簇",
+   "precision": "城镇级",
+   "verification_status": "OSM可追溯-审图待核",
+   "related_event_ids": [
+    "Z2"
+   ],
+   "region": "global_only"
+  },
+  {
+   "location_id": "wujiang_crossings",
+   "historical_name": "乌江渡口（江口/大塘/梯子岩）",
+   "modern_name": "贵阳—遵义间乌江镇一带",
+   "longitude": 106.784,
+   "latitude": 27.3119,
+   "source": "Nominatim 乌江镇 + 四渡赤水纪念馆文（3/31 南渡乌江渡口名）",
+   "precision": "区域级推定",
+   "verification_status": "推定待核",
+   "related_event_ids": [
+    "W1"
+   ],
+   "region": "global_only"
+  }
+ ],
+ "event_id_note": "O/K=ops_v09.json 双方行动；C=V08四渡事件；Z/W=预留（遵义/扎西/乌江场景未实现）；M-GOUBA=苟坝会议场景入口"
+}

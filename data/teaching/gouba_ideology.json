@@ -1,0 +1,30 @@
+{
+ "schema_version": "0.1-candidate",
+ "purpose": "苟坝会议×高职思政课程关联（可配置数据层，供教师端调用/增删改）。开发者候选明确标注，不冒充教材原文。核对依据见 E:\\ZCODE\\work\\V09_evidence\\ideology_mapping.md",
+ "textbooks": [
+  {"name": "毛泽东思想和中国特色社会主义理论体系概论（2023年版）", "isbn": "978-7-04-059903-9",
+   "toc_source": "高教社官方选书平台 xuanshu.hep.com.cn（目录级核实）",
+   "related_chapters": [
+    {"chapter": "第一章", "section": "第二节 毛泽东思想的主要内容和活的灵魂", "sub": "二、毛泽东思想活的灵魂（实事求是、群众路线、独立自主）",
+     "gouba_link": "developer_candidate", "note": "正文表述待人工核对纸质教材"}
+   ]}
+ ],
+ "mappings": [
+  {"id": "I1", "theme": "实事求是", "textbook_anchor": "毛概2023 第一章第二节·毛泽东思想活的灵魂",
+   "gouba_case": "决策依据是战场实际（行程/滇军动向/川军侧击）而非求战情绪（GX-10 转述 + GX-07 指令依据）",
+   "grade": "developer_candidate", "authoritative_ref": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"},
+  {"id": "I2", "theme": "民主讨论/民主集中制实践", "textbook_anchor": "毛概2023 全书目录无以民主集中制命名的章节——关联按权威文章处理",
+   "gouba_case": "表决→深夜再议→一致同意放弃：一个民主集中的决策修正过程（GX-05/GX-06/GX-08）",
+   "grade": "authoritative_article", "authoritative_ref": "同上（'坚持民主集中制原则下，注重倾听不同声音'为该文原文）"},
+  {"id": "I3", "theme": "坚持真理、修正错误（决策修正）", "textbook_anchor": "权威党史文章（《论苟坝会议的特殊贡献和特殊启示》2021，检索摘要级待核）",
+   "gouba_case": "3/11《关于我军不进攻新场的指令》即对既定计划的正式修正（GX-07）",
+   "grade": "authoritative_article", "authoritative_ref": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"},
+  {"id": "I4", "theme": "调查研究/具体问题具体分析", "textbook_anchor": "毛概2023（活灵魂方法论，正文待核）",
+   "gouba_case": "军委掌握周浑元部动向并据以修正计划（GX-03/GX-07）",
+   "grade": "developer_candidate", "authoritative_ref": "https://cpc.people.com.cn/n1/2026/1107/c443712-40829632.html"},
+  {"id": "I5", "theme": "理想信念", "textbook_anchor": "《思想道德与法治》2023 第二章（待官方页核实）",
+   "gouba_case": "毛泽东以政治生命抗争坚持己见（GX-05/GX-11）",
+   "grade": "developer_candidate", "authoritative_ref": ""}
+ ],
+ "usage_note": "教师端可增删改 mappings；grade=developer_candidate 的条目展示时必须带'开发者候选'标识"
+}

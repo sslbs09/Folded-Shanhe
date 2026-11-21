@@ -1,0 +1,365 @@
+{
+ "schema_version": "0.1-candidate",
+ "purpose": "V09 双方行动时间轴样板：1935年3月10日—3月17日（苟坝会议至三渡赤水）。审定候选。每项含事件ID/时间/部队/位置/来源/确定性/视角可见性。",
+ "honesty": {
+  "positions": "不得虚构逐小时部队位置：用时间区间+区域带+示意线；鲁班场战斗兵力伤亡为后世概括",
+  "visibility": "visible_to 表示'该角色当时可知'；analyst=后世复盘（需后世资料确认的项标注 needs_later_evidence=true）",
+  "intel": "红军对国民党军部署的获知方式（侦察/二局）为后世研究概括，条目内显式标注"
+ },
+ "time_window": {
+  "start": "1935-03-08",
+  "end": "1935-03-18",
+  "sample_focus": "1935-03-10 ~ 1935-03-17"
+ },
+ "roles": [
+  "commander",
+  "soldier",
+  "kmt",
+  "analyst"
+ ],
+ "sides": {
+  "red": {
+   "label": "中央红军",
+   "color": "red_cinnabar"
+  },
+  "kmt": {
+   "label": "国民党军",
+   "color": "blue_grey"
+  }
+ },
+ "actions": [
+  {
+   "id": "K0",
+   "side": "kmt",
+   "date_label": "1935年3月上旬",
+   "time_sort": 3.0,
+   "title": "遵义战役后态势",
+   "unit": "国民党军各纵队",
+   "location": "遵义以西至赤水河",
+   "text": "红军遵义战役重创中央军两个师、黔军8个团后，蒋介石各纵队重新逼近。周浑元纵队进至仁怀鲁班场一带。",
+   "ref": "S02；GX-01/GX-03",
+   "certainty": "可靠（党史概括）",
+   "visible_to": [
+    "kmt",
+    "commander",
+    "analyst"
+   ],
+   "needs_later_evidence": true
+  },
+  {
+   "id": "K1",
+   "side": "kmt",
+   "date_label": "3月上旬",
+   "time_sort": 3.5,
+   "title": "周浑元纵队鲁班场—坛厂构筑碉堡",
+   "unit": "周浑元纵队（中央军）",
+   "location": "lubanchang",
+   "text": "国民党中央军周浑元纵队经由毕节、大方开到仁怀县鲁班、坛厂一带构筑碉堡，坚守不出。",
+   "ref": "GX-03（福建党史月刊，原文引述）",
+   "certainty": "可靠（原文引述）",
+   "visible_to": [
+    "kmt",
+    "commander",
+    "analyst"
+   ],
+   "intel_note": "红军对周部动向的获知渠道（侦察/二局破译）为后世研究概括，未逐字核实"
+  },
+  {
+   "id": "K2",
+   "side": "kmt",
+   "date_label": "3月11日（随军委指令可知）",
+   "time_sort": 11.1,
+   "title": "黔军驻打鼓新场；滇军鲁旅已到黔西",
+   "unit": "黔军（王家烈残部）；滇军鲁旅",
+   "location": "dagu_xinchang",
+   "text": "打鼓新场驻扎黔军（林聂建议电：'歼灭驻扎在那里的黔军'）；3月11日军委指令载'滇军鲁旅已到黔西，十二号可到新场'。",
+   "ref": "GX-04/GX-07（原文引述）",
+   "certainty": "可靠",
+   "visible_to": [
+    "kmt",
+    "commander",
+    "analyst"
+   ],
+   "intel_note": "红军经军委指令文本可知滇军动向——指令原文即情报载体"
+  },
+  {
+   "id": "O1",
+   "side": "red",
+   "date_label": "3月10日1时",
+   "time_sort": 10.05,
+   "title": "林彪聂荣臻建议进攻打鼓新场",
+   "unit": "红一军团",
+   "location": "pingzheng_ganxi",
+   "text": "在平正、干溪一线活动的红一军团急电中央，建议进攻打鼓新场、歼灭驻扎黔军；建议电引句：'关于目前行动，建议野战军应向打鼓新场、三重堰前进，消灭西安寨、新场、三重堰之敌'。",
+   "ref": "GX-04",
+   "certainty": "可靠（原文引述）",
+   "visible_to": [
+    "commander",
+    "analyst"
+   ]
+  },
+  {
+   "id": "O2",
+   "side": "red",
+   "date_label": "3月10日天亮后",
+   "time_sort": 10.3,
+   "title": "苟坝会议开始：20余人争论'打'与'不打'",
+   "unit": "中共中央政治局（张闻天主持，周毛朱王等20多人）",
+   "location": "gouba",
+   "text": "会议开了整整一天，争论很激烈。在遵义战役大捷鼓舞下与会者多赞同进攻，只有毛泽东一人不同意。",
+   "ref": "GX-01/GX-05",
+   "certainty": "可靠（原文引述）",
+   "visible_to": [
+    "commander",
+    "analyst"
+   ]
+  },
+  {
+   "id": "O3",
+   "side": "red",
+   "date_label": "3月10日夜",
+   "time_sort": 10.8,
+   "title": "表决免职与深夜马灯",
+   "unit": "毛泽东；周恩来；朱德",
+   "location": "gouba",
+   "text": "民主表决通过进攻意见、毛泽东前敌政委职务被表决掉；深夜毛泽东提马灯沿田间小道找周恩来力陈己见，两人再去说服朱德。",
+   "ref": "GX-05/GX-06/GX-11",
+   "certainty": "可靠（夜访细节为回忆性叙述）",
+   "visible_to": [
+    "commander",
+    "analyst"
+   ],
+   "note": "马灯细节属回忆性叙述，不虚构对话"
+  },
+  {
+   "id": "O4",
+   "side": "red",
+   "date_label": "3月11日凌晨1时半",
+   "time_sort": 11.1,
+   "title": "朱德名义下达《关于我军不进攻新场的指令》",
+   "unit": "中革军委",
+   "location": "gouba/全军",
+   "text": "指令引文：'滇军鲁旅已到黔西，十二号可到新场，安龚两旅则跟进。依此，我主力进攻新场已失时机……'进攻计划正式取消。",
+   "ref": "GX-07",
+   "certainty": "可靠（原文引述）",
+   "visible_to": [
+    "commander",
+    "soldier",
+    "analyst"
+   ]
+  },
+  {
+   "id": "O5",
+   "side": "red",
+   "date_label": "3月12日",
+   "time_sort": 12.2,
+   "title": "成立三人军事小组（毛泽东、周恩来、王稼祥）",
+   "unit": "中共中央政治局",
+   "location": "gouba",
+   "text": "张闻天在苟坝'新房子'主持政治局会议，一致通过由毛泽东、周恩来、王稼祥组成三人小组（新'三人团'），全权指挥红军军事行动。",
+   "ref": "GX-08",
+   "certainty": "可靠（原文引述）",
+   "visible_to": [
+    "commander",
+    "analyst"
+   ]
+  },
+  {
+   "id": "O6",
+   "side": "red",
+   "date_label": "3月10日21时",
+   "time_sort": 10.9,
+   "title": "军委电令主力集中平家寨、枫香坝、花苗田地域",
+   "unit": "红军主力",
+   "location": "gouba",
+   "text": "3月10日21时军委电令部队集中（学习时报文载）；集中地域为区域带表示，不作逐点位置。",
+   "ref": "GX-07（同页）",
+   "certainty": "可靠（电令时间）；集中地域为区域带",
+   "visible_to": [
+    "commander",
+    "soldier",
+    "analyst"
+   ]
+  },
+  {
+   "id": "O7",
+   "side": "red",
+   "date_label": "3月14日夜—15日",
+   "time_sort": 15.4,
+   "title": "鲁班场战斗（进攻未克）",
+   "unit": "红军主力 vs 周浑元纵队",
+   "location": "lubanchang",
+   "text": "3月14日夜军委发出'坚决消灭鲁班场之敌'命令，15日总攻；周部退守工事坚守，红军未克、撤出战斗（伤亡约1500人为后世概括）。",
+   "ref": "GX-13（四渡赤水纪念馆，后世战史概括）",
+   "certainty": "时间可靠；战斗细节为后世概括",
+   "visible_to": [
+    "commander",
+    "soldier",
+    "kmt",
+    "analyst"
+   ]
+  },
+  {
+   "id": "O8",
+   "side": "red",
+   "date_label": "3月16日—17日",
+   "time_sort": 16.5,
+   "title": "进占茅台、三渡赤水",
+   "unit": "中央红军",
+   "location": "maotai",
+   "text": "红军撤出鲁班场后3月16日进占茅台，16—17日由茅台及其附近西渡赤水，摆出北渡长江姿态。",
+   "ref": "GX-12；S01",
+   "certainty": "可靠（党史年表事实）；行军路线为示意",
+   "visible_to": [
+    "commander",
+    "soldier",
+    "kmt",
+    "analyst"
+   ]
+  },
+  {
+   "id": "K3",
+   "side": "kmt",
+   "date_label": "3月15日—16日",
+   "time_sort": 15.9,
+   "title": "周浑元纵队坚守鲁班场工事",
+   "unit": "周浑元纵队",
+   "location": "lubanchang",
+   "text": "周部接受遵义教训退守碉堡工事坚守不出，敌十三师4个团由三元洞增援（后世战史概括）。",
+   "ref": "GX-13",
+   "certainty": "后世概括",
+   "visible_to": [
+    "kmt",
+    "commander",
+    "analyst"
+   ]
+  }
+ ],
+ "schematic_routes": [
+  {
+   "id": "SR1",
+   "side": "red",
+   "event": "O6",
+   "type": "区域带",
+   "points": [
+    [
+     106.5649,
+     27.6524
+    ],
+    [
+     106.52,
+     27.62
+    ],
+    [
+     106.47,
+     27.6
+    ]
+   ],
+   "note": "3/10晚主力向平家寨—枫香坝—花苗田地域集中（区域带示意）",
+   "certainty": "示意"
+  },
+  {
+   "id": "SR2",
+   "side": "red",
+   "event": "O7",
+   "type": "示意线",
+   "points": [
+    [
+     106.47,
+     27.6
+    ],
+    [
+     106.4,
+     27.66
+    ],
+    [
+     106.3108,
+     27.7247
+    ]
+   ],
+   "note": "3/15 鲁班场进攻方向（示意）",
+   "certainty": "示意"
+  },
+  {
+   "id": "SR3",
+   "side": "red",
+   "event": "O8",
+   "type": "示意线",
+   "points": [
+    [
+     106.3108,
+     27.7247
+    ],
+    [
+     106.36,
+     27.79
+    ],
+    [
+     106.3717,
+     27.8547
+    ]
+   ],
+   "note": "3/16 撤鲁班场→茅台（示意）",
+   "certainty": "示意"
+  },
+  {
+   "id": "SR4",
+   "side": "kmt",
+   "event": "K2",
+   "type": "示意线",
+   "points": [
+    [
+     106.05,
+     27.45
+    ],
+    [
+     106.15,
+     27.455
+    ],
+    [
+     106.2167,
+     27.4625
+    ]
+   ],
+   "note": "滇军鲁旅 黔西→新场 方向（指令原文载'十二号可到新场'，示意）",
+   "certainty": "示意"
+  },
+  {
+   "id": "SR5",
+   "side": "kmt",
+   "event": "K3",
+   "type": "示意线",
+   "points": [
+    [
+     106.35,
+     27.71
+    ],
+    [
+     106.33,
+     27.72
+    ],
+    [
+     106.3108,
+     27.7247
+    ]
+   ],
+   "note": "敌十三师三元洞→鲁班场增援方向（后世概括，示意）",
+   "certainty": "示意"
+  }
+ ],
+ "sample_window": {
+  "event_ids": [
+   "O1",
+   "O2",
+   "O3",
+   "O4",
+   "O5",
+   "O6",
+   "O7",
+   "O8",
+   "K1",
+   "K2",
+   "K3"
+  ]
+ }
+}

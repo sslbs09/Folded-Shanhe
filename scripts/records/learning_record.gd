@@ -137,6 +137,7 @@ func export_learning_result() -> String:
 		"discussion_questions": tf.get("stage3_discussion", {}).get("questions", []),
 		"rubric": tf.get("rubric", {}).get("items", []),
 		"perspective_walkthrough": build_perspective_walkthrough(),
+		"gouba_walkthrough": build_gouba_walkthrough(),
 		"integrity_note": "开放题仅记录回答原文与引用标记，系统不采用大模型自动判定思想认同程度；" +
 			"不虚构课堂使用规模与学习提升比例；未经正式课程部署证据不得作相关宣称。",
 		"summary": get_summary(),
@@ -187,6 +188,37 @@ func build_perspective_walkthrough() -> Dictionary:
 		"reflections": reflections,
 		"reflection_count": reflections.size(),
 		"field_note": "V07 多视角推演独立字段；V05 四项成果定义保持不变",
+	}
+
+## V09 苟坝会议走查（追加式独立字段，不改 V05/V07 定义）：阶段浏览/观点查看/史料查看/判断提交/复盘。
+func build_gouba_walkthrough() -> Dictionary:
+	var stages := {}
+	var viewpoints := {}
+	var sources := {}
+	var judgment := {}
+	var review := {}
+	for e in _events:
+		var p: Dictionary = e.get("payload", {})
+		match str(e.get("type", "")):
+			"gouba_stage_viewed":
+				stages[str(p.get("stage", ""))] = true
+			"gouba_viewpoint_viewed":
+				viewpoints[str(p.get("viewpoint", ""))] = true
+			"gouba_source_viewed":
+				sources[str(p.get("source", ""))] = true
+			"gouba_judgment":
+				judgment = {"text": str(p.get("text", "")), "chars": int(p.get("chars", 0)),
+					"refs_cited": p.get("refs_cited", [])}
+			"gouba_review":
+				review = {"text": str(p.get("text", "")), "chars": int(p.get("chars", 0)),
+					"refs_cited": p.get("refs_cited", [])}
+	return {
+		"stages_viewed": stages.keys(),
+		"viewpoints_viewed": viewpoints.keys(),
+		"sources_viewed": sources.keys(),
+		"judgment": judgment,
+		"review": review,
+		"field_note": "V09 苟坝会议独立字段；V05 四项成果定义与 V07 perspective_walkthrough 均保持不变",
 	}
 
 ## 落盘为 JSON 文件；同时维护 latest.json 便于教师端直接读取

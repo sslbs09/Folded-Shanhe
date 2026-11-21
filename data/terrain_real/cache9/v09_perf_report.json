@@ -1,0 +1,15 @@
+{
+ "actions_ms": 4,
+ "cold_ms": 397,
+ "core_load_ms": 226,
+ "data_ms": 94,
+ "fps_avg": 53.6174496644295,
+ "fps_min_sampled": 1.0,
+ "global_terrain_ms": 189,
+ "markers_ms": 69,
+ "meeting_enter_ms": 88,
+ "mem_after_regions_mb": 109.300065040588,
+ "mem_end_mb": 120.780837059021,
+ "render_mem_mb": 0.0,
+ "zg_load_ms": 176
+}
