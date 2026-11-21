@@ -1,0 +1,104 @@
+{
+ "control_point_audit": [
+  {
+   "id": "maotai",
+   "offset_km": 4.12644652396952,
+   "point_elev_m": 1104.0,
+   "valley_min_m": 411.0
+  },
+  {
+   "id": "erlangtan",
+   "offset_km": 4.08131255166147,
+   "point_elev_m": 1001.0,
+   "valley_min_m": 726.0
+  },
+  {
+   "id": "taipingdu",
+   "offset_km": 3.49115063859337,
+   "point_elev_m": 566.0,
+   "valley_min_m": 307.0
+  },
+  {
+   "id": "jiuxikou",
+   "offset_km": 3.07901009334785,
+   "point_elev_m": 1063.0,
+   "valley_min_m": 641.0
+  },
+  {
+   "id": "tucheng",
+   "offset_km": 4.15637564893172,
+   "point_elev_m": 841.0,
+   "valley_min_m": 426.0
+  }
+ ],
+ "dem_size": [
+  2048,
+  2560
+ ],
+ "elevation_audit": {
+  "bands_S_to_N": [
+   {
+    "max": 1681.0,
+    "mean": 1057.85761107504,
+    "min": 256.0
+   },
+   {
+    "max": 1736.0,
+    "mean": 828.209760725498,
+    "min": 285.0
+   },
+   {
+    "max": 1529.0,
+    "mean": 950.432156644762,
+    "min": 354.0
+   },
+   {
+    "max": 1640.0,
+    "mean": 1017.06112861261,
+    "min": 393.0
+   },
+   {
+    "max": 1624.0,
+    "mean": 969.719890702516,
+    "min": 425.0
+   }
+  ],
+  "full_res_max_m": 1736.0,
+  "full_res_mean_m": 964.656109552085,
+  "full_res_min_m": 256.0,
+  "tile_seam_check": {
+   "max_jump_m_at_seam": 46.0,
+   "rows_at_tile_boundary": 18
+  }
+ },
+ "godot": "4.7.2-stable (official)",
+ "ok": true,
+ "save_dem_png_ms": 1015,
+ "save_mesh_err": 0,
+ "save_mesh_ms": 11,
+ "texture_size": [
+  2048,
+  2560
+ ],
+ "tiles_expected": 80,
+ "tiles_loaded": 80,
+ "timings": {
+  "audit_pass": 974,
+  "bake_albedo": 6868,
+  "bake_normal": 18347,
+  "build_mesh_arrays": 22958,
+  "control_point_audit": 2006,
+  "geo_setup": 0,
+  "tile_load_stitch": 88
+ },
+ "winding_probe": {
+  "new": {
+   "up_normals": 0,
+   "vertices": 6
+  },
+  "old": {
+   "up_normals": 6,
+   "vertices": 6
+  }
+ }
+}

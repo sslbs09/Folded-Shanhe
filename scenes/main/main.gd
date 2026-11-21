@@ -825,6 +825,74 @@ func _run_autotest() -> void:
 	if not adj_ok:
 		fails.append("B11 相邻渡口命中测试失败")
 
+	# B10 指向一致性（1.1 要求的独立测试）：准星正对某渡口 → update_hover 返回的
+	# 就是该渡口（此前 B11 只断言"不落空"；且其打印"A→taipingdu"已暴露
+	# "指向二郎滩却悬停太平渡"的真实缺陷——intersect_ray 物理最近命中 ≠ 指向目标）。
+	var cam10: Camera3D = desktop.camera
+	var point_ok := true
+	var point_detail := ""
+	var cam_save: Transform3D = cam10.global_transform
+	for pid in viewer.markers:
+		var mk := viewer.markers.get(pid) as Node3D
+		if mk == null:
+			continue
+		var mp: Vector3 = mk.global_position + Vector3(0, 0.03, 0)   # 与命中球心一致
+		var dir: Vector3 = (mp - cam10.global_position).normalized()
+		# 相机移到距标记 2m 处（默认悬停射程 3.4m 内），准星正对标记
+		cam10.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), mp - dir * 2.0)
+		interact_sys.update_hover(cam10, 3.4)
+		var got := ""
+		if interact_sys.hovered != null:
+			var hp := (interact_sys.hovered as Node).get_parent()
+			if hp != null and (hp as Node).name.begins_with("Marker_"):
+				got = (hp as Node).name.substr(7)
+		if got != str(pid):
+			point_ok = false
+			point_detail += " %s→%s" % [str(pid), got]
+	cam10.global_transform = cam_save
+	if point_ok:
+		print("[PASS] B10 指向一致性：准星正对渡口 → update_hover 返回该渡口（%d/%d，含投影重叠情形）" % [
+			viewer.markers.size(), viewer.markers.size()])
+	else:
+		fails.append("B10 指向一致性失败：" + point_detail)
+
+	# B12 V08 战役地图（真实地理）：缓存冷启动 + 屏幕空间指向一致性 + 河流层
+	var map_scene: Node3D = (load("res://scenes/map/battle_map.tscn") as PackedScene).instantiate()
+	add_child(map_scene)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var b12_ok := true
+	var b12_detail := ""
+	var map_load: Dictionary = map_scene.get("load_ms")
+	var total_ms: int = map_load.get("total", 999999)
+	if total_ms >= 10000:
+		b12_ok = false
+		b12_detail += " 冷启动%dms" % total_ms
+	var mcross: Dictionary = map_scene.get("crossings")
+	var mcam: Camera3D = map_scene.get("cam")
+	if mcross.size() < 4:
+		b12_ok = false
+		b12_detail += " 渡口%d<4" % mcross.size()
+	else:
+		for cid in mcross:
+			var node := mcross.get(cid) as Node3D
+			var sp: Vector2 = mcam.unproject_position(node.global_position + Vector3(0, 0.3, 0))
+			var got2: String = map_scene.call("pick_crossing", sp)
+			if got2 != str(cid):
+				b12_ok = false
+				b12_detail += " %s→%s" % [str(cid), got2]
+	var mlayers: Dictionary = map_scene.get("layers")
+	var riv: Node3D = mlayers.get("river")
+	if riv == null or not riv.visible:
+		b12_ok = false
+		b12_detail += " 河流层不可见"
+	map_scene.queue_free()
+	await get_tree().process_frame
+	if b12_ok:
+		print("[PASS] B12 V08 战役地图：缓存冷启动 %d ms（<10s）+ 真实地理指向一致（%d 渡口）+ 河流层可见" % [total_ms, mcross.size()])
+	else:
+		fails.append("B12 V08 地图校验失败：" + b12_detail)
+
 	print("=== 自动验收结束：%s ===" % ("全部通过" if fails.is_empty() else "存在失败"))
 	for x in fails:
 		print("[FAIL] ", x)

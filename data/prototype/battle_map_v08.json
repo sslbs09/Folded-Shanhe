@@ -1,0 +1,271 @@
+{
+ "schema_version": "0.1-candidate",
+ "purpose": "V08-M 战役地图数据：渡口、地名、四渡事件与时间轴。审定候选——未经思政教师/史实审定，不进 main。",
+ "honesty": {
+  "crossing_points": "渡口坐标为乡镇级近似（S05 审图示意图+公开地图参照），待权威审图核准；林滩无核准坐标，显式待核不放置",
+  "routes": "仅有渡河点可精确显示；两渡口之间的行军路线无逐点史料，一律用示意线段并显式标注，不伪装成准确轨迹",
+  "river": "赤水河河道线为 OpenStreetMap waterway 数据（可追溯）；获取失败时用 DEM 谷底线并显式标注，均非官方水文岸线",
+  "terrain": "真实 DEM（AWS Terrain Tiles），不含 1935 年道路、植被与聚落"
+ },
+ "attribution": {
+  "terrain": "Terrain data: AWS Terrain Tiles (Mapzen terrarium) — 见 chishui_dem_meta.json；源数据含 Copernicus DEM、SRTM 等（tilezen/joerd attribution）",
+  "river": "河道线：© OpenStreetMap contributors (ODbL)",
+  "reviewed_map_ref": "S05 中央红军四渡赤水河与南渡乌江示意图（审图号 GS(2021)3573）"
+ },
+ "places": [
+  {
+   "id": "maotai",
+   "name": "茅台",
+   "lon": 106.3717,
+   "lat": 27.8547,
+   "grade": "primary_published",
+   "ref": "Nominatim/OSM + S05；见 chishui_dem_meta.json calibration_v08",
+   "certainty": "OSM 可追溯坐标 + DEM 交叉验证，权威审图待核",
+   "review_status": "审定候选"
+  },
+  {
+   "id": "tucheng",
+   "name": "土城",
+   "lon": 106.0026,
+   "lat": 28.2764,
+   "grade": "primary_published",
+   "ref": "Nominatim/OSM + S05；见 chishui_dem_meta.json calibration_v08",
+   "certainty": "OSM 可追溯坐标 + DEM 交叉验证，权威审图待核",
+   "review_status": "审定候选"
+  },
+  {
+   "id": "erlangtan",
+   "name": "二郎滩",
+   "lon": 106.1709,
+   "lat": 28.1488,
+   "grade": "primary_published",
+   "ref": "Nominatim/OSM + S05；见 chishui_dem_meta.json calibration_v08",
+   "certainty": "OSM 可追溯坐标 + DEM 交叉验证，权威审图待核",
+   "review_status": "审定候选"
+  },
+  {
+   "id": "taipingdu",
+   "name": "太平渡",
+   "lon": 106.0373,
+   "lat": 28.1392,
+   "grade": "primary_published",
+   "ref": "Nominatim/OSM + S05；见 chishui_dem_meta.json calibration_v08",
+   "certainty": "OSM 可追溯坐标 + DEM 交叉验证，权威审图待核",
+   "review_status": "审定候选"
+  },
+  {
+   "id": "jiuxikou",
+   "name": "九溪口",
+   "lon": 106.0904755,
+   "lat": 28.1657892,
+   "grade": "memorial",
+   "ref": "S04；坐标沿 OSM 河道线推定",
+   "certainty": "推定（沿河道二郎滩下游约2km，无独立核准坐标）",
+   "review_status": "审定候选"
+  },
+  {
+   "id": "yuanhou",
+   "name": "元厚",
+   "lon": 106.006,
+   "lat": 28.416,
+   "grade": "primary_published",
+   "ref": "S05；注意：位于当前 DEM 覆盖范围以北 0.07°",
+   "certainty": "在 DEM 范围外-仅列表不放置标记",
+   "review_status": "审定候选"
+  }
+ ],
+ "events": [
+  {
+   "id": "C1",
+   "order": 1,
+   "date_label": "1935年1月29日",
+   "title": "一渡赤水",
+   "crossings": [
+    "tucheng"
+   ],
+   "crossing_also": [
+    "元厚（DEM范围外，仅注记）"
+   ],
+   "route_note": "渡河西进川南（叙永、古蔺方向）——行军路线无逐点史料，示意表示",
+   "ref": "中央党史年表（一渡时间）；S05 审图示意图",
+   "grade": "party_history",
+   "certainty": "时间与渡口可靠；西进路线示意",
+   "review_status": "审定候选",
+   "map_action": {
+    "camera_focus": "tucheng",
+    "highlight": [
+     "tucheng"
+    ]
+   }
+  },
+  {
+   "id": "C2",
+   "order": 2,
+   "date_label": "1935年2月18日—21日",
+   "title": "二渡赤水",
+   "crossings": [
+    "taipingdu",
+    "erlangtan"
+   ],
+   "crossing_also": [],
+   "route_note": "由东折回，再入黔北（娄山关—遵义方向，遵义在 DEM 东界外）",
+   "ref": "中央党史年表（二渡时间）；S05",
+   "grade": "party_history",
+   "certainty": "时间与渡口可靠；东返路线示意",
+   "review_status": "审定候选",
+   "map_action": {
+    "camera_focus": "taipingdu",
+    "highlight": [
+     "taipingdu",
+     "erlangtan"
+    ]
+   }
+  },
+  {
+   "id": "C3",
+   "order": 3,
+   "date_label": "1935年3月16日—17日",
+   "title": "三渡赤水",
+   "crossings": [
+    "maotai"
+   ],
+   "crossing_also": [],
+   "route_note": "由茅台西渡再入川南，佯动态势（见 S02 部署电报背景）",
+   "ref": "S01/S02；S05",
+   "grade": "party_history",
+   "certainty": "时间与渡口可靠；西进路线示意",
+   "review_status": "审定候选",
+   "map_action": {
+    "camera_focus": "maotai",
+    "highlight": [
+     "maotai"
+    ]
+   }
+  },
+  {
+   "id": "C4",
+   "order": 4,
+   "date_label": "1935年3月21日—22日",
+   "title": "四渡赤水",
+   "crossings": [
+    "erlangtan",
+    "taipingdu",
+    "jiuxikou"
+   ],
+   "crossing_also": [],
+   "route_note": "秘密、迅速、出敌不备折而东向（部署电报 U-01：限二十一日夜由二郎滩至林滩地段渡过赤水东岸）",
+   "ref": "S01/S03；U-01 部署电报（中国军网 2026 中央档案馆文章，见 perspectives_v07.json）",
+   "grade": "primary_published",
+   "certainty": "时间、渡口、部署电报引文可靠；东返路线示意",
+   "review_status": "审定候选",
+   "map_action": {
+    "camera_focus": "erlangtan",
+    "highlight": [
+     "erlangtan",
+     "taipingdu",
+     "jiuxikou"
+    ]
+   },
+   "sample_event": true,
+   "source_excerpts": [
+    {
+     "id": "U-01",
+     "text": "我野战军决秘密、迅速、坚决出敌不备折而东向，限二十一日夜由二郎滩至林滩地段渡过赤水东岸，寻求机动",
+     "ref": "中国军网 2026《四渡赤水行动部署》（中央档案馆讲述人桂腾飞）——出版文本引述，非手稿原件",
+     "grade": "primary_published",
+     "certainty": "权威转述+局部原文引述"
+    }
+   ]
+  }
+ ],
+ "schematic_routes": [
+  {
+   "id": "R-C1-w",
+   "event": "C1",
+   "type": "示意线段",
+   "points": [
+    [
+     106.086,
+     28.278
+    ],
+    [
+     105.95,
+     28.3
+    ],
+    [
+     105.85,
+     28.33
+    ]
+   ],
+   "note": "一渡后西进方向示意（终点=DEM西界，实际纵深在范围外）",
+   "certainty": "示意",
+   "review_status": "审定候选"
+  },
+  {
+   "id": "R-C2-e",
+   "event": "C2",
+   "type": "示意线段",
+   "points": [
+    [
+     106.047,
+     28.108
+    ],
+    [
+     106.25,
+     28.12
+    ],
+    [
+     106.45,
+     28.1
+    ]
+   ],
+   "note": "二渡后东返方向示意（娄山关/遵义在东界外）",
+   "certainty": "示意",
+   "review_status": "审定候选"
+  },
+  {
+   "id": "R-C3-w",
+   "event": "C3",
+   "type": "示意线段",
+   "points": [
+    [
+     106.203,
+     27.793
+    ],
+    [
+     106.08,
+     27.85
+    ],
+    [
+     105.9,
+     27.92
+    ]
+   ],
+   "note": "三渡后西进示意",
+   "certainty": "示意",
+   "review_status": "审定候选"
+  },
+  {
+   "id": "R-C4-e",
+   "event": "C4",
+   "type": "示意线段",
+   "points": [
+    [
+     106.057,
+     28.027
+    ],
+    [
+     106.25,
+     27.98
+    ],
+    [
+     106.45,
+     27.92
+    ]
+   ],
+   "note": "四渡后东向机动示意（乌江在 DEM 南界外，南渡乌江为后续事件）",
+   "certainty": "示意",
+   "review_status": "审定候选"
+  }
+ ]
+}

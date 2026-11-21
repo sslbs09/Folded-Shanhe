@@ -12,12 +12,67 @@
  "elevation_formula": "m = (R*256 + G + B/256) - 32768",
  "honesty_note": "真实DEM地形基础；不含1935年道路/植被；渡口坐标为乡镇级近似、待审图权威地图核准；历史地名与行动路线核对以文献为准",
  "crossings_town_level": [
-  {"id": "maotai", "name": "茅台", "lon": 106.203, "lat": 27.793, "ref": "H-01 三渡渡口（乡镇级近似坐标）"},
-  {"id": "erlangtan", "name": "二郎滩", "lon": 106.057, "lat": 28.027, "ref": "H-03/H-04（乡镇级近似坐标）"},
-  {"id": "taipingdu", "name": "太平渡", "lon": 106.047, "lat": 28.108, "ref": "H-04（乡镇级近似坐标）"},
-  {"id": "jiuxikou", "name": "九溪口", "lon": 106.09, "lat": 28.06, "ref": "H-05/S04（乡镇级近似坐标）"}
+  {
+   "id": "maotai",
+   "name": "茅台",
+   "lon": 106.3717,
+   "lat": 27.8547,
+   "ref": "OSM 镇区点（Nominatim，茅台镇·遵义）+ DEM谷底交叉验证：距河道0.49km",
+   "certainty": "可追溯坐标，权威审图待核"
+  },
+  {
+   "id": "tucheng",
+   "name": "土城",
+   "lon": 106.0026,
+   "lat": 28.2764,
+   "ref": "OSM 土城镇政府 + 交叉验证 0.48km",
+   "certainty": "可追溯坐标，权威审图待核"
+  },
+  {
+   "id": "erlangtan",
+   "name": "二郎滩",
+   "lon": 106.1709,
+   "lat": 28.1488,
+   "ref": "OSM 二郎镇 + 交叉验证 0.40km",
+   "certainty": "可追溯坐标，权威审图待核"
+  },
+  {
+   "id": "taipingdu",
+   "name": "太平渡",
+   "lon": 106.0373,
+   "lat": 28.1392,
+   "ref": "OSM 太平镇 + 交叉验证 0.27km",
+   "certainty": "可追溯坐标，权威审图待核"
+  },
+  {
+   "id": "jiuxikou",
+   "name": "九溪口",
+   "lon": 106.0904755,
+   "lat": 28.1657892,
+   "ref": "推定：S04 记载渡口，无独立核准坐标——取河道线上二郎滩下游约2km 点",
+   "certainty": "推定待核"
+  }
  ],
  "pending": [
-  {"id": "lintan", "name": "林滩（别名淋滩）", "reason": "无已核准坐标——按基线约束不放置标记，显示为待核"}
- ]
+  {
+   "id": "lintan",
+   "name": "林滩（别名淋滩）",
+   "reason": "无已核准坐标——按基线约束不放置标记，显示为待核"
+  }
+ ],
+ "calibration_v08": {
+  "date": "2026-11-21",
+  "method": "OSM 河道线(code=AFA66006) × DEM 谷底 交叉验证",
+  "river_pts_in_dem": 596,
+  "river_vs_valley_mean_diff_m": 16,
+  "river_elev_median_m": 396,
+  "v07_correction": "V07 crossings 坐标为凭记忆近似，距真实河道 2.9–12.8 km（二郎滩 12.8km），已全部修正",
+  "towns_check_km": {
+   "maotai": 0.49,
+   "erlangtan": 0.4,
+   "taipingdu": 0.27,
+   "tucheng": 0.48
+  },
+  "elevation_truth": "全分辨率 256–1736m（V07 报告 273–1640 为 GRID150 欠采样，441–1539 为错误纬度映射时代产物）"
+ }
 }
