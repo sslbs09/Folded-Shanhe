@@ -49,6 +49,12 @@ func _ready() -> void:
 		if a == "--pkgcheck":
 			_run_pkgcheck()
 			return
+		if a.begins_with("--figshots="):
+			_run_figshots(a.get_slice("=", 1))
+			return
+		if a == "--fgdemo":
+			_setup_fgdemo()
+			return
 
 func _load_nodes() -> void:
 	var f := FileAccess.open(NODES_JSON, FileAccess.READ)
@@ -411,6 +417,77 @@ func xr_back() -> void:
 	if mode == "observe":
 		_return_to_room()
 
+# ---------------------------------------------------------------- 人物截图/演示
+
+func _run_figshots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var cam: Camera3D = room.get_node("PreviewCamera") as Camera3D
+	var keep := cam.global_transform
+	# 正面 3/4（毛泽东，桌右）
+	cam.position = Vector3(1.30, 1.62, -0.85)
+	cam.look_at(Vector3(2.30, 1.60, -1.30), Vector3.UP)
+	await _shot(dir + "/fig_01_mao_three_quarter.png")
+	# 帽徽特写
+	cam.position = Vector3(2.02, 1.685, -1.08)
+	cam.look_at(Vector3(2.30, 1.70, -1.30), Vector3.UP)
+	await _shot(dir + "/fig_02_cap_star_closeup.png")
+	# 侧面仍可识别（同一人）
+	cam.position = Vector3(2.30, 1.60, -0.35)
+	cam.look_at(Vector3(2.30, 1.55, -1.30), Vector3.UP)
+	await _shot(dir + "/fig_03_mao_side.png")
+	# 张闻天（无帽、眼镜、胸徽）
+	cam.position = Vector3(-0.55, 1.62, -0.35)
+	cam.look_at(Vector3(-1.50, 1.58, -2.25), Vector3.UP)
+	await _shot(dir + "/fig_04_zhang_glasses.png")
+	# 坐姿王稼祥
+	cam.position = Vector3(0.55, 1.35, 0.10)
+	cam.look_at(Vector3(-0.70, 1.05, -2.25), Vector3.UP)
+	await _shot(dir + "/fig_05_wang_seated.png")
+	cam.global_transform = keep
+	room.call("set_beat", 3, true)
+	await get_tree().quit(0)
+
+var _fg_frame := 0
+var _fg_cam: Camera3D
+var _fg_keep: Transform3D
+
+func _setup_fgdemo() -> void:
+	await get_tree().process_frame
+	_fg_cam = room.get_node("PreviewCamera") as Camera3D
+	_fg_keep = _fg_cam.global_transform
+
+func _process_fgdemo() -> void:
+	if _fg_cam == null:
+		return
+	_fg_frame += 1
+	var f := _fg_frame
+	if f == 20:
+		room.call("set_beat", 3, true)      # 毛泽东
+		_fg_cam.position = Vector3(1.30, 1.62, -0.85)
+		_fg_cam.look_at(Vector3(2.30, 1.60, -1.30), Vector3.UP)
+	elif f == 20:
+		pass
+	if f > 60 and f < 150:
+		# 缓慢环绕毛泽东（证明多角度可识别）
+		var a := deg_to_rad(-30.0 + float(f - 60) * 0.45)
+		_fg_cam.position = Vector3(2.30 + cos(a) * 1.05, 1.62, -1.30 + sin(a) * 1.05)
+		_fg_cam.look_at(Vector3(2.30, 1.58, -1.30), Vector3.UP)
+	if f == 155:
+		room.call("set_beat", 4, true)      # 张闻天
+		_fg_cam.position = Vector3(-0.55, 1.62, -0.35)
+		_fg_cam.look_at(Vector3(-1.50, 1.58, -2.25), Vector3.UP)
+	if f == 245:
+		room.call("set_beat", 6, true)      # 周恩来
+		_fg_cam.position = Vector3(-1.35, 1.62, -0.55)
+		_fg_cam.look_at(Vector3(-2.30, 1.58, -1.30), Vector3.UP)
+	if f == 330:
+		room.call("set_beat", 3, true)
+		_fg_cam.global_transform = _fg_keep
+	if f == 400:
+		get_tree().quit(0)
+
 # ---------------------------------------------------------------- 自检
 
 func _run_pkgcheck() -> void:
@@ -487,6 +564,18 @@ func _run_hshots(dir: String) -> void:
 	cam.position = Vector3(0.0, 1.26, -0.15)
 	cam.look_at(Vector3(0.0, 0.82, -1.30), Vector3.UP)
 	await _shot(dir + "/v13_02_sandbox_closeup.png")
+	cam.global_transform = keep
+	# 会议人物中景
+	cam.position = Vector3(0.95, 1.50, 1.10)
+	cam.look_at(Vector3(-0.20, 1.12, -1.42), Vector3.UP)
+	await _shot(dir + "/v13_08_figures_mid.png")
+	# 人物近景（帽徽特写：毛泽东座位在桌右，面朝桌心）
+	cam.position = Vector3(1.12, 1.62, -0.70)
+	cam.look_at(Vector3(2.30, 1.63, -1.30), Vector3.UP)
+	await _shot(dir + "/v13_09_figure_mao_closeup.png")
+	cam.position = Vector3(0.0, 1.30, -0.15)
+	cam.look_at(Vector3(0.0, 0.82, -1.30), Vector3.UP)
+	await _shot(dir + "/v13_10_sandbox_after_figures.png")
 	cam.global_transform = keep
 	room.call("set_beat", 3, true)
 	await _shot(dir + "/v13_03_beat4_room.png")
@@ -569,6 +658,9 @@ func _panel_screen(pname: String) -> Vector2:
 	return cam.unproject_position(p.global_position)
 
 func _process(_delta: float) -> void:
+	if _fg_cam != null:
+		_process_fgdemo()
+		return
 	if not _demo:
 		return
 	_demo_frame += 1

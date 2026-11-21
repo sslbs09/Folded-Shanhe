@@ -8,5 +8,5 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [SANDBOX] verts=6912 h=797-1492 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
 [SANDBOX] verts=6912 h=797-1492 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
 [SANDBOX] verts=6912 h=402-1257 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
-[V12TEST] { "room_built": true, "sandbox": true, "panels": true, "portraits": true, "beat4_mao": true, "beat4_evidence": true, "sandbox_focus": true, "sandbox_local": true, "student_plan": true, "judgment": true, "reveal": true }
+[V12TEST] { "room_built": true, "figures_red_star": true, "figures_humanoid": true, "sandbox": true, "panels": true, "portraits": true, "beat4_mao": true, "beat4_evidence": true, "sandbox_focus": true, "sandbox_local": true, "student_plan": true, "judgment": true, "reveal": true }
 V12TEST_PASS

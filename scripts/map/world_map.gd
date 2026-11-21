@@ -937,7 +937,7 @@ func _run_gtest() -> void:
 	# ---- V11 专项（双尺度空间）：会内战略↔沉浸切换状态保持 + 战略侧尺寸断言
 	var v8 := true
 	var fig_sm: Node3D = meeting.get_node_or_null("GoubaSite/Fig_VP-M")
-	var strat_h: float = FigureV10.measured_aabb(fig_sm).size.y * 0.55 if fig_sm != null else -1.0
+	var strat_h: float = FigureV10.measured_aabb(fig_sm).size.y * fig_sm.scale.y if fig_sm != null else -1.0
 	var ridge_sm: MeshInstance3D = meeting.get_node_or_null("GoubaSite/Hall/Roof/Ridge")
 	var hall_sm: Node3D = meeting.get_node_or_null("GoubaSite/Hall")
 	var strat_ridge: float = -1.0

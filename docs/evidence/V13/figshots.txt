@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[SANDBOX] verts=6912 h=377-2103 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
+[V13SHOT] E:/ZCODE/work/V13/figshots/fig_01_mao_three_quarter.png
+[V13SHOT] E:/ZCODE/work/V13/figshots/fig_02_cap_star_closeup.png
+[V13SHOT] E:/ZCODE/work/V13/figshots/fig_03_mao_side.png
+[V13SHOT] E:/ZCODE/work/V13/figshots/fig_04_zhang_glasses.png
+[V13SHOT] E:/ZCODE/work/V13/figshots/fig_05_wang_seated.png
+[SANDBOX] verts=6912 h=887-1443 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
+SCRIPT ERROR: Trying to get a return value of a method that returns "void"
+   at: _run_figshots (res://scripts/experience/experience_hub.gd:450)
+   GDScript backtrace (most recent call first):
+       [0] _run_figshots (res://scripts/experience/experience_hub.gd:450)
+       [1] _shot (res://scripts/experience/experience_hub.gd:555)

@@ -302,7 +302,10 @@ func _build_site() -> void:
 		fig.name = "Fig_" + vp
 		fig.position = Vector3(base.x + float(s2["dx"]), pt + 0.03, base.z + float(s2["dz"]))
 		fig.rotation_degrees.y = float(s2["ry"])
-		fig.scale = fig.scale * 0.55   # 保留 bulky 的非均匀体型（V10 §四）
+		# 按程序化身高自校准到战略沙盘 0.48 单位（V14 人物重建后仍保持 km 尺度站高）
+		var proc_h: float = maxf(0.4, FigureV10.measured_aabb(fig).size.y)
+		var k: float = 0.48 / proc_h
+		fig.scale = fig.scale * k   # 保留 bulky 的非均匀体型（V10 §四）
 		root.add_child(fig)
 		for c in fig.get_children():
 			if c is Label3D:
@@ -313,10 +316,10 @@ func _build_site() -> void:
 		area.collision_mask = 0
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
-		cyl.radius = 0.18
-		cyl.height = 0.85
+		cyl.radius = 0.18 * (0.55 / k)   # 补偿缩放：交互柱保持原世界尺寸
+		cyl.height = 0.85 * (0.55 / k)
 		cs.shape = cyl
-		cs.position.y = 0.42
+		cs.position.y = 0.42 * (0.55 / k)
 		area.add_child(cs)
 		area.set_meta("viewpoint_id", vp)
 		fig.add_child(area)

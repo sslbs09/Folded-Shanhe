@@ -6,11 +6,14 @@ Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 La
 [SANDBOX] verts=6912 h=377-2103 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
 [V13SHOT] E:/ZCODE/work/V13/shots/v13_01_room_default.png
 [V13SHOT] E:/ZCODE/work/V13/shots/v13_02_sandbox_closeup.png
+[V13SHOT] E:/ZCODE/work/V13/shots/v13_08_figures_mid.png
+[V13SHOT] E:/ZCODE/work/V13/shots/v13_09_figure_mao_closeup.png
+[V13SHOT] E:/ZCODE/work/V13/shots/v13_10_sandbox_after_figures.png
 [SANDBOX] verts=6912 h=887-1443 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
 [V13SHOT] E:/ZCODE/work/V13/shots/v13_03_beat4_room.png
 [SANDBOX] verts=6912 h=887-1443 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
-[WMAP] 区域载入 global: 206 ms
-[WMAP] 就绪 cold=419 ms
+[WMAP] 区域载入 global: 201 ms
+[WMAP] 就绪 cold=393 ms
 [V13SHOT] E:/ZCODE/work/V13/shots/v13_04_observe_dagu.png
 [V13SHOT] E:/ZCODE/work/V13/shots/v13_05_back_room.png
 [SANDBOX] verts=6912 h=797-1492 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]

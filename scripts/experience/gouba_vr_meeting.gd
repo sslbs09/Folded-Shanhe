@@ -864,6 +864,21 @@ func _run_v12test() -> void:
 	var checks := {}
 	var fails: Array = []
 	checks["room_built"] = room != null and room.get_child_count() > 10
+	var star_ok := true
+	var humanoid_ok := true
+	for fid in figures:
+		var fig := figures[fid] as Node3D
+		if fig.find_child("RedStar", true, false) == null and fig.find_child("RedStarBadge", true, false) == null:
+			star_ok = false
+		var mesh_n := 0
+		for c in fig.get_children():
+			if c is MeshInstance3D or c.find_children("*", "MeshInstance3D", true, false).size() > 0:
+				mesh_n += 1
+		var h := FigureV10.measured_aabb(fig).size.y
+		if mesh_n < 10 or h < 1.2:
+			humanoid_ok = false
+	checks["figures_red_star"] = star_ok and figures.size() >= 6
+	checks["figures_humanoid"] = humanoid_ok
 	checks["sandbox"] = sandbox != null and sandbox.markers.size() >= 6
 	checks["panels"] = panel_speaker != null and panel_evidence != null and panel_control != null
 	checks["portraits"] = _portrait_tex("mao") != null and _portrait_tex("zhou") != null
