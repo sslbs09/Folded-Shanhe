@@ -83,7 +83,7 @@ func _load_data() -> bool:
 	geo = GeoMap.new()
 	geo.setup_from_meta(meta)
 	var dem := Image.new()
-	dem.load(ProjectSettings.globalize_path(CACHE_DEM))
+	dem = ImageIO.load_image(CACHE_DEM)
 	geo.dem = dem
 	geo.dem_w = dem.get_width()
 	geo.dem_h = dem.get_height()

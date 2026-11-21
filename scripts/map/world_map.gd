@@ -105,12 +105,12 @@ func _load_data() -> bool:
 	var t := Time.get_ticks_msec()
 	geo = GeoMap.new()
 	geo.setup_from_meta(FRAME_META)
-	var dem := Image.new()
-	if dem.load(ProjectSettings.globalize_path("res://data/terrain_real/cache9/v09_global_albedo.png")) != OK:
+	var dem: Image = ImageIO.load_image("res://data/terrain_real/cache9/v09_global_albedo.png")
+	if dem == null:
 		return false
 	# 高程查询用全局 DEM（terrarium 原图，保留水体伪值钳位逻辑在缓存构建器）
-	var dem_h_img := Image.new()
-	if dem_h_img.load(ProjectSettings.globalize_path("res://data/terrain_real/cache9/v09_global_dem.png")) == OK:
+	var dem_h_img: Image = ImageIO.load_image("res://data/terrain_real/cache9/v09_global_dem.png")
+	if dem_h_img != null:
 		geo.dem = dem_h_img
 		geo.dem_w = dem_h_img.get_width()
 		geo.dem_h = dem_h_img.get_height()
@@ -174,11 +174,9 @@ func load_region(name: String) -> bool:
 	mi.name = "Region_" + name
 	mi.mesh = mesh
 	var mat := StandardMaterial3D.new()
-	var alb := Image.new()
-	alb.load(ProjectSettings.globalize_path(str(d["albedo"])))
+	var alb: Image = ImageIO.load_image(str(d["albedo"]))
 	mat.albedo_texture = ImageTexture.create_from_image(alb)
-	var nrm := Image.new()
-	nrm.load(ProjectSettings.globalize_path(str(d["normal"])))
+	var nrm: Image = ImageIO.load_image(str(d["normal"]))
 	mat.normal_enabled = true
 	mat.normal_texture = ImageTexture.create_from_image(nrm)
 	mat.roughness = 1.0
@@ -579,8 +577,15 @@ func _learning_log(type: String, payload: Dictionary) -> void:
 func _gouba_world_pos() -> Vector3:
 	return geo.lonlat_to_local(106.5649, 27.6524, Callable(self, "_height_km"))
 
+signal meeting_request
+
+var external_meeting_handler := false   # V12：由体验总控接管会议入口
+
 func enter_meeting() -> void:
 	if meeting_active:
+		return
+	if external_meeting_handler:
+		meeting_request.emit()
 		return
 	_learning_log("gouba_enter_requested", {"time": time_sort, "role": role})
 	var t := Time.get_ticks_msec()

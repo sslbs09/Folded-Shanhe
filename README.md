@@ -41,6 +41,19 @@ Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 启动_XR.bat on
 ```
 
+### 完整体验（V12）：全局长征沙盘 → 苟坝 VR 会议 → 复盘
+
+```bash
+# 桌面（无需 XR Runtime）：全局沙盘 → 历史主线 7 节点 → 苟坝空间面板会议 → 判断/揭示 → 复盘/导出
+Godot_v4.7.2-stable_win64_console.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --scene res://scenes/experience/long_march.tscn
+
+# XR 入口（需 OpenXR 运行时；无运行时请用桌面入口）
+Godot_v4.7.2-stable_win64_console.exe --path . --scene res://scenes/xr/long_march_xr.tscn --xr-mode on
+```
+
+说明：`docs/V12_完整体验.md`（流程/空间面板/沙盘/门禁/测试/待办）。
+Windows 演示包：`builds/LongMarchV12/`（桌面）与 `builds/LongMarchV12_XR/`（XR 入口），由 `tools/export_windows.ps1` 生成。
+
 ### 苟坝会议推演原型（路线调整，独立场景）
 
 ```bash

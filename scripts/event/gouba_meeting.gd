@@ -894,7 +894,7 @@ func _mcyl(r: float, h: float, color: Color) -> MeshInstance3D:
 ## 全局参照系 GeoMap（契约转换测试用；与 world_map.geo 同参）
 func _contract_geo() -> GeoMap:
 	var g := GeoMap.new()
-	var img := Image.load_from_file(ProjectSettings.globalize_path("res://data/terrain_real/cache9/v09_global_dem.png"))
+	var img: Image = ImageIO.load_image("res://data/terrain_real/cache9/v09_global_dem.png")
 	g.setup_from_meta({"bbox_west": 104.6, "bbox_south": 26.8, "bbox_east": 107.3, "bbox_north": 29.0, "zoom": 10, "tile_px": 256})
 	g.dem = img
 	g.dem_w = img.get_width()

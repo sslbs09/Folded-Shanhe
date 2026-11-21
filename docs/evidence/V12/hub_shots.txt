@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[WMAP] 区域载入 global: 201 ms
+[WMAP] 就绪 cold=503 ms
+[HSHOT] E:/ZCODE/work/V12/shots/v12_10_hub_global.png
+[SANDBOX] verts=6912 h=377-2103 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
+[HSHOT] E:/ZCODE/work/V12/shots/v12_11_meeting_enter.png
+[SANDBOX] verts=6912 h=887-1443 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
+[HSHOT] E:/ZCODE/work/V12/shots/v12_12_beat4.png
+[SANDBOX] verts=6912 h=887-1443 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
+[HSHOT] E:/ZCODE/work/V12/shots/v12_13_focus_dagu.png
+[SANDBOX] verts=6912 h=797-1492 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
+[HSHOT] E:/ZCODE/work/V12/shots/v12_14_judgment.png
+[SANDBOX] verts=6912 h=402-1257 aabb=[P: (-0.72, 0.0, -0.43), S: (1.44, 0.24, 0.86)]
+[HSHOT] E:/ZCODE/work/V12/shots/v12_15_reveal.png
+[HSHOT] E:/ZCODE/work/V12/shots/v12_16_unlocked_global.png
+[HSHOT] E:/ZCODE/work/V12/shots/v12_17_node_sandu.png

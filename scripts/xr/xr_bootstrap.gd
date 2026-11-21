@@ -32,6 +32,8 @@ var pointer: RayCast3D = null
 var sim_yaw := 0.0
 var sim_pitch := -8.0
 var _rec := [true, 0]
+## V12：可由派生场景替换起始场景（默认仍是 gouba_immersive）
+@export var start_scene_path := "res://scenes/event/gouba_immersive.tscn"
 
 ## 启动状态（供日志/矩阵测试读取）
 var launch_request := "desktop"    # desktop | xr-auto | xr-on
@@ -44,7 +46,7 @@ var _input_block_until_msec := 0
 
 func _ready() -> void:
 	# 沉浸会议实例（同一事件数据/学习状态）
-	var ps: PackedScene = load("res://scenes/event/gouba_immersive.tscn")
+	var ps: PackedScene = load(start_scene_path)
 	meeting = ps.instantiate()
 	add_child(meeting)
 	# XR 节点集（最小样板）
@@ -227,6 +229,9 @@ func _do_select() -> void:
 	var prm := PhysicsRayQueryParameters3D.create(from, to, 2)
 	prm.collide_with_areas = true
 	var h := space.intersect_ray(prm)
+	if meeting.has_method("xr_pointer_select"):
+		meeting.call("xr_pointer_select", from, to - from)
+		return
 	if h.has("collider"):
 		var n := h["collider"] as Node
 		if n.has_meta("viewpoint_id"):
@@ -242,13 +247,22 @@ func _sim_select() -> void:
 	var prm := PhysicsRayQueryParameters3D.create(from, to, 2)
 	prm.collide_with_areas = true
 	var h := cam.get_world_3d().direct_space_state.intersect_ray(prm)
+	if meeting.has_method("xr_pointer_select"):
+		meeting.call("xr_pointer_select", from, to - from)
+		return
 	if h.has("collider"):
 		var n := h["collider"] as Node
 		if n.has_meta("viewpoint_id"):
 			meeting.call("show_viewpoint_in_beat", str(n.get_meta("viewpoint_id")))
 
 func _do_return() -> void:
-	if meeting != null and (not xr_active or _interaction_allowed()):
+	if meeting == null:
+		return
+	if not (not xr_active or _interaction_allowed()):
+		return
+	if meeting.has_method("xr_back"):
+		meeting.call("xr_back")
+	else:
 		meeting.call("exit_immersive")
 
 func _unhandled_input(event: InputEvent) -> void:

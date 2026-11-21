@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[WMAP] 区域载入 global: 135 ms
+[WMAP] 就绪 cold=293 ms
+[XR][STARTUP] request=desktop result=desktop xr_active=false code=0
+[XR][STARTUP] runtime=未检测到 ActiveRuntime
+[XR][STARTUP] default_action_map=res://openxr_action_map.tres exists=true
+[XR][STARTUP] interfaces=[{ "id": 0, "name": &"Native mobile" }, { "id": 1, "name": &"OpenXR" }]
+[XR][STARTUP] 桌面模拟回退【模拟，非头显实测】
