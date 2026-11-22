@@ -16,7 +16,7 @@ signal focus_changed(lid: String, span_km: float)
 
 const GRID_X := 120
 const GRID_Y := 84
-const RELIEF_M := 0.225              # 地形切片最高点相对底座的高度（米）
+const RELIEF_M := 0.300              # 地形切片最高点相对底座的高度（米）
 const TRAY_W := 1.40                 # 木框内沿（米）
 const TRAY_D := 0.82
 const FRAME_W := 0.055               # 木框厚度
@@ -240,6 +240,22 @@ func _rebuild(animate: bool) -> void:
 			hmin = minf(hmin, h)
 			hmax = maxf(hmax, h)
 	var relief := maxf(1.0, hmax - hmin)
+	# 展示级 3×3 两次平滑，压低三角面高频噪声；原始 DEM 高程不变
+	var smoothed := heights.duplicate()
+	for _p in 2:
+		var src := smoothed.duplicate()
+		for j in range(GRID_Y):
+			for i in range(GRID_X):
+				var sum := 0.0
+				var cnt := 0
+				for dj in range(-1, 2):
+					for di in range(-1, 2):
+						var ii := clampi(i + di, 0, GRID_X - 1)
+						var jj := clampi(j + dj, 0, GRID_Y - 1)
+						sum += src[jj * GRID_X + ii]
+						cnt += 1
+				smoothed[j * GRID_X + i] = sum / float(cnt)
+	heights = smoothed
 	_last_hmin = hmin
 	_last_relief = relief
 	var cell_x := current_span_km * 1000.0 / float(GRID_X - 1)
@@ -298,6 +314,7 @@ func _rebuild(animate: bool) -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 0.95
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	mesh_inst.material_override = mat

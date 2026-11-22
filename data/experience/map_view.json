@@ -17,6 +17,15 @@
   "N6_sandu": 85,
   "N7_sidu": 100
  },
+ "node_end_time": {
+  "N1_zunyi": 8.3,
+  "N2_tucheng": 8.6,
+  "N3_zhaxi": 8.9,
+  "N4_gouba": 12.2,
+  "N5_lubanchang": 15.4,
+  "N6_sandu": 16.5,
+  "N7_sidu": 18.0
+ },
  "time_labels": [
   {"t": 8.0, "label": "3/8", "note": "遵义战役后态势"},
   {"t": 10.0, "label": "3/10", "note": "苟坝会议争论"},

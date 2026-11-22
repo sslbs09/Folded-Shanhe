@@ -28,8 +28,8 @@
   .dot.on { background: #77a86a; box-shadow: 0 0 6px #77a86a88; }
   main { display: flex; height: calc(100vh - 142px); min-height: 420px; }
   aside { background: #17140f; display: flex; flex-direction: column; overflow: auto; }
-  #left { width: 252px; border-right: 1px solid #332a1e; padding: 10px; gap: 10px; }
-  #right { width: 284px; border-left: 1px solid #332a1e; padding: 10px; gap: 10px; }
+  #left { width: 220px; border-right: 1px solid #332a1e; padding: 10px; gap: 10px; }
+  #right { width: 250px; border-left: 1px solid #332a1e; padding: 10px; gap: 10px; }
   .card { background: #1d1913; border: 1px solid #352c20; border-radius: 5px; padding: 10px; }
   .card h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1px; color: #c9a961; font-weight: 600; }
   .chapters { display: flex; flex-direction: column; gap: 4px; }
@@ -142,6 +142,7 @@
   <div class="brand">折叠的山河<span>教师战役地图 · 2.5D</span></div>
   <div class="chip" id="modeChip">全局 / 事件</div>
   <div class="chip" id="scopeChip">视野：<b>事件</b></div>
+  <div class="chip" id="phaseChip">章节时点</div>
   <div class="spacer"></div>
   <div class="chip" id="studentChip">学生端：<b>等待连接</b></div>
   <div class="chip"><span class="dot" id="dot"></span><span id="conn">连接中…</span></div>
@@ -265,6 +266,14 @@ function nodeTime(id) {
   var t = data && data.node_times ? data.node_times[id] : null;
   return t == null ? 10.0 : Number(t);
 }
+function nodeEndTime(id) {
+  var m = (data && data.map_view && data.map_view.node_end_time) || {};
+  if (m[id] != null) return Number(m[id]);
+  return nodeTime(id) + 2.0;
+}
+function isFutureTime() {
+  return preview && Number(preview.time_sort) > nodeEndTime(preview.chapter_id) + 0.05;
+}
 function node(id) {
   var ns = data ? data.nodes : [];
   for (var i = 0; i < ns.length; i++) if (ns[i].id === id) return ns[i];
@@ -313,6 +322,36 @@ function bboxFor(s) {
   var dLon = halfW / kmLon;
   var dLat = halfH / 111.133;
   return [l.longitude - dLon, l.latitude - dLat, l.longitude + dLon, l.latitude + dLat];
+}
+
+/* 把地理 bbox 扩/裁到画布比例，避免只在地图中央出现一块矩形地形、四周米黄空框。
+   只改变取景范围，不改变经纬度与地形高度。 */
+function displayBBox(b, W, H) {
+  if (!b || !data) return b;
+  var aspectCanvas = W / Math.max(1, H);
+  var cLon = (b[0] + b[2]) / 2, cLat = (b[1] + b[3]) / 2;
+  var kmLon = 111.320 * Math.cos(cLat * Math.PI / 180);
+  var wKm = (b[2] - b[0]) * kmLon;
+  var hKm = (b[3] - b[1]) * 111.133;
+  var cur = wKm / Math.max(0.0001, hKm);
+  var out = b.slice();
+  if (cur < aspectCanvas) {
+    wKm = hKm * aspectCanvas;
+    var dLon = (wKm / kmLon) / 2;
+    out = [cLon - dLon, b[1], cLon + dLon, b[3]];
+  } else if (cur > aspectCanvas) {
+    hKm = wKm / aspectCanvas;
+    var dLat = (hKm / 111.133) / 2;
+    out = [b[0], cLat - dLat, b[2], cLat + dLat];
+  }
+  var g = (data.map_view && data.map_view.global_bbox) || [104.6, 26.8, 107.3, 29.0];
+  // 取景范围不能越出已有 DEM 全域；越界时整体平移，保持比例但不伪造数据
+  var wOut = out[2] - out[0], hOut = out[3] - out[1];
+  if (out[0] < g[0]) { out[0] = g[0]; out[2] = g[0] + wOut; }
+  if (out[2] > g[2]) { out[2] = g[2]; out[0] = g[2] - wOut; }
+  if (out[1] < g[1]) { out[1] = g[1]; out[3] = g[1] + hOut; }
+  if (out[3] > g[3]) { out[3] = g[3]; out[1] = g[3] - hOut; }
+  return out;
 }
 function reliefFor(bbox) {
   var layers = (data && data.relief && data.relief.layers) || [];
@@ -376,8 +415,8 @@ function render() {
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#d8cdb4";
   ctx.fillRect(0, 0, W, H);
-  var bbox = bboxFor(preview);
-  if (autoFit) fitBBox(bbox);
+  var bbox = displayBBox(bboxFor(preview), W, H);
+  if (autoFit) fitBBox(bbox, 0);
   labelBoxes = [];
   pendingLabels = [];
   drawRelief(bbox, W, H);
@@ -656,15 +695,17 @@ function drawFocus(bbox) {
 function drawMapOverlay(bbox, W, H) {
   var n = node(preview.chapter_id);
   ctx.save();
-  var tx = Math.max(220, W / 2 - 140);
-  ctx.fillStyle = "rgba(247,240,222,0.82)";
-  ctx.fillRect(tx - 10, 10, 300, 40);
+  var tx = Math.max(210, W / 2 - 230);
+  ctx.fillStyle = "rgba(247,240,222,0.84)";
+  ctx.fillRect(tx - 10, 10, 470, 44);
   ctx.fillStyle = "#2c2318";
   ctx.font = "600 16px 'Microsoft YaHei'";
   ctx.fillText(n ? n.title : "", tx, 28);
   ctx.font = "11px 'Microsoft YaHei'";
   ctx.fillStyle = "#5a4a33";
-  ctx.fillText((n ? n.date_label : "") + " ｜ t=" + Number(preview.time_sort).toFixed(2) + " ｜ " + timeLabel(preview.time_sort), tx, 44);
+  var future = isFutureTime();
+  var phase = future ? (isDirty() ? "后续时点 · 预览未发布" : "后续时点 · 已发布") : "当前章节时点";
+  ctx.fillText((n ? n.date_label : "") + " ｜ t=" + Number(preview.time_sort).toFixed(2) + " ｜ " + timeLabel(preview.time_sort) + " ｜ " + phase, tx, 44);
   // 比例尺
   var spanKm = (bbox[2] - bbox[0]) * 111.320 * Math.cos((bbox[1] + bbox[3]) / 2 * Math.PI / 180);
   var km = spanKm < 40 ? 10 : spanKm < 90 ? 20 : spanKm < 160 ? 50 : 100;
@@ -892,6 +933,9 @@ function updateUI() {
   $("modeGlobal").classList.toggle("on", preview.map_scope === "global");
   $("modeEvent").classList.toggle("on", preview.map_scope !== "global");
   $("scopeChip").innerHTML = "视野：<b>" + (preview.map_scope === "global" ? "全局" : "事件") + "</b>";
+  var future = isFutureTime();
+  $("phaseChip").textContent = (future ? "后续时点" : "当前章节时点") + (isDirty() ? " · 未发布" : "");
+  $("phaseChip").style.color = future ? "#e0a35c" : "#a89a82";
   $("modeChip").textContent = (preview.map_scope === "global" ? "全局态势" : "事件聚焦") + " · " + timeLabel(preview.time_sort);
   $("focus").value = preview.focus_location || "";
   $("focusMeta").textContent = l ? ("精度：" + l.precision + "\n来源：" + l.source) : "";

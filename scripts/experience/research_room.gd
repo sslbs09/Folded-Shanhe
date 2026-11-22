@@ -46,12 +46,16 @@ func _ready() -> void:
 	print("[V17] viewport=", get_viewport().get_visible_rect().size, " window=", DisplayServer.window_get_size())
 	if study.get("desktop") != null:
 		var cam: Camera3D = study.get("desktop").camera
-		cam.global_position = Vector3(0.0, 1.60, 3.10)
-		cam.look_at(Vector3(0.0, 0.86, -0.50), Vector3.UP)
+		cam.global_position = Vector3(-0.30, 1.95, 3.80)
+		cam.look_at(Vector3(-0.20, 0.95, -0.30), Vector3.UP)
 	var intro = study.get("intro")
 	if intro != null and intro.has_method("close") and bool(intro.call("is_open")):
 		intro.call("close")
 		study.set("ui_blocked", false)
+	var hud0 = study.get("hud")
+	if hud0 != null:
+		hud0.call("set_presentation", true)
+		hud0.call("set_objective", "研究室：桌 A 二维地图 → 桌 B 三维地形 ｜ 任务 A/B/C / 证据分类 / O 导出")
 	TeachingSession.state_changed.connect(_on_state)
 	TeachingSession.connection_changed.connect(_on_conn)
 	if not TeachingSession.state.is_empty():
@@ -222,6 +226,10 @@ func _enter_meeting(s: Dictionary) -> void:
 		meeting.connect("exit_requested", Callable(self, "_exit_meeting"))
 	meeting_active = true
 	_set_study_visible(false)
+	if study.get("hud") != null:
+		study.get("hud").call("clear_flash")
+		study.get("hud").visible = false
+	call_deferred("_set_study_visible", false)
 	meeting.visible = true
 	var cam := meeting.get_node_or_null("PreviewCamera") as Camera3D
 	if cam != null:
@@ -230,6 +238,9 @@ func _enter_meeting(s: Dictionary) -> void:
 	meeting.call("set_beat", 3, true)
 	if meeting.get("sandbox") != null and focus != "":
 		meeting.call("_on_sandbox_location", focus, false)
+	if banner != null:
+		banner.text = "会议：苟坝会议堂屋 ｜ 时间：%s ｜ 关注：%s" % [
+			str(s.get("time_key", "")), GeoData.focus_name(focus)]
 	LearningRecord.log_event("v17_enter_meeting_from_study", {"focus": focus, "chapter": str(s.get("chapter_id", ""))})
 	_report_status(true)
 
@@ -246,10 +257,16 @@ func _exit_meeting() -> void:
 	if meeting != null:
 		meeting.visible = false
 	_set_study_visible(true)
+	if study.get("hud") != null:
+		study.get("hud").visible = true
 	if _saved_cam != null:
 		_saved_cam.make_current()
 	elif study.get("desktop") != null:
 		(study.get("desktop").camera as Camera3D).make_current()
+	if banner != null:
+		banner.text = "章节：%s ｜ 时间：%s ｜ 关注：%s ｜ 桌 A：二维地图" % [
+			GeoData.node_title(str(current_state.get("chapter_id", "N4_gouba"))),
+			str(current_state.get("time_key", "")), GeoData.focus_name(pending_focus)]
 	LearningRecord.log_event("v17_return_to_study", {"focus": pending_focus})
 	_report_status(true)
 
@@ -554,8 +571,8 @@ func _run_v17shots(dir: String) -> void:
 	await get_tree().process_frame
 	var cam: Camera3D = study.get("desktop").camera
 	var keep := cam.global_transform
-	cam.global_position = Vector3(-0.30, 1.95, 4.60)
-	cam.look_at(Vector3(-0.30, 0.85, -0.50), Vector3.UP)
+	cam.global_position = Vector3(-0.30, 1.95, 3.80)
+	cam.look_at(Vector3(-0.20, 0.95, -0.30), Vector3.UP)
 	keep = cam.global_transform
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -599,6 +616,17 @@ func _run_v17shots(dir: String) -> void:
 	cam.global_position = Vector3(-2.80, 2.05, 2.28)
 	cam.look_at(Vector3(-2.80, 0.79, 0.78), Vector3.UP)
 	await _shot(dir + "/student_08_deskA_time_155.png")
+	# 时间推进后的桌 B：军事图层随 time_sort 变化
+	_apply_state({"chapter_id": "N4_gouba", "time_sort": 15.5, "focus_location": "dagu_xinchang",
+		"map_scope": "event", "map_mode": "terrain_3d", "scene_mode": "research_room",
+		"fast": true, "layers": DEFAULT_LAYERS})
+	var g2 := 0
+	while not bool(_viewer.call("is_interactive")) and g2 < 900:
+		await get_tree().process_frame
+		g2 += 1
+	cam.global_position = Vector3(1.55, 1.95, 1.75)
+	cam.look_at(Vector3(2.55, 1.00, -0.55), Vector3.UP)
+	await _shot(dir + "/student_09_deskB_time_155.png")
 	get_tree().quit(0)
 
 # ---------------------------------------------------------------- 教师联动演示（按帧）

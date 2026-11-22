@@ -11,6 +11,7 @@ var objective_label: Label
 var prompt_label: Label
 var help_label: Label
 var task_labels: Array = []
+var task_panel: PanelContainer
 var flash_label: Label
 var _flash_tween: Tween
 
@@ -50,7 +51,7 @@ func _build() -> void:
 	tl.add_child(objective_label)
 
 	# 右上：任务清单
-	var task_panel := PanelContainer.new()
+	task_panel = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.05, 0.06, 0.55)
 	sb.set_content_margin_all(10)
@@ -129,3 +130,14 @@ func clear_flash() -> void:
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	flash_label.modulate.a = 0.0
+
+## 正式演示：隐藏模式/性能文字、任务清单与底部快捷键提示，保留目标与交互提示
+func set_presentation(on: bool) -> void:
+	if mode_label != null:
+		mode_label.visible = not on
+	if objective_label != null:
+		objective_label.visible = not on
+	if task_panel != null:
+		task_panel.visible = not on
+	if help_label != null:
+		help_label.visible = not on

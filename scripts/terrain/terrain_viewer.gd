@@ -29,6 +29,9 @@ var bbox: Array = [104.6, 26.8, 107.3, 29.0]
 var terrain_root: Node3D
 var terrain_mesh: MeshInstance3D
 var water_mesh: MeshInstance3D
+var skirt_mesh: MeshInstance3D
+var tray_root: Node3D
+var military_root: Node3D
 var terrain_mat: ShaderMaterial
 var water_mat: StandardMaterial3D
 var paper_root: Node3D
@@ -109,6 +112,7 @@ func apply_teaching_state(s: Dictionary) -> void:
 		_rebuild_field(new_bbox)
 	if map_painter != null:
 		map_painter.set_view(bbox, focus, t, chapter, layers, scope)
+	_rebuild_military()
 	var mode := str(s.get("map_mode", "paper_2d"))
 	if mode == "terrain_3d":
 		if can_unfold():
@@ -139,6 +143,9 @@ func _rebuild_field(new_bbox: Array) -> void:
 	if terrain_mesh != null:
 		terrain_mesh.mesh = field.build_mesh()
 		water_mesh.mesh = field.build_water_mesh()
+		skirt_mesh.mesh = field.build_skirt_mesh()
+		_build_tray()
+		_rebuild_military()
 	print("[MAP] field rebuilt %d ms bbox=%s" % [Time.get_ticks_msec() - t0, str(bbox)])
 	if note_label != null:
 		note_label.text = field.note()
@@ -253,6 +260,55 @@ func _build_terrain() -> void:
 	water_mesh.mesh = field.build_water_mesh()
 	water_mesh.material_override = water_mat
 	terrain_root.add_child(water_mesh)
+	skirt_mesh = MeshInstance3D.new()
+	skirt_mesh.name = "TerrainSkirt"
+	skirt_mesh.mesh = field.build_skirt_mesh()
+	var skirt_mat := StandardMaterial3D.new()
+	skirt_mat.albedo_color = Color(0.24, 0.19, 0.14)
+	skirt_mat.roughness = 1.0
+	skirt_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	skirt_mesh.material_override = skirt_mat
+	terrain_root.add_child(skirt_mesh)
+	_build_tray()
+	military_root = Node3D.new()
+	military_root.name = "MilitaryOverlay"
+	terrain_root.add_child(military_root)
+	_rebuild_military()
+
+func _build_tray() -> void:
+	if tray_root != null:
+		tray_root.queue_free()
+	tray_root = Node3D.new()
+	tray_root.name = "TerrainTray"
+	terrain_root.add_child(tray_root)
+	var base_mat := StandardMaterial3D.new()
+	base_mat.albedo_color = Color(0.20, 0.15, 0.11)
+	base_mat.roughness = 0.95
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.44, 0.32, 0.21)
+	wood_mat.roughness = 0.75
+	var w := field.size_u + 0.06
+	var d := field.size_v + 0.06
+	var base := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w, 0.014, d)
+	base.mesh = bm
+	base.material_override = base_mat
+	base.position.y = -0.008
+	tray_root.add_child(base)
+	var rail_h := 0.016
+	var rail_t := 0.022
+	for item in [[Vector3(w, rail_h, rail_t), Vector3(0, rail_h * 0.5 - 0.002, -d * 0.5 + rail_t * 0.5)],
+			[Vector3(w, rail_h, rail_t), Vector3(0, rail_h * 0.5 - 0.002, d * 0.5 - rail_t * 0.5)],
+			[Vector3(rail_t, rail_h, d), Vector3(-w * 0.5 + rail_t * 0.5, rail_h * 0.5 - 0.002, 0)],
+			[Vector3(rail_t, rail_h, d), Vector3(w * 0.5 - rail_t * 0.5, rail_h * 0.5 - 0.002, 0)]]:
+		var rail := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = item[0]
+		rail.mesh = rm
+		rail.material_override = wood_mat
+		rail.position = item[1]
+		tray_root.add_child(rail)
 
 func _terrain_shader() -> Shader:
 	var sh := Shader.new()
@@ -353,8 +409,8 @@ func _build_markers() -> void:
 			label.text = str(p.get("name", pid))
 			if Fonts.get_font() != null:
 				label.font = Fonts.get_font()
-			label.font_size = 40
-			label.pixel_size = 0.0026
+			label.font_size = 32
+			label.pixel_size = 0.0021
 			label.outline_size = 8
 			label.modulate = Color(1.0, 0.96, 0.88)
 			label.outline_modulate = Color(0.1, 0.08, 0.05, 0.9)
@@ -378,6 +434,140 @@ func _build_markers() -> void:
 		holder.add_child(area)
 		markers[pid] = holder
 	_apply_marker_state()
+
+## 桌 B 军事图层：与教师同一 time_sort/图层；贴地绘制，不新造路线
+func _rebuild_military() -> void:
+	if military_root == null or field == null:
+		return
+	for c in military_root.get_children():
+		c.queue_free()
+	var t := float(_current_state.get("time_sort", 10.8))
+	var layers: Array = _current_state.get("layers", DEFAULT_LAYERS) as Array
+	for r in GeoData.routes_at(t):
+		var d: Dictionary = r
+		var side := str(d.get("side", "red"))
+		if side == "red" and not layers.has("red_ops"):
+			continue
+		if side == "kmt" and not layers.has("kmt_ops"):
+			continue
+		_mil_route(d, side)
+	for a in GeoData.actions_at(t):
+		var d: Dictionary = a
+		var side := str(d.get("side", "red"))
+		if side == "red" and not layers.has("red_ops"):
+			continue
+		if side == "kmt" and not layers.has("kmt_ops"):
+			continue
+		var l: Dictionary = GeoData.action_location(d)
+		if l.is_empty():
+			continue
+		if not bool(geo.call("bbox_contains", bbox, float(l.get("lon", 0.0)), float(l.get("lat", 0.0)), 0.02)):
+			continue
+		_mil_action(l, side)
+	if layers.has("battle_sites"):
+		for bs in GeoData.battle_sites(t):
+			var b: Dictionary = bs
+			if str(b.get("location", "")) != "lubanchang":
+				continue
+			_mil_battle(str(b.get("label", "交战")))
+
+func _mil_route(r: Dictionary, side: String) -> void:
+	var pts: Array = r.get("points", [])
+	var local: Array[Vector3] = []
+	for p in pts:
+		if p is Array and (p as Array).size() >= 2:
+			var arr: Array = p
+			var lon := float(arr[0]); var lat := float(arr[1])
+			if bool(geo.call("bbox_contains", bbox, lon, lat, 0.02)):
+				local.append(field.local_for_lonlat(lon, lat) + Vector3(0, 0.010, 0))
+	if local.size() < 2:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := 0.013
+	for i in range(local.size() - 1):
+		var a: Vector3 = local[i]
+		var b: Vector3 = local[i + 1]
+		var dir := Vector3(b.x - a.x, 0, b.z - a.z)
+		if dir.length() < 0.0005:
+			continue
+		dir = dir.normalized()
+		var perp := Vector3(dir.z, 0, -dir.x) * half
+		var q0 := a - perp
+		var q1 := a + perp
+		var q2 := b - perp
+		var q3 := b + perp
+		_tri_mil(st, q0, q1, q3)
+		_tri_mil(st, q0, q3, q2)
+	# 末端箭头，明确行动方向
+	var tip: Vector3 = local[local.size() - 1]
+	var prev: Vector3 = local[local.size() - 2]
+	var adir := Vector3(tip.x - prev.x, 0, tip.z - prev.z)
+	if adir.length() > 0.001:
+		adir = adir.normalized()
+		var aperp := Vector3(adir.z, 0, -adir.x) * 0.020
+		_tri_mil(st, tip + adir * 0.030, tip - adir * 0.004 + aperp, tip - adir * 0.004 - aperp)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.72, 0.16, 0.12) if side == "red" else Color(0.16, 0.30, 0.58)
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color
+	mat.emission_energy_multiplier = 0.55
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	military_root.add_child(mi)
+
+func _tri_mil(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	st.set_normal(Vector3.UP); st.add_vertex(a)
+	st.set_normal(Vector3.UP); st.add_vertex(b)
+	st.set_normal(Vector3.UP); st.add_vertex(c)
+
+func _mil_action(l: Dictionary, side: String) -> void:
+	var pos: Vector3 = field.local_for_lonlat(float(l.get("lon", 0.0)), float(l.get("lat", 0.0)))
+	var mi := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.012
+	cone.height = 0.045
+	mi.mesh = cone
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.75, 0.18, 0.13) if side == "red" else Color(0.18, 0.32, 0.60)
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color
+	mat.emission_energy_multiplier = 0.5
+	mi.material_override = mat
+	mi.position = pos + Vector3(0, 0.026, 0)
+	military_root.add_child(mi)
+
+func _mil_battle(label: String) -> void:
+	var pos: Vector3 = field.local_for_lonlat(106.3108, 27.7247)
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(0.80, 0.58, 0.16)
+	gold.emission_enabled = true
+	gold.emission = Color(0.55, 0.38, 0.10)
+	gold.emission_energy_multiplier = 0.5
+	for ang in [-0.7, 0.7]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.085, 0.006, 0.007)
+		mi.mesh = bm
+		mi.material_override = gold
+		mi.position = pos + Vector3(0, 0.010, 0)
+		mi.rotation.y = ang
+		military_root.add_child(mi)
+	var lab := Label3D.new()
+	lab.text = label
+	if Fonts.get_font() != null:
+		lab.font = Fonts.get_font()
+	lab.font_size = 28
+	lab.pixel_size = 0.0018
+	lab.outline_size = 6
+	lab.modulate = Color(0.96, 0.84, 0.55)
+	lab.outline_modulate = Color(0.1, 0.07, 0.04, 0.9)
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lab.position = pos + Vector3(0.07, 0.145, 0.02)
+	military_root.add_child(lab)
 
 func _apply_marker_state() -> void:
 	for pid in markers:

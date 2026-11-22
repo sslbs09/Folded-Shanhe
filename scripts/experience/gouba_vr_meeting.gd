@@ -522,7 +522,7 @@ func _face_player(p: Node3D, target: Vector3) -> void:
 func _build_camera() -> void:
 	cam = Camera3D.new()
 	cam.name = "PreviewCamera"
-	cam.fov = 80.0
+	cam.fov = 88.0
 	cam.position = Vector3(0.0, 1.80, 0.02)
 	add_child(cam)
 	cam.look_at(Vector3(0.0, 0.95, -1.35), Vector3.UP)

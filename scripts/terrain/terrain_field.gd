@@ -60,6 +60,23 @@ func _sample() -> void:
 	var span := maxf(1.0, elev_max - elev_min)
 	for k in norms.size():
 		norms[k] = clampf((norms[k] - elev_min) / span, 0.0, 1.0)
+	# 展示级 3×3 两次平滑：只作用于渲染网格，不修改原始 DEM 高程与地理坐标；
+	# 目的是压低三角面高频噪声，让山脊/河谷轮廓可读。
+	var smoothed := norms.duplicate()
+	for _p in 2:
+		var src := smoothed.duplicate()
+		for j in grid_v:
+			for i in grid_u:
+				var sum := 0.0
+				var cnt := 0
+				for dj in range(-1, 2):
+					for di in range(-1, 2):
+						var ii := clampi(i + di, 0, grid_u - 1)
+						var jj := clampi(j + dj, 0, grid_v - 1)
+						sum += src[jj * grid_u + ii]
+						cnt += 1
+				smoothed[j * grid_u + i] = sum / float(cnt)
+	norms = smoothed
 	var layer: Dictionary = geo.call("relief_for", bbox)
 	layer_id = str(layer.get("id", "global"))
 	m_per_px = float(layer.get("m_per_px", 135.0))
@@ -177,6 +194,38 @@ func _normal(u: float, v: float, eps: float) -> Vector3:
 	return Vector3(-dx, 1.0, -dz).normalized()
 
 ## 真实河道叠在真实地形上（不是示意曲线）
+## 侧壁：把地形切片边缘落到基座，形成实体沙盘而不是悬空面片
+func build_skirt_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bottom := BASE_Y - 0.001
+	for i in range(grid_u - 1):
+		var u0 := float(i) / float(grid_u - 1)
+		var u1 := float(i + 1) / float(grid_u - 1)
+		_skirt_quad(st, Vector2(u0, 0.0), Vector2(u1, 0.0), bottom)
+		_skirt_quad(st, Vector2(u0, 1.0), Vector2(u1, 1.0), bottom)
+	for j in range(grid_v - 1):
+		var v0 := float(j) / float(grid_v - 1)
+		var v1 := float(j + 1) / float(grid_v - 1)
+		_skirt_quad(st, Vector2(0.0, v0), Vector2(0.0, v1), bottom)
+		_skirt_quad(st, Vector2(1.0, v0), Vector2(1.0, v1), bottom)
+	return st.commit()
+
+func _skirt_quad(st: SurfaceTool, a: Vector2, b: Vector2, bottom: float) -> void:
+	var pa := local_pos(a.x, a.y)
+	var pb := local_pos(b.x, b.y)
+	var q0 := Vector3(pa.x, pa.y, pa.z)
+	var q1 := Vector3(pb.x, pb.y, pb.z)
+	var q2 := Vector3(pa.x, bottom, pa.z)
+	var q3 := Vector3(pb.x, bottom, pb.z)
+	var n := Vector3(q1.z - q0.z, 0, -(q1.x - q0.x)).normalized()
+	st.set_normal(n); st.add_vertex(q0)
+	st.set_normal(n); st.add_vertex(q2)
+	st.set_normal(n); st.add_vertex(q1)
+	st.set_normal(n); st.add_vertex(q1)
+	st.set_normal(n); st.add_vertex(q2)
+	st.set_normal(n); st.add_vertex(q3)
+
 func build_water_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -215,6 +264,6 @@ func vertical_exaggeration() -> float:
 	return (RELIEF / relief_m) / (1.0 / horizontal)
 
 func note() -> String:
-	return "视野 %.0f×%.0f km · DEM z%d（%.0f m/px）· 高程 %.0f–%.0f m · 垂直夸大 ×%.1f" % [
+	return "视野 %.0f×%.0f km · DEM z%d（%.0f m/px）· 高程 %.0f–%.0f m · 垂直夸大 ×%.1f · 3×3 显示级平滑" % [
 		span_km, span_km / maxf(0.35, float(geo.call("bbox_aspect", bbox))),
 		12 if layer_id == "zg" else 10, m_per_px, elev_min, elev_max, vertical_exaggeration()]
