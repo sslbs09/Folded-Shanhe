@@ -200,7 +200,7 @@ func _build_room() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.06, 0.055, 0.05)
+	e.background_color = Color(0.10, 0.115, 0.14)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.55, 0.50, 0.42)
 	e.ambient_light_energy = 0.75
@@ -530,12 +530,21 @@ func _build_camera() -> void:
 
 # ---------------------------------------------------------------- Beat 状态
 
+const BEAT_TIME := {"B1": 10.0, "B2": 10.05, "B3": 10.2, "B4": 10.2,
+	"B5": 10.6, "B6": 10.9, "B7": 11.05, "B8": 11.2, "B9": 16.0}
+
 func set_beat(i: int, log_view: bool) -> void:
 	var bs := _beats()
 	if i < 0 or i >= bs.size():
 		return
 	current_beat = i
 	var b := bs[i] as Dictionary
+	if sandbox != null:
+		var bid0 := str(b.get("id", ""))
+		var t0: float = float(BEAT_TIME.get(bid0, 10.0))
+		if bid0 == "B9" and not revealed:
+			t0 = 11.2
+		sandbox.set_time(t0)
 	ct_beat.text = "节拍 %d / %d ｜ %s ｜ %s" % [i + 1, bs.size(), str(b.get("id", "")), str(b.get("time_label", ""))]
 	_update_speaker(b)
 	_update_evidence(b)
@@ -637,6 +646,8 @@ func _update_evidence(b: Dictionary) -> void:
 		ev_buttons.add_child(eb)
 	ev_body.text = "[color=#5c4a38]点击上方编号查看史料原文或人物观点；点击对话中的地点（左侧面板◇按钮）或桌上地点标记，沙盘会聚焦到该地。[/color]
 
+[color=#8c2f24]■[/color] 红军行动　[color=#2f4d8c]■[/color] 国民党军　[color=#b8641e]┄[/color] 史料示意路线　[color=#2f8fb0]┄[/color] 学生推演（非史实）　[color=#8c6a1e]✚[/color] 交战地点
+
 [color=#6b563f]%s[/color]" % (sandbox.scale_note() if sandbox != null else "")
 
 func _on_meta(url: Variant) -> void:
@@ -681,6 +692,8 @@ func _focus_sandbox_for_beat(b: Dictionary) -> void:
 	if lid == "":
 		return
 	var span := 10.0 if lid != "gouba" else 8.0
+	if str(b.get("id", "")) == "B9":
+		span = 46.0
 	sandbox.focus_on(lid, span)
 	focus_lid = lid
 
@@ -757,6 +770,8 @@ func _submit_judgment() -> void:
 
 func _reveal() -> void:
 	revealed = true
+	if sandbox != null:
+		sandbox.set_time(16.0)
 	LearningRecord.log_event("gouba_reveal", {"beat": str(_beat(current_beat).get("id", "")), "source": "v12_vr_meeting"})
 	ct_status.text = "已揭示：3/11 凌晨指令取消进攻；3/15 鲁班场战斗未克；3/16 三渡赤水。"
 	reveal_requested.emit()

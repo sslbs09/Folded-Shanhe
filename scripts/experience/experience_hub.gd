@@ -49,8 +49,14 @@ func _ready() -> void:
 		if a == "--pkgcheck":
 			_run_pkgcheck()
 			return
+		if a.begins_with("--roomshots="):
+			_run_roomshots(a.get_slice("=", 1))
+			return
 		if a.begins_with("--figshots="):
 			_run_figshots(a.get_slice("=", 1))
+			return
+		if a == "--roomtour":
+			_setup_roomtour()
 			return
 		if a == "--fgdemo":
 			_setup_fgdemo()
@@ -99,10 +105,49 @@ func _ensure_world() -> bool:
 	wm.connect("meeting_request", Callable(self, "_return_to_room"))
 	return true
 
+## 战役观察模式的“展陈底座”：给大地形一个明确边界，避免漂浮在黑色虚空
+func _ensure_display_base() -> void:
+	if wm == null or wm.get_node_or_null("DisplayBase") != null:
+		return
+	var geo: GeoMap = wm.get("geo") as GeoMap
+	if geo == null:
+		return
+	var holder := Node3D.new()
+	holder.name = "DisplayBase"
+	wm.add_child(holder)
+	var w: float = geo.width_km
+	var h: float = geo.height_km
+	var base := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(w + 10.0, 1.4, h + 10.0)
+	base.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.22, 0.16, 0.11)
+	mat.roughness = 0.95
+	base.material_override = mat
+	base.position = Vector3(w * 0.5, -0.9, h * 0.5)
+	holder.add_child(base)
+	# 四边木框（观察模式的边界提示）
+	var rim_col := Color(0.36, 0.26, 0.16)
+	for spec in [[w + 12.0, 1.2, 0.8, w * 0.5, -0.2, -0.9],
+			[w + 12.0, 1.2, 0.8, w * 0.5, -0.2, h + 0.9],
+			[0.8, 1.2, h + 0.8, -0.9, -0.2, h * 0.5],
+			[0.8, 1.2, h + 0.8, w + 0.9, -0.2, h * 0.5]]:
+		var rim := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(float(spec[0]), float(spec[1]), float(spec[2]))
+		rim.mesh = rm
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = rim_col
+		rim.material_override = rmat
+		rim.position = Vector3(float(spec[3]), float(spec[4]), float(spec[5]))
+		holder.add_child(rim)
+
 func _enter_observation(lid: String) -> void:
 	if not _ensure_world():
 		room.call("set_status", "战役观察模式加载失败（地形资源缺失）。")
 		return
+	_ensure_display_base()
 	mode = "observe"
 	wm.visible = true
 	room.visible = false
@@ -162,7 +207,7 @@ func _update_location_info(lid: String) -> void:
 	if not loc.is_empty():
 		name = str(loc.get("historical_name", lid))
 	info_title.text = "地点 · %s" % name
-	var txt := "[color=#b9a77f]从会议室沙盘进入的局部地形观察。[/color]
+	var txt := "[color=#d8c9a8]从会议室沙盘进入的战役观察。[/color]  [color=#e06a50]■红军[/color] [color=#7fa0d0]■国民党军[/color] [color=#d8a05f]┄史料示意[/color] [color=#78c8e0]┄学生推演[/color]
 
 "
 	if not loc.is_empty():
@@ -192,9 +237,9 @@ func _focus_location(lid: String) -> void:
 	var p: Vector3 = geo.lonlat_to_local(float(loc.get("longitude", 0.0)), float(loc.get("latitude", 0.0)),
 		Callable(wm, "_height_km"))
 	if wm.has_method("_goto_smooth"):
-		wm.call("_goto_smooth", p, 30.0, 0.9, 2.3, 0.7)
+		wm.call("_goto_smooth", p, 190.0, 0.52, 2.3, 1.1)
 	else:
-		wm.call("_goto", p, 30.0, 0.9, 2.3)
+		wm.call("_goto", p, 190.0, 0.52, 2.3)
 
 # ---------------------------------------------------------------- 节点
 
@@ -417,6 +462,89 @@ func xr_back() -> void:
 	if mode == "observe":
 		_return_to_room()
 
+# ---------------------------------------------------------------- 房间多角度走查
+
+func _run_roomshots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var cam: Camera3D = room.get_node("PreviewCamera") as Camera3D
+	# 正面
+	cam.position = Vector3(0, 1.55, -0.20)
+	cam.look_at(Vector3(0, 1.05, -1.40), Vector3.UP)
+	await _shot(dir + "/room_01_front.png")
+	# 左转 90（堂屋中心看左墙）
+	cam.position = Vector3(0, 1.50, -1.30)
+	cam.look_at(Vector3(-2.70, 1.25, -1.30), Vector3.UP)
+	await _shot(dir + "/room_02_left90.png")
+	# 右转 90
+	cam.position = Vector3(0, 1.50, -1.30)
+	cam.look_at(Vector3(2.70, 1.25, -1.30), Vector3.UP)
+	await _shot(dir + "/room_03_right90.png")
+	# 后方 180（朝门/院坝）
+	cam.position = Vector3(0, 1.50, -0.60)
+	cam.look_at(Vector3(0, 1.30, 2.60), Vector3.UP)
+	await _shot(dir + "/room_04_back.png")
+	# 抬头看屋顶
+	cam.position = Vector3(0, 1.50, -1.30)
+	cam.look_at(Vector3(0, 3.10, -1.30), Vector3.UP)
+	await _shot(dir + "/room_05_roof.png")
+	# 低视角看墙脚/地板
+	cam.position = Vector3(0, 0.85, 0.9)
+	cam.look_at(Vector3(0, 1.2, -2.4), Vector3.UP)
+	await _shot(dir + "/room_06_low.png")
+	# 室外俯瞰（证明建筑体量）
+	cam.position = Vector3(4.2, 5.2, 4.6)
+	cam.look_at(Vector3(0, 1.4, -1.3), Vector3.UP)
+	await _shot(dir + "/room_07_outside.png")
+	# 靠近沙盘
+	cam.position = Vector3(0.0, 1.30, -0.10)
+	cam.look_at(Vector3(0.0, 1.02, -1.35), Vector3.UP)
+	await _shot(dir + "/room_08_sandbox_close.png")
+	get_tree().quit(0)
+
+# ---------------------------------------------------------------- 房间空间走查录像
+
+var _rt := false
+var _rt_frame := 0
+var _rt_cam: Camera3D
+var _rt_target_pos := Vector3.ZERO
+var _rt_target_look := Vector3.ZERO
+
+func _setup_roomtour() -> void:
+	await get_tree().process_frame
+	_rt = true
+	_rt_cam = room.get_node("PreviewCamera") as Camera3D
+	_rt_target_pos = Vector3(0, 1.55, -0.20)
+	_rt_target_look = Vector3(0, 1.05, -1.40)
+	_rt_cam.position = _rt_target_pos
+	_rt_cam.look_at(_rt_target_look, Vector3.UP)
+
+func _process_roomtour() -> void:
+	_rt_frame += 1
+	var f := _rt_frame
+	if f == 60:
+		_rt_target_pos = Vector3(0, 1.50, -1.30); _rt_target_look = Vector3(-2.70, 1.25, -1.30)
+	elif f == 220:
+		_rt_target_pos = Vector3(0, 1.50, -1.30); _rt_target_look = Vector3(2.70, 1.25, -1.30)
+	elif f == 380:
+		_rt_target_pos = Vector3(0, 1.50, -0.60); _rt_target_look = Vector3(0, 1.30, 2.60)
+	elif f == 540:
+		_rt_target_pos = Vector3(0, 1.50, -1.30); _rt_target_look = Vector3(0, 3.10, -1.30)
+	elif f == 660:
+		_rt_target_pos = Vector3(0.0, 1.20, -0.05); _rt_target_look = Vector3(0.0, 1.02, -1.35)
+	elif f == 780:
+		_rt_target_pos = Vector3(-1.50, 1.15, -1.10); _rt_target_look = Vector3(-0.35, 0.95, -1.32)
+	elif f == 900:
+		_rt_target_pos = Vector3(0, 1.55, -0.20); _rt_target_look = Vector3(0, 1.05, -1.40)
+	var t := 0.06
+	_rt_cam.global_position = _rt_cam.global_position.lerp(_rt_target_pos, t)
+	var look := _rt_cam.global_position + (-_rt_cam.global_transform.basis.z)
+	look = look.lerp(_rt_target_look, t)
+	_rt_cam.look_at(look, Vector3.UP)
+	if f == 1020:
+		get_tree().quit(0)
+
 # ---------------------------------------------------------------- 人物截图/演示
 
 func _run_figshots(dir: String) -> void:
@@ -614,6 +742,12 @@ func _run_hshots(dir: String) -> void:
 	room.call("_reveal")
 	await get_tree().process_frame
 	await _shot(dir + "/v13_07_unlocked_room.png")
+	# 历史路线 vs 学生推演 对照
+	var sb2: TableSandbox = room.get("sandbox") as TableSandbox
+	if sb2 != null:
+		sb2.add_plan_point(sb2.global_position + Vector3(-0.28, 0.24, 0.10))
+		sb2.add_plan_point(sb2.global_position + Vector3(0.10, 0.24, -0.12))
+	await _shot(dir + "/v15_08_plan_vs_history.png")
 	get_tree().quit(0)
 
 var _demo := false
@@ -636,7 +770,9 @@ func _setup_hdemo() -> void:
 	_demo_actions = [
 		{"frame": 40, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
 			"act": func() -> void: room.call("set_beat", 3, true)},
-		{"frame": 120, "pos": func() -> Vector2: return _panel_screen("TableSandbox"),
+		{"frame": 80, "pos": func() -> Vector2: return _panel_screen("PanelEvidence"),
+			"act": func() -> void: room.call("_show_evidence", "GX-04")},
+		{"frame": 140, "pos": func() -> Vector2: return _panel_screen("TableSandbox"),
 			"act": func() -> void: room.call("_on_sandbox_location", "dagu_xinchang")},
 		{"frame": 230, "pos": func() -> Vector2: return Vector2(120, 300),
 			"act": func() -> void: _return_to_room()},
@@ -677,6 +813,9 @@ func _panel_screen(pname: String) -> Vector2:
 	return cam.unproject_position(p.global_position)
 
 func _process(_delta: float) -> void:
+	if _rt:
+		_process_roomtour()
+		return
 	if _fg_cam != null:
 		_process_fgdemo()
 		return

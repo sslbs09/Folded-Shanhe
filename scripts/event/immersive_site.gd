@@ -69,10 +69,22 @@ static func build(data: Dictionary) -> Node3D:
 		sw.position = Vector3(float(sx), wl * 0.5, 0)
 		_texture_mesh(sw, "wood", Color(0.52, 0.42, 0.30))
 		hall.add_child(sw)
+		print("[SITE] sidewall x=", sx, " pos=", sw.position, " hall=", hall.position, " size=", (sw.mesh as BoxMesh).size)
 		var swu := _box(Vector3(0.05, wu, hw.y), Color(0.86, 0.84, 0.78))
 		swu.position = Vector3(float(sx), wl + wu * 0.5, 0)
 		_texture_mesh(swu, "plaster", Color(0.86, 0.84, 0.78))
 		hall.add_child(swu)
+	# 前檐墙：门洞两侧的板壁（只留 1.2m 门洞），把室内围合起来
+	var front_panel_w: float = (hw.x - D["door_w"]) * 0.5
+	for fx in [-1.0, 1.0]:
+		var fp := _box(Vector3(front_panel_w, wl, 0.06), Color(0.52, 0.42, 0.30))
+		fp.position = Vector3(fx * (D["door_w"] * 0.5 + front_panel_w * 0.5), wl * 0.5, hw.y * 0.5)
+		_texture_mesh(fp, "wood", Color(0.52, 0.42, 0.30))
+		hall.add_child(fp)
+		var fpu := _box(Vector3(front_panel_w, wu, 0.05), Color(0.86, 0.84, 0.78))
+		fpu.position = Vector3(fx * (D["door_w"] * 0.5 + front_panel_w * 0.5), wl + wu * 0.5, hw.y * 0.5)
+		_texture_mesh(fpu, "plaster", Color(0.86, 0.84, 0.78))
+		hall.add_child(fpu)
 	# 门洞框（前廊两柱之间）：双柱 + 门楣（door_h 2.1m）
 	var dw: float = D["door_w"]
 	var dh: float = D["door_h"]
@@ -101,14 +113,46 @@ static func build(data: Dictionary) -> Node3D:
 	rs.position = Vector3(0, (ridge_h + eave_h) * 0.5, half_run * 0.5)
 	rs.rotation_degrees.x = ang
 	roof.add_child(rs)
-	var ridge := _box(Vector3(hw.x + 0.45, 0.05, 0.09), Color(0.30, 0.32, 0.38))
+	var ridge := _box(Vector3(hw.x + 0.45, 0.12, 0.42), Color(0.30, 0.32, 0.38))
 	ridge.name = "Ridge"
-	ridge.position = Vector3(0, ridge_h, 0)
+	ridge.position = Vector3(0, ridge_h + 0.01, 0)
 	roof.add_child(ridge)
 	for ez in [-half_run, half_run]:
 		var eb := _box(Vector3(hw.x + 0.42, 0.03, 0.08), Color(0.82, 0.80, 0.74))
 		eb.position = Vector3(0, eave_h + 0.02, float(ez))
 		roof.add_child(eb)
+	# 山墙三角（檐口 2.3m → 屋脊 3.6m 的三角形封闭），前后各一
+	_gable_tri(hw.x, eave_h, ridge_h, -hw.y * 0.5, Color(0.84, 0.82, 0.76), hall)
+	_gable_tri(hw.x, eave_h, ridge_h, hw.y * 0.5, Color(0.84, 0.82, 0.76), hall)
+	# 两侧山墙三角（沿 Z 方向的斜顶下方）
+	_gable_tri_z(hw.y, eave_h, ridge_h, -hw.x * 0.5, Color(0.82, 0.80, 0.74), hall)
+	_gable_tri_z(hw.y, eave_h, ridge_h, hw.x * 0.5, Color(0.82, 0.80, 0.74), hall)
+	# 室内望板（封闭屋顶内侧，避免抬头看到“黑色虚空”）
+	for cz in [-1.0, 1.0]:
+		var ceil := _box(Vector3(hw.x + 0.02, 0.02, slab_len - 0.05), Color(0.34, 0.27, 0.19))
+		ceil.position = Vector3(0, (ridge_h + eave_h) * 0.5 - 0.06, float(cz) * half_run * 0.5)
+		ceil.rotation_degrees.x = -ang * float(cz)
+		hall.add_child(ceil)
+	# 山墙上部（墙顶 1.8m → 檐口 2.3m），把房间围合起来
+	var up_h: float = eave_h - (wl + wu)
+	var back_up := _box(Vector3(hw.x, up_h, 0.06), Color(0.80, 0.78, 0.72))
+	back_up.position = Vector3(0, wl + wu + up_h * 0.5, -hw.y * 0.5)
+	_texture_mesh(back_up, "plaster", Color(0.80, 0.78, 0.72))
+	hall.add_child(back_up)
+	for sx2 in [-hw.x * 0.5, hw.x * 0.5]:
+		var side_up := _box(Vector3(0.05, up_h, hw.y), Color(0.80, 0.78, 0.72))
+		side_up.position = Vector3(float(sx2), wl + wu + up_h * 0.5, 0)
+		_texture_mesh(side_up, "plaster", Color(0.80, 0.78, 0.72))
+		hall.add_child(side_up)
+	# 门楣上方墙板（前檐下）
+	var front_up := _box(Vector3(hw.x, up_h, 0.05), Color(0.80, 0.78, 0.72))
+	front_up.position = Vector3(0, wl + wu + up_h * 0.5, hw.y * 0.5)
+	_texture_mesh(front_up, "plaster", Color(0.80, 0.78, 0.72))
+	hall.add_child(front_up)
+	# 屋脊封板（望板中缝）
+	var ridge_board := _box(Vector3(hw.x + 0.04, 0.02, 0.56), Color(0.32, 0.25, 0.18))
+	ridge_board.position = Vector3(0, ridge_h - 0.07, 0)
+	hall.add_child(ridge_board)
 	# 会议桌 + 长凳（堂屋中央）
 	var tbl := Node3D.new()
 	tbl.name = "MeetingTable"
@@ -315,6 +359,46 @@ static func _texture_mesh(mi: MeshInstance3D, kind: String, base: Color) -> void
 	m.roughness = 0.95
 	m.uv1_scale = Vector3(2.0, 2.0, 1.0)
 	mi.material_override = m
+
+## 三角形山墙（双面可见），宽 width、底边 base_y、顶点 apex_y、平面 z
+static func _gable_tri(width: float, base_y: float, apex_y: float, z: float, color: Color, parent: Node3D) -> void:
+	var verts := PackedVector3Array([
+		Vector3(-width * 0.5, base_y, z),
+		Vector3(width * 0.5, base_y, z),
+		Vector3(0, apex_y, z),
+	])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	parent.add_child(mi)
+
+## 侧山墙三角（YZ 平面）：沿 Z 宽 width、底边 base_y、顶点 apex_y、平面 x
+static func _gable_tri_z(width: float, base_y: float, apex_y: float, x: float, color: Color, parent: Node3D) -> void:
+	var verts := PackedVector3Array([
+		Vector3(x, base_y, -width * 0.5),
+		Vector3(x, base_y, width * 0.5),
+		Vector3(x, apex_y, 0),
+	])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	parent.add_child(mi)
 
 static func _mat(mi: MeshInstance3D, color: Color) -> MeshInstance3D:
 	var m := StandardMaterial3D.new()

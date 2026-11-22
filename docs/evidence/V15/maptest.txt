@@ -2,8 +2,8 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
 [HISTORY] HistoryData autoload ready
 [HISTORY] 数据加载完成，审计问题数: 0
-[MAP] 地图就绪 总耗时 2908 ms（theme=archive）
-[PASS] M1 地图冷启动 2908 ms（<10s 目标；geo 89/资源 237/碰撞 2544/图层 7）
+[MAP] 地图就绪 总耗时 2866 ms（theme=archive）
+[PASS] M1 地图冷启动 2866 ms（<10s 目标；geo 106/资源 264/碰撞 2460/图层 9）
 [PASS] M2 GeoMap 回环误差<0.0001°，茅台河谷高程 491 m 合理
 [PASS] M3 河流层构建（OSM 赤水河，8 段）且可见
 [PASS] M4 图层 1/4 切换生效

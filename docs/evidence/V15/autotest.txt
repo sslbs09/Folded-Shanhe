@@ -125,7 +125,7 @@ If you want to set size, change the anchors or consider using set_deferred().
 [PASS] B9 导出含 perspective_walkthrough 独立字段（浏览/视角/史料/复盘2题），V05 定义未改
 [PASS] B11 相邻渡口射线：A→taipingdu B→jiuxikou 中点→lintan 确定=true（重叠时命中最近标记=正确）
 [PASS] B10 指向一致性：准星正对渡口 → update_hover 返回该渡口（4/4，含投影重叠情形）
-[MAP] 地图就绪 总耗时 2127 ms（theme=archive）
-[PASS] B12 V08 战役地图：缓存冷启动 2127 ms（<10s）+ 真实地理指向一致（5 渡口）+ 河流层可见
+[MAP] 地图就绪 总耗时 2739 ms（theme=archive）
+[PASS] B12 V08 战役地图：缓存冷启动 2739 ms（<10s）+ 真实地理指向一致（5 渡口）+ 河流层可见
 === 自动验收结束：全部通过 ===
 AUTOTEST_PASS

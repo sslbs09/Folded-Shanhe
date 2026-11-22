@@ -536,13 +536,13 @@ func _process(delta: float) -> void:
 func _adapt_labels() -> void:
 	for lid in location_nodes:
 		var d := cam.global_position.distance_to((location_nodes[lid] as Node3D).global_position)
-		var ps := clampf(d * 0.00045, 0.005, 0.045)
+		var ps := clampf(d * 0.00045, 0.005, 0.022)
 		for c in (location_nodes[lid] as Node3D).get_children():
 			if c is Label3D:
 				(c as Label3D).pixel_size = ps
 	for aid in action_nodes:
 		var d2 := cam.global_position.distance_to((action_nodes[aid] as Node3D).global_position)
-		var ps2 := clampf(d2 * 0.00045, 0.005, 0.045)
+		var ps2 := clampf(d2 * 0.00045, 0.005, 0.020)
 		for c in (action_nodes[aid] as Node3D).get_children():
 			if c is Label3D:
 				(c as Label3D).pixel_size = ps2

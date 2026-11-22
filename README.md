@@ -54,7 +54,8 @@ Godot_v4.7.2-stable_win64_console.exe --path . --scene res://scenes/xr/long_marc
 说明：`docs/V12_完整体验.md`（V12 流程/空间面板/沙盘/门禁）与
 `docs/V13_会议室主场景纠偏.md`（V13：**启动即历史会议室**，桌上沙盘为主，全局地形改为战役观察模式）与
 `docs/V14_会议人物重建.md`（V14：低模红军人物）与
-`docs/V15_会议室与沙盘视觉定稿.md`（V15：厚木桌 + 实体木框沙盘 + 纸张卷宗 UI + 制服标识历史校核）。
+`docs/V15_会议室与沙盘视觉定稿.md`（V15：厚木桌 + 实体木框沙盘 + 纸张卷宗 UI + 制服标识历史校核）与
+`docs/V15_实机走查与修复.md`（房间八机位走查、军事链路追踪、时间门控与局部观察底座）。
 Windows 演示包：`builds/LongMarchV12/`（桌面）与 `builds/LongMarchV12_XR/`（XR 入口），由 `tools/export_windows.ps1` 生成。
 
 ### 苟坝会议推演原型（路线调整，独立场景）

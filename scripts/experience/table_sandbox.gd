@@ -50,6 +50,11 @@ var plan_root_pts: Array = []
 var highlight_node: Node3D
 var _plan_pts: Array = []
 var time_filter := -1.0
+const ROUTE_META := {
+	"SR1": [10.5, "red"], "SR2": [14.9, "red"], "SR3": [15.9, "red"],
+	"SR4": [11.1, "kmt"], "SR5": [14.8, "kmt"],
+}
+const BATTLE_SITES := {"lubanchang": "3/15 鲁班场战斗", "tucheng": "1/28 土城战斗"}
 var _last_hmin := 0.0
 var _last_relief := 1.0
 
@@ -314,6 +319,14 @@ func _rebuild(animate: bool) -> void:
 		var tw := create_tween()
 		tw.tween_property(mesh_root, "scale", Vector3.ONE, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
+## 时间门禁：只显示 time_sort ≤ 当前时刻的史料行动与示意线
+func set_time(t: float) -> void:
+	if is_equal_approx(time_filter, t):
+		return
+	time_filter = t
+	if mesh_inst != null:
+		_rebuild(false)
+
 ## 供 UI 引用的比例/精度说明（标注在史料面板默认页）
 func scale_note() -> String:
 	var exag := (RELIEF_M / _last_relief) / (TRAY_W / (current_span_km * 1000.0))
@@ -408,6 +421,12 @@ func _place_rivers(bb: Array, hmin: float, relief: float) -> void:
 					segm.quaternion = Quaternion(axis.normalized(), up.angle_to(dir.normalized()))
 			line_root.add_child(segm)
 
+func _clamp_lon(lon: float, bb: Array) -> float:
+	return clampf(lon, float(bb[0]), float(bb[2]))
+
+func _clamp_lat(lat: float, bb: Array) -> float:
+	return clampf(lat, float(bb[1]), float(bb[3]))
+
 func _inside(lon: float, lat: float, bb: Array) -> bool:
 	return lon >= float(bb[0]) and lon <= float(bb[2]) and lat >= float(bb[1]) and lat <= float(bb[3])
 
@@ -423,7 +442,7 @@ func _place_markers(bb: Array, hmin: float, relief: float) -> void:
 		var node := Node3D.new()
 		node.name = "Loc_" + lid
 		node.position = p + Vector3(0, 0.003, 0)
-		var pin := _sph(0.0055, Color(0.86, 0.66, 0.26))
+		var pin := _sph(0.008, Color(0.90, 0.68, 0.26))
 		node.add_child(pin)
 		var key_labels := ["gouba", "dagu_xinchang", "lubanchang", "maotai"]
 		if lid in key_labels:
@@ -469,27 +488,93 @@ func _place_actions(bb: Array, hmin: float, relief: float) -> void:
 		var c := Color(0.80, 0.28, 0.20) if side == "red" else Color(0.32, 0.48, 0.64)
 		var node := Node3D.new()
 		node.position = p + Vector3(0, 0.010, 0)
-		node.add_child(_cyl(0.0045, 0.012, c))
+		node.add_child(_cyl(0.006, 0.016, c))
 		action_nodes[str(act.get("id", ""))] = node
 		marker_root.add_child(node)
+	# 交战地点标记（史料有明确交战记载的地点）
+	for lid in BATTLE_SITES:
+		if not markers.has(lid):
+			continue
+		if time_filter >= 0.0 and time_filter < 14.0 and lid == "lubanchang":
+			continue
+		var mp := (markers[lid] as Node3D).position
+		var bm := Node3D.new()
+		var r1 := _box_mesh(Vector3(0.050, 0.005, 0.008), Color(0.86, 0.24, 0.18))
+		r1.rotation_degrees.y = 45.0
+		bm.add_child(r1)
+		var r2 := _box_mesh(Vector3(0.050, 0.005, 0.008), Color(0.22, 0.34, 0.62))
+		r2.rotation_degrees.y = -45.0
+		bm.add_child(r2)
+		var bl := Label3D.new()
+		bl.text = "交战 " + str(BATTLE_SITES[lid])
+		bl.font_size = 30
+		bl.pixel_size = 0.0006
+		bl.modulate = Color(1.0, 0.86, 0.62)
+		bl.outline_size = 4
+		bl.outline_modulate = Color(0.16, 0.10, 0.06, 0.9)
+		bl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		bl.position = Vector3(0, 0.024, 0)
+		bm.add_child(bl)
+		bm.position = mp + Vector3(0, 0.004, 0)
+		marker_root.add_child(bm)
 	for r in routes:
 		var rt := r as Dictionary
+		var rid := str(rt.get("id", ""))
+		var meta: Array = ROUTE_META.get(rid, [0.0, "red"])
+		if time_filter >= 0.0 and float(meta[0]) > time_filter:
+			continue
 		var pts: Array = rt.get("points", [])
 		if pts.size() < 2:
 			continue
 		var node2 := Node3D.new()
-		var col := Color(0.78, 0.40, 0.24)
+		var col := Color(0.88, 0.16, 0.10) if str(meta[1]) == "red" else Color(0.14, 0.24, 0.66)
 		for i in range(pts.size() - 1):
 			var a2 := pts[i] as Array
 			var b2 := pts[i + 1] as Array
-			if not (_inside(float(a2[0]), float(a2[1]), bb) and _inside(float(b2[0]), float(b2[1]), bb)):
+			var a_in := _inside(float(a2[0]), float(a2[1]), bb)
+			var b_in := _inside(float(b2[0]), float(b2[1]), bb)
+			if not (a_in or b_in):
 				continue
-			var pa := _pos_for(float(a2[0]), float(a2[1]), bb, hmin, relief) + Vector3(0, 0.006, 0)
-			var pb := _pos_for(float(b2[0]), float(b2[1]), bb, hmin, relief) + Vector3(0, 0.006, 0)
+			var la := _clamp_lon(float(a2[0]), bb)
+			var lb := _clamp_lat(float(a2[1]), bb)
+			var lc := _clamp_lon(float(b2[0]), bb)
+			var ld := _clamp_lat(float(b2[1]), bb)
+			var pa := _pos_for(la, lb, bb, hmin, relief) + Vector3(0, 0.006, 0)
+			var pb := _pos_for(lc, ld, bb, hmin, relief) + Vector3(0, 0.006, 0)
 			node2.add_child(_dashed_segment(pa, pb, 8, col))
 		if node2.get_child_count() > 0:
+			# 末端箭头（方向感）
+			var last_a: Array = pts[pts.size() - 2]
+			var last_b: Array = pts[pts.size() - 1]
+			if _inside(float(last_a[0]), float(last_a[1]), bb) and _inside(float(last_b[0]), float(last_b[1]), bb):
+				var pa2 := _pos_for(float(last_a[0]), float(last_a[1]), bb, hmin, relief) + Vector3(0, 0.008, 0)
+				var pb2 := _pos_for(float(last_b[0]), float(last_b[1]), bb, hmin, relief) + Vector3(0, 0.008, 0)
+				node2.add_child(_arrow(pa2, pb2, col))
 			line_root.add_child(node2)
-			route_nodes[str(rt.get("id", ""))] = node2
+			route_nodes[rid] = node2
+
+func _arrow(a: Vector3, b: Vector3, c: Color) -> Node3D:
+	var holder := Node3D.new()
+	var dir := b - a
+	if dir.length() < 0.0001:
+		return holder
+	var head := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.016, 0.026, 0.016)
+	head.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.emission_enabled = true
+	mat.emission = c
+	mat.emission_energy_multiplier = 0.35
+	head.material_override = mat
+	head.position = b + dir.normalized() * 0.010
+	var up := Vector3.UP
+	var axis := up.cross(dir.normalized())
+	if axis.length() > 0.0001:
+		head.quaternion = Quaternion(axis.normalized(), up.angle_to(dir.normalized()))
+	holder.add_child(head)
+	return holder
 
 func _dashed_segment(a: Vector3, b: Vector3, dashes: int, c: Color) -> Node3D:
 	var holder := Node3D.new()
@@ -502,7 +587,7 @@ func _dashed_segment(a: Vector3, b: Vector3, dashes: int, c: Color) -> Node3D:
 		var pa := a + dir * t0
 		var pb := a + dir * t1
 		var mid := (pa + pb) * 0.5
-		var seg := _cyl(0.0022, pa.distance_to(pb), c)
+		var seg := _cyl(0.0042, pa.distance_to(pb), c)
 		seg.position = mid
 		if dir.length() > 0.0001:
 			var up := Vector3.UP
