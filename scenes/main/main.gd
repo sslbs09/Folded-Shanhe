@@ -85,9 +85,8 @@ func _build_everything() -> void:
 	room.evidence_requested.connect(_open_evidence)
 	room.review_requested.connect(_open_review)
 
-	# 2. 地图示意纹理（程序生成，含中文标注与免责说明）
-	print("[BOOT] 2/6 生成地图示意纹理…")
-	var map_tex := await _build_map_texture()
+	# 2. V17：统一历史地理数据（桌 A 战役地图 + 桌 B 真实 DEM 地形）
+	print("[BOOT] 2/6 载入统一地理数据…")
 	print("[BOOT] 3/6 构建地形与展开动画…")
 
 	# 3. 地形展示
@@ -95,7 +94,8 @@ func _build_everything() -> void:
 	viewer.name = "TerrainViewer"
 	add_child(viewer)
 	viewer.setup(room.desk_anchor, room.terrain_anchor)
-	viewer.build(map_tex)
+	viewer.configure_geo(GeoData)
+	viewer.build()
 	viewer.unfold_finished.connect(_on_unfold_finished)
 	viewer.place_focused.connect(_on_place_focused)
 
@@ -445,13 +445,21 @@ func _on_unfold_finished() -> void:
 	hud.flash("地图已展开为概略三维河谷地形。\n注意：这是教学示意模型，不是1935年精确地貌复原。", 4.0)
 
 func _on_place_focused(_place_id: String) -> void:
-	var p: Dictionary = HistoryData.get_place(_place_id)
+	var p: Dictionary = GeoData.location(_place_id)
+	if p.is_empty():
+		p = HistoryData.get_place(_place_id)
 	if p.is_empty():
 		return
 	var note := str(p.get("display_note", ""))
-	var cite := HistoryData.sources_citation(p.get("source_ids", []))
-	hud.flash("%s（示意位置）\n%s\n%s\n按 B 提交此渡口作为任务B的定位结果。" %
-		[str(p.get("name", "")), note, cite], 5.5)
+	if note == "":
+		note = "精度：%s；%s" % [str(p.get("precision", "未标注")), str(p.get("certainty", str(p.get("verification_status", ""))))]
+	var cite := ""
+	if p.has("source_ids"):
+		cite = HistoryData.sources_citation(p.get("source_ids", []))
+	else:
+		cite = "来源：" + str(p.get("source", "未登记"))
+	hud.flash("%s（教学点位）\n%s\n%s\n按 B 提交此地点作为任务B的定位结果。" % [
+		str(p.get("name", p.get("historical_name", ""))), note, cite], 5.5)
 
 func _on_evidence_answered(item_id: String, correct: bool) -> void:
 	LearningRecord.log_event("evidence_answer", {"item": item_id, "correct": correct})
@@ -543,16 +551,19 @@ func _run_autotest() -> void:
 	else:
 		fails.append("A4 地图展开超时未完成")
 
-	# A5 地点定位（含高亮与记录）
+	# A5 地点定位（V17：V09 统一地点，含高亮与记录）
 	var place_ok := true
-	for p in HistoryData.places:
-		var r: Dictionary = viewer.focus_place(str(p.get("id", "")))
+	var placed := 0
+	for p in GeoData.locations:
+		var r: Dictionary = viewer.focus_place(str(p.get("location_id", "")))
 		if r.is_empty():
 			place_ok = false
+		else:
+			placed += 1
 	if place_ok:
-		print("[PASS] A5 全部 %d 个地点可定位（含来源注记）" % HistoryData.places.size())
+		print("[PASS] A5 全部 %d 个 V09 地点可定位（含来源/精度注记）" % placed)
 	else:
-		fails.append("A5 存在无法定位的地点")
+		fails.append("A5 存在无法定位的 V09 地点")
 
 	# A6 档案阅读（校验卡面数据非空 + 阅读记录）
 	var doc_data_ok := true
@@ -837,9 +848,11 @@ func _run_autotest() -> void:
 		if mk == null:
 			continue
 		var mp: Vector3 = mk.global_position + Vector3(0, 0.03, 0)   # 与命中球心一致
-		var dir: Vector3 = (mp - cam10.global_position).normalized()
-		# 相机移到距标记 2m 处（默认悬停射程 3.4m 内），准星正对标记
-		cam10.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), mp - dir * 2.0)
+		# V17：真实地点在打鼓新场—坛厂一带较密，改用固定斜上方近距机位，
+		# 避免旧算法“从当前相机位置取 2m”导致射线穿过相邻地点的命中球。
+		var approach := mp + Vector3(0.45, 1.10, 0.55)
+		var dir: Vector3 = (mp - approach).normalized()
+		cam10.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), approach)
 		interact_sys.update_hover(cam10, 3.4)
 		var got := ""
 		if interact_sys.hovered != null:

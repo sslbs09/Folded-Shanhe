@@ -1,0 +1,29 @@
+{
+ "schema_version": "v17-map-view",
+ "purpose": "V17 地图视野与时间轴的唯一来源：教师网页、研究室桌 A/B、会议沙盘共用，避免各自维护常量。",
+ "aspect": 1.42,
+ "global_bbox": [104.6, 26.8, 107.3, 29.0],
+ "default_span_km": 70,
+ "min_span_km": 30,
+ "max_span_km": 160,
+ "time_min": 8.0,
+ "time_max": 18.0,
+ "node_span_km": {
+  "N1_zunyi": 70,
+  "N2_tucheng": 90,
+  "N3_zhaxi": 110,
+  "N4_gouba": 100,
+  "N5_lubanchang": 80,
+  "N6_sandu": 85,
+  "N7_sidu": 100
+ },
+ "time_labels": [
+  {"t": 8.0, "label": "3/8", "note": "遵义战役后态势"},
+  {"t": 10.0, "label": "3/10", "note": "苟坝会议争论"},
+  {"t": 11.1, "label": "3/11", "note": "取消进攻新场"},
+  {"t": 12.2, "label": "3/12", "note": "三人团成立"},
+  {"t": 14.9, "label": "3/15", "note": "鲁班场战斗"},
+  {"t": 16.5, "label": "3/16", "note": "三渡赤水"},
+  {"t": 18.0, "label": "3/18", "note": "四渡赤水前夜"}
+ ]
+}

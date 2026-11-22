@@ -59,11 +59,11 @@ $sceneArgs = @()
 $desc = ""
 switch ($Mode) {
     "desktop" {
-        $sceneArgs = @("--scene", "res://scenes/main/main.tscn")
-        $desc = "desktop：不请求 OpenXR，主场景"
+        $sceneArgs = @("--scene", "res://scenes/experience/research_room.tscn")
+        $desc = "desktop：不请求 OpenXR，研究室双桌"
     }
     "auto" {
-        $sceneArgs = @("--scene", "res://scenes/xr/gouba_xr.tscn")
+        $sceneArgs = @("--scene", "res://scenes/xr/research_room_xr.tscn")
         if ($runtime) {
             $sceneArgs += @("--xr-mode", "on", "--", "--xr-auto")
             $desc = "xr-auto：检测到运行时，请求 OpenXR；失败回退桌面模拟"
@@ -73,7 +73,7 @@ switch ($Mode) {
         }
     }
     "on" {
-        $sceneArgs = @("--scene", "res://scenes/xr/gouba_xr.tscn")
+        $sceneArgs = @("--scene", "res://scenes/xr/research_room_xr.tscn")
         if (-not $runtime) {
             $msg = "[XR-PREFLIGHT] FAIL：xr-on 需要 OpenXR 运行时，但 ActiveRuntime 未注册。退出码=2"
             Write-Preflight $msg

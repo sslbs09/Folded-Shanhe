@@ -60,7 +60,7 @@ function Export-Scene($scene, $dir, $name) {
 
 try {
     Export-Scene "res://scenes/experience/research_room.tscn" "LongMarchV12" "LongMarchV12"
-    Export-Scene "res://scenes/xr/long_march_xr.tscn" "LongMarchV12_XR" "LongMarchXR"
+    Export-Scene "res://scenes/xr/research_room_xr.tscn" "LongMarchV12_XR" "LongMarchXR"
 }
 finally {
     Set-Content -Path $projectFile -Value $backup -Encoding UTF8 -NoNewline

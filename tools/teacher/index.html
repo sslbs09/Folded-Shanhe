@@ -2,354 +2,1039 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>折叠的山河 · 教师教学控制台</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>折叠的山河 · 教师战役地图</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.5 "Microsoft YaHei", system-ui, sans-serif; color:#e8dfca; background:#14120f; }
-  header { display:flex; align-items:center; gap:16px; padding:10px 16px; background:#1b1813; border-bottom:1px solid #3a3124; }
-  header h1 { margin:0; font-size:18px; color:#d9b66a; font-weight:600; }
-  header .conn { margin-left:auto; font-size:12px; color:#9c927e; }
-  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#8b3a2e; margin-right:6px; }
-  .dot.on { background:#68a05a; }
-  main { display:flex; gap:12px; padding:12px; height:calc(100vh - 52px); }
-  .mapwrap { flex:1; min-width:520px; background:#211c15; border:1px solid #3a3124; border-radius:6px; overflow:hidden; display:flex; flex-direction:column; }
-  canvas { flex:1; width:100%; display:block; }
-  .mapfoot { display:flex; gap:14px; padding:6px 10px; font-size:12px; color:#a89a82; border-top:1px solid #3a3124; }
-  .sw { display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:-1px; }
-  aside { width:330px; overflow:auto; display:flex; flex-direction:column; gap:10px; }
-  .card { background:#1d1914; border:1px solid #3a3124; border-radius:6px; padding:10px; }
-  .card h2 { margin:0 0 8px; font-size:13px; color:#c9a961; font-weight:600; }
-  label.row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0; font-size:12px; color:#b8ab94; }
-  select { background:#14110d; color:#e8dfca; border:1px solid #4a3f2e; border-radius:4px; padding:3px; width:175px; }
-  .btns { display:flex; flex-wrap:wrap; gap:6px; }
-  button { background:#2a241b; color:#e8dfca; border:1px solid #5a4a33; border-radius:4px; padding:6px 10px; font-size:12px; cursor:pointer; }
-  button:hover { border-color:#c9a961; color:#f4e7c8; }
-  button.primary { background:#5a2a20; border-color:#a34b36; }
-  .state { font-size:12px; color:#bfb29a; white-space:pre-wrap; }
-  .log { font-size:11px; color:#8e836f; max-height:110px; overflow:auto; }
-  .chips { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden;
+    font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    color: #e6ddc7; background: #12100d;
+  }
+  header {
+    height: 50px; display: flex; align-items: center; gap: 18px; padding: 0 18px;
+    background: #1a1712; border-bottom: 1px solid #3a3021;
+  }
+  .brand { font-size: 18px; font-weight: 600; letter-spacing: .5px; color: #d9b66a; white-space: nowrap; }
+  .brand span { font-size: 12px; font-weight: 400; color: #8f836c; margin-left: 10px; letter-spacing: 0; }
+  .chip {
+    font-size: 12px; color: #a89a82; border: 1px solid #3f3526; border-radius: 999px;
+    padding: 3px 10px; white-space: nowrap; background: #17140f;
+  }
+  .chip b { color: #e7dcc2; font-weight: 500; }
+  .spacer { flex: 1; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #8b3a2e; margin-right: 7px; }
+  .dot.on { background: #77a86a; box-shadow: 0 0 6px #77a86a88; }
+  main { display: flex; height: calc(100vh - 142px); min-height: 420px; }
+  aside { background: #17140f; display: flex; flex-direction: column; overflow: auto; }
+  #left { width: 252px; border-right: 1px solid #332a1e; padding: 10px; gap: 10px; }
+  #right { width: 284px; border-left: 1px solid #332a1e; padding: 10px; gap: 10px; }
+  .card { background: #1d1913; border: 1px solid #352c20; border-radius: 5px; padding: 10px; }
+  .card h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1px; color: #c9a961; font-weight: 600; }
+  .chapters { display: flex; flex-direction: column; gap: 4px; }
+  .chapters button {
+    text-align: left; background: transparent; color: #b9ac93; border: 1px solid transparent;
+    border-left: 2px solid #3a2f21; border-radius: 3px; padding: 5px 8px; font-size: 12px; cursor: pointer;
+  }
+  .chapters button:hover { background: #241e16; color: #ece2ca; }
+  .chapters button.active { border-left-color: #b2372a; background: #2a2019; color: #f4e7c8; }
+  .chapters em { display: block; font-style: normal; font-size: 10px; color: #7d7160; }
+  #evTitle { font-size: 17px; color: #f0e4c6; margin: 2px 0 2px; font-weight: 600; }
+  #evMeta { font-size: 11px; color: #b08f5c; margin-bottom: 6px; }
+  #evSummary { margin: 0 0 8px; font-size: 12px; color: #c5b89e; }
+  .kv { font-size: 11px; color: #a99c84; }
+  .kv b { color: #d9c9a8; font-weight: 500; }
+  .known { margin: 6px 0 0; padding-left: 16px; font-size: 11px; color: #b7aa90; }
+  .known li { margin: 3px 0; }
+  .refs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .refs span { font-size: 10px; color: #c2a875; border: 1px solid #433823; border-radius: 3px; padding: 1px 5px; }
+  #center { position: relative; flex: 1; min-width: 300px; background: #0d0c0a; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #mapTools {
+    position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; align-items: center;
+    background: #17140fe8; border: 1px solid #3a3021; border-radius: 5px; padding: 4px 6px;
+    font-size: 11px; color: #a99c84; z-index: 2;
+  }
+  #mapTools button, .btn {
+    background: #241e16; color: #ded1b6; border: 1px solid #4a3d29; border-radius: 3px;
+    padding: 4px 9px; font-size: 11px; cursor: pointer;
+  }
+  #mapTools button:hover, .btn:hover { border-color: #c9a961; color: #fff2d4; }
+  #mapTools button.on { background: #4a2b1d; border-color: #a85b3a; color: #ffe9c8; }
+  #mapHint { position: absolute; right: 12px; top: 12px; font-size: 11px; color: #8f836e; background: #17140fcc; padding: 4px 8px; border-radius: 3px; }
+  #mapFoot {
+    position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 14px; align-items: center;
+    padding: 6px 12px; font-size: 10px; color: #9a8d76; background: linear-gradient(transparent, #0d0c0ae6 40%);
+  }
+  .sw { display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; }
+  #right label.layer {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c2b498;
+    padding: 4px 0; cursor: pointer;
+  }
+  #right label.layer input { accent-color: #a34b36; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btnrow .btn { flex: 1 1 auto; text-align: center; }
+  .btn.primary { background: #5a2a20; border-color: #a34b36; color: #ffe6c9; }
+  .btn.primary:hover { background: #6b3125; }
+  .btn.ghost { background: #1a1712; }
+  select {
+    width: 100%; background: #12100d; color: #e6ddc7; border: 1px solid #453a28;
+    border-radius: 3px; padding: 4px; font-size: 12px;
+  }
+  .state { font-size: 11px; color: #b9ac93; white-space: pre-wrap; line-height: 1.6; }
+  .pub { border-color: #5a3a24; }
+  #pubState { font-size: 11px; color: #8f836e; margin-top: 6px; min-height: 16px; }
+  #pubState.dirty { color: #d9a35c; }
+  #pubState.ok { color: #7fae70; }
+  #studentState .task { display: inline-block; margin: 2px 6px 2px 0; font-size: 10px; color: #8f836e; }
+  #studentState .task.done { color: #7fae70; }
+  #studentState .task.wait { color: #8a6b4a; }
+  details.debug { font-size: 10px; color: #756a59; }
+  details.debug pre { max-height: 120px; overflow: auto; white-space: pre-wrap; background: #12100d; padding: 6px; border-radius: 3px; }
+  footer {
+    height: 92px; background: #1a1712; border-top: 1px solid #3a3021; padding: 8px 18px 6px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .timelineTop { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #b7aa90; }
+  .timelineTop b { color: #e8dcc0; font-weight: 500; }
+  #stageText { color: #c9a961; }
+  #time { width: 100%; accent-color: #a34b36; margin: 0; }
+  #timeTicks { position: relative; height: 16px; }
+  #timeTicks span { position: absolute; transform: translateX(-50%); font-size: 10px; color: #7f735f; white-space: nowrap; }
+  #timeTicks span b { display: block; text-align: center; color: #a99a7e; font-weight: 500; }
+  .nowrap { white-space: nowrap; }
+  @media (max-width: 900px) {
+    main { padding: 6px; gap: 6px; }
+    #left { width: 120px; padding: 5px; }
+    #right { width: 180px; padding: 5px; }
+    .card { padding: 5px; }
+    .btnrow .btn { font-size: 10px; padding: 3px 4px; }
+    #evSummary, .known, #evRefs, #evRefList { display: none; }
+    .chapters button em { display: none; }
+    .chapters button { font-size: 9px; padding: 3px 3px; }
+    .card h2 { font-size: 11px; }
+    #evMeta { font-size: 10px; }
+    .brand { font-size: 14px; }
+    #mapFoot { gap: 8px; font-size: 9px; }
+    #mapTools button { padding: 2px 5px; font-size: 10px; }
+  }
+  @media (max-width: 1150px) {
+    #left { width: 190px; padding: 7px; }
+    #right { width: 212px; padding: 7px; }
+    .card { padding: 7px; }
+    .brand { font-size: 15px; }
+    .brand span { display: none; }
+    #mapTools { left: 6px; top: 6px; padding: 3px 4px; gap: 3px; }
+    #mapTools button { padding: 3px 6px; }
+    #mapHint { display: none; }
+    .chapters button { font-size: 11px; padding: 4px 6px; }
+    #evTitle { font-size: 15px; }
+    #evSummary { font-size: 11px; }
+    .known { font-size: 10px; }
+    .chip { font-size: 10px; padding: 2px 6px; }
+    #timeTicks span { font-size: 9px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>折叠的山河 · 教师教学控制台</h1>
-  <span class="conn" id="mode">本机模式</span>
-  <span class="conn"><span id="dot" class="dot"></span><span id="conn">未连接学生端</span></span>
+  <div class="brand">折叠的山河<span>教师战役地图 · 2.5D</span></div>
+  <div class="chip" id="modeChip">全局 / 事件</div>
+  <div class="chip" id="scopeChip">视野：<b>事件</b></div>
+  <div class="spacer"></div>
+  <div class="chip" id="studentChip">学生端：<b>等待连接</b></div>
+  <div class="chip"><span class="dot" id="dot"></span><span id="conn">连接中…</span></div>
 </header>
 <main>
-  <div class="mapwrap">
-    <canvas id="map"></canvas>
-    <div class="mapfoot">
-      <span><span class="sw" style="background:#b2372a"></span>红军行动</span>
-      <span><span class="sw" style="background:#2f4d8c"></span>国民党军</span>
-      <span><span class="sw" style="background:#b8641e"></span>史料示意路线</span>
-      <span><span class="sw" style="background:#2f8fb0"></span>学生推演（学生端）</span>
-      <span><span class="sw" style="background:#8c6a1e"></span>交战地点</span>
-      <span style="margin-left:auto">点击地图地点可设为“关注地点”</span>
-    </div>
-  </div>
-  <aside>
+  <aside id="left">
     <div class="card">
       <h2>历史章节</h2>
-      <select id="chapter"></select>
-      <label class="row">历史时间 <span id="timeLabel">t=10.2</span></label>
-      <input id="time" type="range" min="8" max="18" step="0.05" style="width:100%">
-      <label class="row">关注地点 <select id="focus"></select></label>
+      <div class="chapters" id="chapterList"></div>
     </div>
     <div class="card">
-      <h2>地图与场景</h2>
-      <div class="btns">
-        <button id="toB">转移到桌 B 展开</button>
-        <button id="toA">折回桌 A（二维）</button>
-        <button id="enterMeeting" class="primary">进入苟坝会议</button>
-        <button id="backRoom">返回研究室</button>
-      </div>
-      <div class="state" id="mapState"></div>
+      <h2>当前事件</h2>
+      <div id="evTitle">—</div>
+      <div id="evMeta">—</div>
+      <p id="evSummary"></p>
+      <div class="kv" id="evFocus"></div>
+      <ul class="known" id="evKnown"></ul>
     </div>
     <div class="card">
-      <h2>图层</h2>
-      <div class="chips">
-        <label><input type="checkbox" data-layer="terrain" checked> 地形</label>
-        <label><input type="checkbox" data-layer="red_ops" checked> 红军行动</label>
-        <label><input type="checkbox" data-layer="kmt_ops" checked> 国民党军</label>
-        <label><input type="checkbox" data-layer="battle_sites" checked> 交战地点</label>
-      </div>
-    </div>
-    <div class="card">
-      <h2>当前教学状态</h2>
-      <div class="state" id="stateText"></div>
-    </div>
-    <div class="card">
-      <h2>指令记录</h2>
-      <div class="log" id="log"></div>
+      <h2>史料与口径</h2>
+      <div class="kv" id="evRefs"></div>
+      <div class="refs" id="evRefList"></div>
     </div>
   </aside>
+  <section id="center">
+    <div id="mapTools">
+      <button id="modeGlobal">全局态势</button>
+      <button id="modeEvent" class="on">事件聚焦</button>
+      <button id="fit">适配</button>
+      <button id="zoomIn">+</button>
+      <button id="zoomOut">−</button>
+    </div>
+    <div id="mapHint">滚轮缩放 · 拖动平移 · 点击地点设为关注</div>
+    <canvas id="map"></canvas>
+    <div id="mapFoot">
+      <span><span class="sw" style="background:#b2372a"></span>红军行动</span>
+      <span><span class="sw" style="background:#2f4d8c"></span>国民党军</span>
+      <span><span class="sw" style="background:#8c6a1e"></span>交战</span>
+      <span><span class="sw" style="background:#2f8fb0"></span>赤水河</span>
+      <span id="footInfo" style="margin-left:auto"></span>
+    </div>
+  </section>
+  <aside id="right">
+    <div class="card">
+      <h2>军事图层</h2>
+      <label class="layer"><input type="checkbox" data-layer="terrain" checked> 地形山体阴影</label>
+      <label class="layer"><input type="checkbox" data-layer="red_ops" checked> 红军行动与部署</label>
+      <label class="layer"><input type="checkbox" data-layer="kmt_ops" checked> 国民党军行动与部署</label>
+      <label class="layer"><input type="checkbox" data-layer="battle_sites" checked> 交战地点</label>
+    </div>
+    <div class="card">
+      <h2>学生端画面</h2>
+      <div class="btnrow">
+        <button class="btn" id="toA">二维 · 桌 A</button>
+        <button class="btn" id="toB">三维 · 桌 B</button>
+      </div>
+      <div class="btnrow" style="margin-top:6px">
+        <button class="btn primary" id="enterMeeting">进入苟坝会议</button>
+        <button class="btn" id="backRoom">返回研究室</button>
+      </div>
+      <div class="state" id="mapState" style="margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <h2>关注地点</h2>
+      <select id="focus"></select>
+      <div class="state" id="focusMeta" style="margin-top:6px"></div>
+    </div>
+    <div class="card pub">
+      <h2>发布</h2>
+      <button class="btn primary" id="publish" style="width:100%;padding:8px">发布到学生端</button>
+      <div id="pubState">当前预览与学生端一致</div>
+    </div>
+    <div class="card">
+      <h2>学生状态</h2>
+      <div class="state" id="studentState">尚未收到学生端回传</div>
+    </div>
+    <details class="debug">
+      <summary>调试信息（revision / 原始状态）</summary>
+      <pre id="debugText"></pre>
+    </details>
+  </aside>
 </main>
+<footer>
+  <div class="timelineTop">
+    <span>历史时间</span>
+    <b id="timeLabel">3/10</b>
+    <span id="stageText">苟坝会议争论</span>
+    <span class="spacer"></span>
+    <span id="gateInfo"></span>
+  </div>
+  <input id="time" type="range" min="8" max="18" step="0.05" value="10.2">
+  <div id="timeTicks"></div>
+</footer>
 <script>
-var TOKEN = new URLSearchParams(location.search).get("token") || "shanhe";
+var TOKEN = new URLSearchParams(location.search).get("token") || "";
 var canvas = document.getElementById("map");
 var ctx = canvas.getContext("2d");
 var data = null;
-var state = null;
+var serverState = null;
+var preview = null;
+var student = null;
 var ws = null;
+var reliefImages = { global: null, zg: null };
+var view = { clon: 106.1, clat: 27.6, ppd: 300 };
+var autoFit = true;
+var dragging = null;
+var labelBoxes = [];
+var pendingLabels = [];
 
-var BBOX = { w: 104.6, e: 107.3, s: 26.8, n: 29.0 };
-var NODE_TIME = {
-  "N1_zunyi": 8.0, "N2_tucheng": 8.0, "N3_zhaxi": 8.0, "N4_gouba": 10.2,
-  "N5_lubanchang": 14.9, "N6_sandu": 16.2, "N7_sidu": 18.0
-};
+function $(id) { return document.getElementById(id); }
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function sameState(a, b) {
+  if (!a || !b) return false;
+  var keys = ["chapter_id", "time_key", "time_sort", "focus_location", "map_scope", "map_mode", "scene_mode"];
+  for (var i = 0; i < keys.length; i++) if (String(a[keys[i]]) !== String(b[keys[i]])) return false;
+  return JSON.stringify(a.layers || []) === JSON.stringify(b.layers || []);
+}
+function isDirty() { return preview && serverState && !sameState(preview, serverState); }
 
-function sx(lon) { return (lon - BBOX.w) / (BBOX.e - BBOX.w); }
-function sy(lat) { return (BBOX.n - lat) / (BBOX.n - BBOX.s); }
-
+function nodeTime(id) {
+  var t = data && data.node_times ? data.node_times[id] : null;
+  return t == null ? 10.0 : Number(t);
+}
+function node(id) {
+  var ns = data ? data.nodes : [];
+  for (var i = 0; i < ns.length; i++) if (ns[i].id === id) return ns[i];
+  return null;
+}
+function loc(id) {
+  var ls = data ? data.locations : [];
+  for (var i = 0; i < ls.length; i++) if (ls[i].location_id === id) return ls[i];
+  return null;
+}
+function timeLabel(t) {
+  var labels = (data && data.map_view && data.map_view.time_labels) || [];
+  var best = "3/10";
+  for (var i = 0; i < labels.length; i++) if (t + 0.001 >= Number(labels[i].t)) best = labels[i].label;
+  return best;
+}
+function timeKey(t) {
+  var p = timeLabel(t).split("/");
+  if (p.length !== 2) return "1935-03-10";
+  return "1935-" + ("0" + p[0]).slice(-2) + "-" + ("0" + p[1]).slice(-2);
+}
+function timeNote(t) {
+  var labels = (data && data.map_view && data.map_view.time_labels) || [];
+  var best = null;
+  for (var i = 0; i < labels.length; i++) if (t + 0.001 >= Number(labels[i].t)) best = labels[i];
+  return best ? best.note : "";
+}
+function spanFor(chapter) {
+  var m = (data && data.map_view && data.map_view.node_span_km) || {};
+  return Number(m[chapter] || (data && data.map_view && data.map_view.default_span_km) || 70);
+}
+function bboxFor(s) {
+  var scope = s.map_scope || (s.focus_location ? "event" : "global");
+  if (scope === "global") {
+    var r = data && data.map_view && data.map_view.global_bbox;
+    return r ? r.slice() : [104.6, 26.8, 107.3, 29.0];
+  }
+  var f = s.focus_location || (node(s.chapter_id) ? node(s.chapter_id).location_id : "gouba");
+  var l = loc(f);
+  if (!l) return [105.8, 27.3, 106.7, 27.9];
+  var span = spanFor(s.chapter_id);
+  var aspect = Number((data.map_view && data.map_view.aspect) || 1.42);
+  var halfW = span / 2;
+  var halfH = halfW / aspect;
+  var kmLon = 111.320 * Math.cos(l.latitude * Math.PI / 180);
+  var dLon = halfW / kmLon;
+  var dLat = halfH / 111.133;
+  return [l.longitude - dLon, l.latitude - dLat, l.longitude + dLon, l.latitude + dLat];
+}
+function reliefFor(bbox) {
+  var layers = (data && data.relief && data.relief.layers) || [];
+  for (var i = 0; i < layers.length; i++) {
+    var b = layers[i].bbox;
+    if (!b) continue;
+    if (bbox[0] >= b[0] - 0.0001 && bbox[2] <= b[2] + 0.0001 && bbox[1] >= b[1] - 0.0001 && bbox[3] <= b[3] + 0.0001) return layers[i];
+  }
+  return layers[0] || null;
+}
 function log(text) {
-  var el = document.getElementById("log");
-  var line = "[" + new Date().toLocaleTimeString() + "] " + text;
-  el.textContent = line + "\n" + el.textContent;
-  el.textContent = el.textContent.split("\n").slice(0, 40).join("\n");
+  if (!data) return;
+  console.log("[teacher]", text);
 }
 
-function dateForKey(t) {
-  if (t < 9) return "1935-03-08";
-  if (t < 10) return "1935-03-09";
-  if (t < 11) return "1935-03-10";
-  if (t < 12) return "1935-03-12";
-  if (t < 15) return "1935-03-15";
-  if (t < 17) return "1935-03-16";
-  return "1935-03-18";
+/* ---------------- 视图 ---------------- */
+function canvasSize() {
+  var dpr = window.devicePixelRatio || 1;
+  var w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: w, h: h };
+}
+function fitBBox(bbox, pad) {
+  var s = canvasSize();
+  var p = pad == null ? 34 : pad;
+  var lat0 = (bbox[1] + bbox[3]) / 2;
+  var bw = (bbox[2] - bbox[0]) * Math.cos(lat0 * Math.PI / 180);
+  var bh = bbox[3] - bbox[1];
+  var ppd = Math.min((s.w - p * 2) / Math.max(0.0001, bw), (s.h - p * 2) / Math.max(0.0001, bh));
+  view.ppd = Math.max(40, ppd);
+  view.clon = (bbox[0] + bbox[2]) / 2;
+  view.clat = lat0;
+  autoFit = true;
+}
+function project(lon, lat) {
+  var s = canvasSize();
+  var co = Math.cos(view.clat * Math.PI / 180);
+  return {
+    x: s.w / 2 + (lon - view.clon) * view.ppd * co,
+    y: s.h / 2 - (lat - view.clat) * view.ppd
+  };
+}
+function unproject(x, y) {
+  var s = canvasSize();
+  var co = Math.cos(view.clat * Math.PI / 180);
+  return {
+    lon: view.clon + (x - s.w / 2) / (view.ppd * co),
+    lat: view.clat - (y - s.h / 2) / view.ppd
+  };
 }
 
+/* ---------------- 渲染 ---------------- */
+function render() {
+  if (!data || !preview) return;
+  var s = canvasSize();
+  var W = s.w, H = s.h;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#d8cdb4";
+  ctx.fillRect(0, 0, W, H);
+  var bbox = bboxFor(preview);
+  if (autoFit) fitBBox(bbox);
+  labelBoxes = [];
+  pendingLabels = [];
+  drawRelief(bbox, W, H);
+  drawGraticule(bbox, W, H);
+  drawRivers(bbox);
+  drawRoutes(bbox);
+  drawActions(bbox);
+  drawBattles(bbox);
+  drawCampaign(bbox);
+  drawLocations(bbox);
+  drawFocus(bbox);
+  flushLabels();
+  drawMapOverlay(bbox, W, H);
+  $("footInfo").textContent = "视野 " + Math.round(spanFor(preview.chapter_id)) + " km · " +
+    (reliefFor(bbox) ? reliefFor(bbox).note : "") + " · 非卫星影像";
+  updateDebug();
+}
+
+function drawRelief(bbox, W, H) {
+  var layer = reliefFor(bbox);
+  if (!layer || !preview.layers || preview.layers.indexOf("terrain") < 0) return;
+  var img = reliefImages[layer.id];
+  if (!img) return;
+  var lb = layer.bbox;
+  var u0 = (bbox[0] - lb[0]) / (lb[2] - lb[0]);
+  var u1 = (bbox[2] - lb[0]) / (lb[2] - lb[0]);
+  var v0 = (lb[3] - bbox[3]) / (lb[3] - lb[1]);
+  var v1 = (lb[3] - bbox[1]) / (lb[3] - lb[1]);
+  u0 = Math.max(0, Math.min(1, u0)); u1 = Math.max(0, Math.min(1, u1));
+  v0 = Math.max(0, Math.min(1, v0)); v1 = Math.max(0, Math.min(1, v1));
+  var p0 = project(bbox[0], bbox[3]);
+  var p1 = project(bbox[2], bbox[1]);
+  ctx.save();
+  ctx.globalAlpha = 0.98;
+  ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height,
+    p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+  ctx.restore();
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "rgba(247,240,220,0.10)");
+  g.addColorStop(1, "rgba(28,24,18,0.20)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawGraticule(bbox, W, H) {
+  var span = bbox[2] - bbox[0];
+  var step = span < 0.45 ? 0.1 : span < 1.1 ? 0.25 : span < 2.0 ? 0.5 : 1.0;
+  ctx.save();
+  ctx.strokeStyle = "rgba(45,38,28,0.16)";
+  ctx.fillStyle = "rgba(45,38,28,0.55)";
+  ctx.lineWidth = 1;
+  ctx.font = "10px 'Microsoft YaHei'";
+  for (var lon = Math.ceil(bbox[0] / step) * step; lon < bbox[2]; lon += step) {
+    var x = project(lon, bbox[1]).x;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.fillText(lon.toFixed(2) + "°E", x + 3, 14);
+  }
+  for (var lat = Math.ceil(bbox[1] / step) * step; lat < bbox[3]; lat += step) {
+    var y = project(bbox[0], lat).y;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillText(lat.toFixed(2) + "°N", 4, y - 3);
+  }
+  ctx.restore();
+}
+
+function drawRivers(bbox) {
+  var segs = data.rivers || [];
+  ctx.save();
+  ctx.lineCap = "round";
+  for (var i = 0; i < segs.length; i++) {
+    var pts = segs[i].pts || [];
+    var started = false;
+    ctx.beginPath();
+    for (var k = 0; k < pts.length; k++) {
+      var lon = pts[k][0], lat = pts[k][1];
+      if (lon < bbox[0] - 0.4 || lon > bbox[2] + 0.4 || lat < bbox[1] - 0.4 || lat > bbox[3] + 0.4) { started = false; continue; }
+      var p = project(lon, lat);
+      if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = "rgba(20,40,48,0.55)"; ctx.lineWidth = 3.6; ctx.stroke();
+    ctx.strokeStyle = "#2f8fb0"; ctx.lineWidth = 1.8; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function visibleRoutes() {
+  var t = Number(preview.time_sort);
+  var out = [];
+  var rs = data.routes || [];
+  for (var i = 0; i < rs.length; i++) if (Number(rs[i].time_sort) <= t + 0.001) out.push(rs[i]);
+  return out;
+}
+function visibleActions() {
+  var t = Number(preview.time_sort);
+  var out = [];
+  var as = data.actions || [];
+  for (var i = 0; i < as.length; i++) if (Number(as[i].time_sort) <= t + 0.001) out.push(as[i]);
+  return out;
+}
+function actionLoc(a) {
+  var raw = String(a.location || "");
+  var l = loc(raw);
+  if (l) return l;
+  var ls = data.locations || [];
+  for (var i = 0; i < ls.length; i++) if (raw.indexOf(ls[i].location_id) >= 0) return ls[i];
+  return null;
+}
+function layerOn(key) { return (preview.layers || []).indexOf(key) >= 0; }
+
+function drawRoutes(bbox) {
+  var rs = visibleRoutes();
+  var labeled = 0;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (var i = 0; i < rs.length; i++) {
+    var r = rs[i];
+    if (r.side === "red" && !layerOn("red_ops")) continue;
+    if (r.side === "kmt" && !layerOn("kmt_ops")) continue;
+    var pts = r.points || [];
+    var col = r.side === "red" ? "#b2372a" : "#2f4d8c";
+    var lastA = null, lastB = null;
+    ctx.beginPath();
+    for (var k = 0; k < pts.length; k++) {
+      var p = project(pts[k][0], pts[k][1]);
+      if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      lastA = lastB; lastB = p;
+    }
+    ctx.strokeStyle = hexA(col, 0.30); ctx.lineWidth = 10; ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 4.6; ctx.stroke();
+    if (lastA && lastB) arrowHead(lastB, { x: lastB.x - lastA.x, y: lastB.y - lastA.y }, col);
+    if (lastA && lastB) {
+      var mid = { x: (lastA.x + lastB.x) / 2, y: (lastA.y + lastB.y) / 2 };
+      var lab = String(r.label || r.note || "");
+      if (lab.length > 24) lab = lab.slice(0, 24) + "…";
+      if (lab && preview.map_scope !== "global" && labeled < 3) {
+        queueLabel(mid.x + 6, mid.y - 8, lab, col, 10, 4);
+        labeled++;
+      }
+    }
+  }
+  ctx.restore();
+}
+function arrowHead(tip, dir, col) {
+  var len = Math.sqrt(dir.x * dir.x + dir.y * dir.y);
+  if (len < 0.1) return;
+  var dx = dir.x / len, dy = dir.y / len;
+  var nx = -dy, ny = dx;
+  ctx.save();
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(tip.x + dx * 14, tip.y + dy * 14);
+  ctx.lineTo(tip.x - dx * 2 + nx * 7, tip.y - dy * 2 + ny * 7);
+  ctx.lineTo(tip.x - dx * 2 - nx * 7, tip.y - dy * 2 - ny * 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawActions(bbox) {
+  var as = visibleActions();
+  var shown = 0;
+  var labeled = {};
+  ctx.save();
+  ctx.font = "11px 'Microsoft YaHei'";
+  for (var i = 0; i < as.length; i++) {
+    var a = as[i];
+    if (a.side === "red" && !layerOn("red_ops")) continue;
+    if (a.side === "kmt" && !layerOn("kmt_ops")) continue;
+    var l = actionLoc(a);
+    if (!l) continue;
+    if (l.longitude < bbox[0] || l.longitude > bbox[2] || l.latitude < bbox[1] || l.latitude > bbox[3]) continue;
+    var p = project(l.longitude, l.latitude);
+    var col = a.side === "red" ? "#b2372a" : "#2f4d8c";
+    var d = a.side === "red" ? -1 : 1;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 12 * d);
+    ctx.lineTo(p.x + 8 * d, p.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.lineTo(p.x - 8 * d, p.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(20,15,10,0.45)"; ctx.lineWidth = 0.8; ctx.stroke();
+    // 同一地点只标一次，避免苟坝 20 余人会议的多条行动文字压在一起
+    if (shown < 6 && !labeled[l.location_id]) {
+      labeled[l.location_id] = true;
+      var unit = String(a.unit || "");
+      if (unit.length > 9) unit = unit.slice(0, 9) + "…";
+      if (unit) queueLabel(p.x + 10, p.y - 6, unit, col, 10, 3);
+    }
+    shown++;
+  }
+  ctx.restore();
+}
+
+function drawBattles(bbox) {
+  if (!layerOn("battle_sites")) return;
+  var t = Number(preview.time_sort);
+  var sites = [];
+  if (t >= 14.9) sites.push({ id: "lubanchang", text: "3/15 鲁班场战斗" });
+  var ls = data.locations || [];
+  for (var i = 0; i < sites.length; i++) {
+    var l = loc(sites[i].id);
+    if (!l) continue;
+    var p = project(l.longitude, l.latitude);
+    ctx.save();
+    ctx.strokeStyle = "#7d5a16"; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(p.x - 7, p.y - 7); ctx.lineTo(p.x + 7, p.y + 7);
+    ctx.moveTo(p.x + 7, p.y - 7); ctx.lineTo(p.x - 7, p.y + 7); ctx.stroke();
+    label(p.x + 10, p.y + 15, sites[i].text, "#6b4d14", 10, 2);
+    ctx.restore();
+  }
+}
+
+function drawCampaign(bbox) {
+  if (preview.map_scope !== "global") return;
+  var es = data.campaign || [];
+  for (var i = 0; i < es.length; i++) {
+    var e = es[i];
+    var l = loc((e.crossings || [])[0]);
+    if (!l || !inBBox(l, bbox)) continue;
+    var p = project(l.longitude, l.latitude);
+    ctx.save();
+    ctx.fillStyle = "rgba(245,238,220,0.95)";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#8a6a2e"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = "#5b3d14";
+    ctx.font = "600 11px 'Microsoft YaHei'";
+    ctx.fillText(String(e.order), p.x - 3, p.y + 4);
+    ctx.restore();
+    queueLabel(p.x + 12, p.y - 5, e.title + " " + e.date_label, "#6b4a18", 10, 2);
+  }
+}
+
+function drawLocations(bbox) {
+  var ls = data.locations || [];
+  ctx.save();
+  for (var i = 0; i < ls.length; i++) {
+    var l = ls[i];
+    if (l.longitude < bbox[0] || l.longitude > bbox[2] || l.latitude < bbox[1] || l.latitude > bbox[3]) continue;
+    var p = project(l.longitude, l.latitude);
+    var est = String(l.precision || "").indexOf("推定") >= 0;
+    ctx.fillStyle = est ? "#7a7264" : "#5a4120";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f2ead8";
+    ctx.beginPath(); ctx.arc(p.x - 0.6, p.y - 0.6, 1.0, 0, Math.PI * 2); ctx.fill();
+    label(p.x + 7, p.y - 5, l.historical_name, "#33281a", 12, 1);
+  }
+  ctx.restore();
+}
+
+function drawFocus(bbox) {
+  var l = loc(preview.focus_location);
+  if (!l) return;
+  var p = project(l.longitude, l.latitude);
+  ctx.save();
+  ctx.strokeStyle = "rgba(150,32,22,0.95)"; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(150,32,22,0.40)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI * 2); ctx.stroke();
+  var text = "关注：" + l.historical_name;
+  var tw = ctx.measureText(text).width + 14;
+  var bx = p.x + 15, by = p.y - 34;
+  ctx.fillStyle = "rgba(247,240,222,0.94)";
+  ctx.fillRect(bx, by, tw, 22);
+  ctx.strokeStyle = "rgba(120,45,28,0.65)"; ctx.lineWidth = 1;
+  ctx.strokeRect(bx, by, tw, 22);
+  ctx.fillStyle = "#6e2116";
+  ctx.font = "12px 'Microsoft YaHei'";
+  ctx.fillText(text, bx + 7, by + 15);
+  labelBoxes.push({ x: bx, y: by, w: tw, h: 22 });
+  ctx.restore();
+}
+
+function drawMapOverlay(bbox, W, H) {
+  var n = node(preview.chapter_id);
+  ctx.save();
+  var tx = Math.max(220, W / 2 - 140);
+  ctx.fillStyle = "rgba(247,240,222,0.82)";
+  ctx.fillRect(tx - 10, 10, 300, 40);
+  ctx.fillStyle = "#2c2318";
+  ctx.font = "600 16px 'Microsoft YaHei'";
+  ctx.fillText(n ? n.title : "", tx, 28);
+  ctx.font = "11px 'Microsoft YaHei'";
+  ctx.fillStyle = "#5a4a33";
+  ctx.fillText((n ? n.date_label : "") + " ｜ t=" + Number(preview.time_sort).toFixed(2) + " ｜ " + timeLabel(preview.time_sort), tx, 44);
+  // 比例尺
+  var spanKm = (bbox[2] - bbox[0]) * 111.320 * Math.cos((bbox[1] + bbox[3]) / 2 * Math.PI / 180);
+  var km = spanKm < 40 ? 10 : spanKm < 90 ? 20 : spanKm < 160 ? 50 : 100;
+  var kmPerPx = 111.320 * Math.cos((bbox[1] + bbox[3]) / 2 * Math.PI / 180) / view.ppd;
+  var px = km / kmPerPx;
+  var sx = 20, sy = H - 28;
+  ctx.strokeStyle = "#3a2f20"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + px, sy);
+  ctx.moveTo(sx, sy - 4); ctx.lineTo(sx, sy + 4);
+  ctx.moveTo(sx + px, sy - 4); ctx.lineTo(sx + px, sy + 4); ctx.stroke();
+  ctx.fillStyle = "#3a2f20"; ctx.font = "10px 'Microsoft YaHei'";
+  ctx.fillText(km + " km", sx + px + 6, sy + 4);
+  // 北
+  ctx.fillStyle = "rgba(40,32,22,0.75)";
+  ctx.font = "600 12px 'Microsoft YaHei'";
+  ctx.fillText("N", W - 28, 24);
+  ctx.beginPath(); ctx.moveTo(W - 24, 30); ctx.lineTo(W - 28, 48); ctx.lineTo(W - 20, 48); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function queueLabel(x, y, text, color, size, priority) {
+  if (!text) return;
+  pendingLabels.push({ x: x, y: y, text: text, color: color, size: size, priority: priority == null ? 2 : priority });
+}
+function flushLabels() {
+  pendingLabels.sort(function (a, b) { return a.priority - b.priority; });
+  for (var i = 0; i < pendingLabels.length; i++) {
+    var p = pendingLabels[i];
+    putLabel(p.x, p.y, p.text, p.color, p.size, true);
+  }
+}
+function label(x, y, text, color, size, priority) {
+  var pr = priority == null ? 2 : priority;
+  if (pr > 0) { queueLabel(x, y, text, color, size, pr); return; }
+  putLabel(x, y, text, color, size, false);
+}
+function putLabel(x, y, text, color, size, allowSkip) {
+  if (!text) return false;
+  var sz = size || 11;
+  ctx.save();
+  ctx.font = sz + "px 'Microsoft YaHei'";
+  var w = ctx.measureText(text).width;
+  var h = sz + 4;
+  var CW = canvas.clientWidth, CH = canvas.clientHeight;
+  var cands = [
+    [x, y], [x, y - sz - 6], [x, y + sz + 6],
+    [x - w - 10, y], [x - w - 10, y - sz - 6], [x - w - 10, y + sz + 6],
+    [x - w / 2, y - sz - 14], [x - w / 2, y + sz + 14]
+  ];
+  var chosen = null;
+  for (var c = 0; c < cands.length; c++) {
+    var box = { x: cands[c][0] - 2, y: cands[c][1] - sz, w: w + 5, h: h };
+    if (box.x < 2 || box.y < 2 || box.x + box.w > CW - 2 || box.y + box.h > CH - 2) continue;
+    var hit = false;
+    for (var k = 0; k < labelBoxes.length; k++) {
+      var b = labelBoxes[k];
+      if (box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y) { hit = true; break; }
+    }
+    if (!hit) { chosen = box; break; }
+  }
+  if (!chosen) {
+    if (allowSkip) { ctx.restore(); return false; }
+    chosen = { x: x - 2, y: y - sz, w: w + 5, h: h };
+  }
+  ctx.fillStyle = "rgba(245,238,220,0.82)";
+  ctx.fillRect(chosen.x, chosen.y, chosen.w, chosen.h);
+  ctx.fillStyle = color;
+  ctx.fillText(text, chosen.x + 2, chosen.y + sz);
+  labelBoxes.push(chosen);
+  ctx.restore();
+  return true;
+}
+function hexA(hex, a) {
+  var n = parseInt(hex.slice(1), 16);
+  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+}
+
+/* ---------------- 控件 ---------------- */
 function buildControls() {
-  var ch = document.getElementById("chapter");
-  data.nodes.forEach(function (n) {
-    var o = document.createElement("option");
-    o.value = n.id;
-    o.textContent = n.order + ". " + n.title + "（" + n.date_label + "）";
-    ch.appendChild(o);
+  var ch = $("chapterList");
+  ch.innerHTML = "";
+  (data.nodes || []).forEach(function (n) {
+    var b = document.createElement("button");
+    b.innerHTML = n.order + ". " + n.title + "<em>" + n.date_label + "</em>";
+    b.dataset.id = n.id;
+    b.onclick = function () {
+      var t = nodeTime(n.id);
+      setPreview({
+        chapter_id: n.id, time_sort: t, time_key: timeKey(t),
+        focus_location: n.location_id, map_scope: "event"
+      });
+      autoFit = true;
+      render();
+    };
+    ch.appendChild(b);
   });
-  var f = document.getElementById("focus");
-  data.locations.forEach(function (l) {
+  var f = $("focus");
+  f.innerHTML = "";
+  (data.locations || []).forEach(function (l) {
     var o = document.createElement("option");
     o.value = l.location_id;
     o.textContent = l.historical_name + "（" + l.precision + "）";
     f.appendChild(o);
   });
-  ch.onchange = function () {
-    var t = NODE_TIME[ch.value] || 10.2;
-    patch({ chapter_id: ch.value, time_sort: t, time_key: dateForKey(t) });
+  f.onchange = function () {
+    setPreview({ focus_location: f.value, map_scope: "event" });
+    autoFit = true;
+    render();
   };
-  document.getElementById("time").oninput = function () {
+  $("time").oninput = function () {
     var t = parseFloat(this.value);
-    patch({ time_sort: t, time_key: dateForKey(t) });
+    setPreview({ time_sort: t, time_key: timeKey(t), chapter_id: preview.chapter_id });
+    render();
   };
-  f.onchange = function () { patch({ focus_location: f.value }); };
-  document.getElementById("toB").onclick = function () { patch({ map_mode: "terrain_3d" }); };
-  document.getElementById("toA").onclick = function () { patch({ map_mode: "paper_2d" }); };
-  document.getElementById("enterMeeting").onclick = function () {
-    patch({ scene_mode: "meeting", chapter_id: "N4_gouba", map_mode: "terrain_3d", focus_location: "dagu_xinchang" });
+  $("modeGlobal").onclick = function () { setPreview({ map_scope: "global" }); autoFit = true; render(); };
+  $("modeEvent").onclick = function () { setPreview({ map_scope: "event" }); autoFit = true; render(); };
+  $("fit").onclick = function () { autoFit = true; render(); };
+  $("zoomIn").onclick = function () { zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1.25); };
+  $("zoomOut").onclick = function () { zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 0.8); };
+  $("toA").onclick = function () { setPreview({ map_mode: "paper_2d" }); };
+  $("toB").onclick = function () { setPreview({ map_mode: "terrain_3d" }); };
+  $("enterMeeting").onclick = function () {
+    setPreview({ scene_mode: "meeting", chapter_id: "N4_gouba", focus_location: "dagu_xinchang",
+      map_scope: "event", map_mode: "terrain_3d", time_sort: 10.2, time_key: "1935-03-10" });
+    autoFit = true; render();
   };
-  document.getElementById("backRoom").onclick = function () { patch({ scene_mode: "research_room" }); };
+  $("backRoom").onclick = function () { setPreview({ scene_mode: "research_room" }); };
+  $("publish").onclick = publish;
   var cbs = document.querySelectorAll("[data-layer]");
   for (var i = 0; i < cbs.length; i++) {
     cbs[i].onchange = function () {
       var on = document.querySelectorAll("[data-layer]:checked");
       var layers = [];
       for (var k = 0; k < on.length; k++) layers.push(on[k].dataset.layer);
-      patch({ layers: layers });
+      setPreview({ layers: layers });
+      render();
     };
   }
+  canvas.addEventListener("wheel", function (ev) {
+    ev.preventDefault();
+    var r = canvas.getBoundingClientRect();
+    zoomAt(ev.clientX - r.left, ev.clientY - r.top, ev.deltaY < 0 ? 1.18 : 0.85);
+  }, { passive: false });
+  canvas.addEventListener("mousedown", function (ev) {
+    dragging = { x: ev.clientX, y: ev.clientY, clon: view.clon, clat: view.clat };
+    autoFit = false;
+  });
+  window.addEventListener("mouseup", function () {
+    dragging = null;
+  });
+  canvas.addEventListener("mousemove", function (ev) {
+    if (!dragging) return;
+    var dx = ev.clientX - dragging.x;
+    var dy = ev.clientY - dragging.y;
+    var co = Math.cos(view.clat * Math.PI / 180);
+    view.clon = dragging.clon - dx / (view.ppd * co);
+    view.clat = dragging.clat + dy / view.ppd;
+    render();
+  });
   canvas.addEventListener("click", function (ev) {
-    var rect = canvas.getBoundingClientRect();
-    var x = (ev.clientX - rect.left) / rect.width;
-    var y = (ev.clientY - rect.top) / rect.height;
+    if (!data) return;
+    var r = canvas.getBoundingClientRect();
+    var x = ev.clientX - r.left, y = ev.clientY - r.top;
     var best = null, bd = 1e9;
-    data.locations.forEach(function (l) {
-      var dx = sx(l.longitude) - x, dy = sy(l.latitude) - y;
-      var d = Math.sqrt(dx * dx + dy * dy);
+    (data.locations || []).forEach(function (l) {
+      if (!inBBox(l, bboxFor(preview))) return;
+      var p = project(l.longitude, l.latitude);
+      var d = Math.sqrt((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y));
       if (d < bd) { bd = d; best = l; }
     });
-    if (best && bd < 0.035) patch({ focus_location: best.location_id });
+    if (best && bd < 18) {
+      setPreview({ focus_location: best.location_id, map_scope: "event" });
+      autoFit = true;
+      render();
+    }
   });
+  window.addEventListener("resize", function () { autoFit = true; render(); });
+}
+function inBBox(l, b) {
+  return l.longitude >= b[0] && l.longitude <= b[2] && l.latitude >= b[1] && l.latitude <= b[3];
+}
+function zoomAt(x, y, f) {
+  var g = unproject(x, y);
+  view.ppd = Math.max(30, Math.min(6000, view.ppd * f));
+  var s = canvasSize();
+  var co = Math.cos(view.clat * Math.PI / 180);
+  view.clon = g.lon - (x - s.w / 2) / (view.ppd * co);
+  view.clat = g.lat + (y - s.h / 2) / view.ppd;
+  autoFit = false;
+  render();
 }
 
-function patch(obj) {
-  if (!state) return;
+function setPreview(patch) {
+  if (!preview) return;
+  for (var k in patch) preview[k] = patch[k];
+  updateUI();
+}
+
+function updateUI() {
+  if (!preview) return;
+  var n = node(preview.chapter_id);
+  $("evTitle").textContent = n ? n.title : "—";
+  $("evMeta").textContent = n ? (n.date_label + " ｜ " + (n.mode === "meeting" ? "完整会议" : "历史主线")) : "—";
+  $("evSummary").textContent = n ? (n.summary || "") : "";
+  var l = loc(preview.focus_location);
+  $("evFocus").innerHTML = l ? ("关注：<b>" + l.historical_name + "</b> ｜ 精度：" + l.precision) : "关注：—";
+  var ul = $("evKnown");
+  ul.innerHTML = "";
+  if (n && n.known) n.known.forEach(function (k) {
+    var li = document.createElement("li"); li.textContent = k; ul.appendChild(li);
+  });
+  $("evRefs").textContent = n ? ("来源：" + (n.refs || []).join(" / ")) : "";
+  var rf = $("evRefList");
+  rf.innerHTML = "";
+  if (n && n.refs) n.refs.forEach(function (r) {
+    var sp = document.createElement("span"); sp.textContent = r; rf.appendChild(sp);
+  });
+  var chs = document.querySelectorAll("#chapterList button");
+  for (var i = 0; i < chs.length; i++) {
+    chs[i].classList.toggle("active", chs[i].dataset.id === preview.chapter_id);
+  }
+  $("time").value = preview.time_sort;
+  $("timeLabel").textContent = timeLabel(preview.time_sort);
+  $("stageText").textContent = timeNote(preview.time_sort);
+  $("modeGlobal").classList.toggle("on", preview.map_scope === "global");
+  $("modeEvent").classList.toggle("on", preview.map_scope !== "global");
+  $("scopeChip").innerHTML = "视野：<b>" + (preview.map_scope === "global" ? "全局" : "事件") + "</b>";
+  $("modeChip").textContent = (preview.map_scope === "global" ? "全局态势" : "事件聚焦") + " · " + timeLabel(preview.time_sort);
+  $("focus").value = preview.focus_location || "";
+  $("focusMeta").textContent = l ? ("精度：" + l.precision + "\n来源：" + l.source) : "";
+  $("mapState").textContent = (preview.map_mode === "terrain_3d" ? "桌 B：三维地形" : "桌 A：二维地图") +
+    " ｜ " + (preview.scene_mode === "meeting" ? "苟坝会议中" : "研究室");
+  var cbs = document.querySelectorAll("[data-layer]");
+  for (var k = 0; k < cbs.length; k++) cbs[k].checked = (preview.layers || []).indexOf(cbs[k].dataset.layer) >= 0;
+  var dirty = isDirty();
+  var ps = $("pubState");
+  ps.textContent = dirty ? "预览已修改，尚未发布（学生端仍为上一次状态）" : "当前预览与学生端一致";
+  ps.className = dirty ? "dirty" : "ok";
+  $("gateInfo").textContent = "行动 " + visibleActions().length + " · 示意路线 " + visibleRoutes().length;
+  updateStudent();
+  updateDebug();
+}
+function updateStudent() {
+  var el = $("studentState");
+  var chip = $("studentChip");
+  if (!student) {
+    el.textContent = "尚未收到学生端回传";
+    chip.innerHTML = "学生端：<b>等待连接</b>";
+    return;
+  }
+  var tasks = student.tasks || {};
+  function mark(key, name) {
+    var ok = !!tasks[key];
+    return "<span class='task " + (ok ? "done" : "wait") + "'>" + (ok ? "✓ " : "○ ") + name + "</span>";
+  }
+  var judgement = student.judgement_done ? "<span class='task done'>✓ 已完成判断</span>" : "<span class='task wait'>○ 未完成判断</span>";
+  el.innerHTML =
+    "场景：<b>" + (student.scene === "meeting" ? "苟坝会议" : "研究室") + "</b> ｜ " +
+    (student.map_mode === "terrain_3d" ? "桌 B 三维" : "桌 A 二维") + "<br>" +
+    "章节：" + (student.chapter_id || "—") + " ｜ 时间：" + (student.time_key || "—") + "<br>" +
+    mark("review", "任务A") + mark("locate", "任务B") + mark("essay", "任务C") + mark("evidence", "证据") + "<br>" +
+    judgement + " ｜ 证据 " + (student.evidence_correct || 0) + "/" + (student.evidence_total || 0) + "<br>" +
+    "推演线 " + (student.plan_points || 0) + " 点 ｜ " + (student.exported ? "已导出结果" : "未导出") +
+    "<br><span style='color:#776b58'>更新：" + new Date((student.ts || 0) * 1000).toLocaleTimeString() + "</span>";
+  chip.innerHTML = "学生端：<b>" + (student.scene === "meeting" ? "会议中" : "研究室") + "</b>";
+}
+function updateDebug() {
+  $("debugText").textContent = JSON.stringify({ preview: preview, server: serverState, bbox: preview ? bboxFor(preview) : null }, null, 1);
+}
+
+/* ---------------- 发布 ---------------- */
+function publish() {
+  if (!preview) return;
+  var patch = {
+    chapter_id: preview.chapter_id,
+    time_key: preview.time_key,
+    time_sort: preview.time_sort,
+    focus_location: preview.focus_location,
+    map_scope: preview.map_scope,
+    map_mode: preview.map_mode,
+    scene_mode: preview.scene_mode,
+    layers: preview.layers,
+  };
+  var ps = $("pubState");
+  ps.textContent = "正在发布…";
+  ps.className = "dirty";
   fetch("/api/state?token=" + encodeURIComponent(TOKEN), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(obj)
+    body: JSON.stringify(patch)
   }).then(function (r) { return r.json(); }).then(function (j) {
     if (j.ok) {
-      state = j.state;
-      syncControls();
+      serverState = j.state;
+      preview = clone(serverState);
+      ps.textContent = "已发布（revision " + j.state.revision + "）";
+      ps.className = "ok";
+      updateUI();
       render();
-      log("已下发：" + JSON.stringify(obj));
+    } else {
+      ps.textContent = "发布失败：" + (j.error || "未知");
+      ps.className = "dirty";
     }
+  }).catch(function () {
+    ps.textContent = "发布失败：服务未启动";
+    ps.className = "dirty";
   });
 }
 
-function syncControls() {
-  if (!state) return;
-  var chSel = document.getElementById("chapter");
-  chSel.value = state.chapter_id || "N4_gouba";
-  if (chSel.selectedIndex < 0) chSel.value = "N4_gouba";
-  document.getElementById("time").value = state.time_sort == null ? 10.2 : state.time_sort;
-  document.getElementById("timeLabel").textContent =
-    "t=" + Number(state.time_sort == null ? 10.2 : state.time_sort).toFixed(2) + " · " + (state.time_key || "");
-  if (state.focus_location) document.getElementById("focus").value = state.focus_location;
-  var mapMode = state.map_mode === "terrain_3d" ? "B 三维地形" : "A 二维地图";
-  var sceneMode = state.scene_mode === "meeting" ? "苟坝会议堂屋" : "研究室";
-  document.getElementById("stateText").textContent =
-    "章节：" + state.chapter_id + "\n时间：" + state.time_key + "\n关注：" + state.focus_location +
-    "\n桌：" + mapMode + "\n场景：" + sceneMode +
-    "\n图层：" + (state.layers || []).join(", ") + "\nrevision：" + state.revision;
-  document.getElementById("mapState").textContent =
-    "桌 A/B：" + (state.map_mode === "terrain_3d" ? "已转移到桌 B" : "二维纸图在桌 A") +
-    " ｜ " + (state.scene_mode === "meeting" ? "会议中" : "研究室");
-  var cbs = document.querySelectorAll("[data-layer]");
-  for (var i = 0; i < cbs.length; i++) {
-    cbs[i].checked = (state.layers || []).indexOf(cbs[i].dataset.layer) >= 0;
-  }
-}
-
-function render() {
-  if (!data || !state) return;
-  var W = canvas.clientWidth * devicePixelRatio;
-  var H = canvas.clientHeight * devicePixelRatio;
-  canvas.width = W;
-  canvas.height = H;
-  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-  var w = W / devicePixelRatio;
-  var h = H / devicePixelRatio;
-  ctx.fillStyle = "#efe4cc";
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = "#c9b58e";
-  ctx.lineWidth = 1;
-  for (var i = 0; i <= 10; i++) {
-    var gx = (i / 10) * w;
-    var gy = (i / 10) * h;
-    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
-  }
-  ctx.strokeStyle = "#5d86a6";
-  ctx.lineWidth = 1.4;
-  (data.rivers || []).forEach(function (seg) {
-    var pts = seg.pts || [];
-    ctx.beginPath();
-    for (var p = 0; p < pts.length; p++) {
-      var px = sx(pts[p][0]) * w;
-      var py = sy(pts[p][1]) * h;
-      if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-  });
-  var layers = state.layers || [];
-  var t = state.time_sort == null ? 10.2 : state.time_sort;
-  data.locations.forEach(function (l) {
-    var x = sx(l.longitude) * w;
-    var y = sy(l.latitude) * h;
-    var estimated = String(l.precision || "").indexOf("推定") >= 0;
-    ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = estimated ? "#9c8f74" : "#7a5a2a"; ctx.fill();
-    var key = ["gouba", "dagu_xinchang", "lubanchang", "maotai", "zunyi_site", "tucheng", "zhaxi"];
-    if (key.indexOf(l.location_id) >= 0) {
-      ctx.fillStyle = "#4a3a26";
-      ctx.font = "12px Microsoft YaHei";
-      ctx.fillText(l.historical_name, x + 6, y - 6);
-    }
-    if (l.location_id === state.focus_location) {
-      ctx.strokeStyle = "#b2372a"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
-    }
-  });
-  (data.routes || []).forEach(function (r) {
-    if (r.time > t) return;
-    if (r.side === "red" && layers.indexOf("red_ops") < 0) return;
-    if (r.side === "kmt" && layers.indexOf("kmt_ops") < 0) return;
-    ctx.strokeStyle = r.side === "red" ? "#b2372a" : "#2f4d8c";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([7, 5]);
-    ctx.beginPath();
-    for (var p = 0; p < r.points.length; p++) {
-      var px = sx(r.points[p][0]) * w;
-      var py = sy(r.points[p][1]) * h;
-      if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-  });
-  data.actions.forEach(function (a) {
-    if (a.time_sort > t) return;
-    if (a.side === "red" && layers.indexOf("red_ops") < 0) return;
-    if (a.side === "kmt" && layers.indexOf("kmt_ops") < 0) return;
-    var loc = null;
-    for (var k = 0; k < data.locations.length; k++) {
-      if (data.locations[k].location_id === a.location) { loc = data.locations[k]; break; }
-    }
-    if (!loc) return;
-    var x = sx(loc.longitude) * w;
-    var y = sy(loc.latitude) * h;
-    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2);
-    ctx.fillStyle = a.side === "red" ? "#b2372a" : "#2f4d8c"; ctx.fill();
-  });
-  if (layers.indexOf("battle_sites") >= 0 && t >= 14.9) {
-    var battle = null;
-    for (var b = 0; b < data.locations.length; b++) {
-      if (data.locations[b].location_id === "lubanchang") { battle = data.locations[b]; break; }
-    }
-    if (battle) {
-      var bx = sx(battle.longitude) * w;
-      var by = sy(battle.latitude) * h;
-      ctx.strokeStyle = "#8c6a1e"; ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(bx - 6, by - 6); ctx.lineTo(bx + 6, by + 6);
-      ctx.moveTo(bx + 6, by - 6); ctx.lineTo(bx - 6, by + 6);
-      ctx.stroke();
-      ctx.fillStyle = "#6b4d14";
-      ctx.font = "12px Microsoft YaHei";
-      ctx.fillText("交战 3/15 鲁班场战斗", bx + 9, by + 14);
-    }
-  }
-  ctx.fillStyle = "#6b5a3f";
-  ctx.font = "12px Microsoft YaHei";
-  ctx.fillText("教学地图（示意）｜ t=" + t.toFixed(2) + " ｜ " + (state.time_key || "") + " ｜ 非审图", 12, h - 12);
-}
-
+/* ---------------- 连接 ---------------- */
 function connectWS() {
   var proto = location.protocol === "https:" ? "wss" : "ws";
-  ws = new WebSocket(proto + "://" + location.host + "/ws?token=" + TOKEN);
+  var url = proto + "://" + location.host + "/ws" + (TOKEN ? "?token=" + encodeURIComponent(TOKEN) : "");
+  ws = new WebSocket(url);
   ws.onopen = function () {
-    document.getElementById("conn").textContent = "学生端会话已连接";
-    document.getElementById("dot").classList.add("on");
-    log("WebSocket 已连接");
+    $("conn").textContent = "已连接";
+    $("dot").classList.add("on");
+    ws.send(JSON.stringify({ type: "hello" }));
   };
   ws.onclose = function () {
-    document.getElementById("conn").textContent = "连接断开（重试中）";
-    document.getElementById("dot").classList.remove("on");
+    $("conn").textContent = "断开（重试中）";
+    $("dot").classList.remove("on");
     setTimeout(connectWS, 1500);
   };
   ws.onmessage = function (ev) {
     var m = JSON.parse(ev.data);
     if (m.type === "state") {
-      state = m.state;
-      syncControls();
+      serverState = m.state;
+      if (!preview || !isDirty()) preview = clone(m.state);
+      updateUI();
       render();
+    } else if (m.type === "student") {
+      student = m.status;
+      updateStudent();
     }
   };
 }
 
+/* ---------------- 启动 ---------------- */
 fetch("/api/data").then(function (r) { return r.json(); }).then(function (d) {
   data = d;
+  if (!data.map_view.global_bbox) data.map_view.global_bbox = [104.6, 26.8, 107.3, 29.0];
+  serverState = d.state;
+  preview = clone(d.state);
+  student = d.student || null;
+  var layers = (data.relief && data.relief.layers) || [];
+  layers.forEach(function (l) {
+    var img = new Image();
+    img.onload = function () { render(); };
+    img.src = "/assets/" + (l.id === "zg" ? "zg_relief.jpg" : "global_relief.jpg");
+    reliefImages[l.id] = img;
+  });
   buildControls();
+  var t = preview.time_sort;
+  var ticks = $("timeTicks");
+  var minT = Number(data.map_view.time_min || 8), maxT = Number(data.map_view.time_max || 18);
+  $("time").min = minT; $("time").max = maxT;
+  (data.map_view.time_labels || []).forEach(function (x) {
+    var sp = document.createElement("span");
+    sp.style.left = ((Number(x.t) - minT) / (maxT - minT) * 100) + "%";
+    sp.innerHTML = "<b>" + x.label + "</b>" + x.note;
+    ticks.appendChild(sp);
+  });
+  fitBBox(bboxFor(preview));
+  updateUI();
+  render();
   connectWS();
-  render();
+}).catch(function (e) {
+  $("conn").textContent = "数据加载失败";
+  console.error(e);
 });
-fetch("/api/state").then(function (r) { return r.json(); }).then(function (s) {
-  state = s;
-  syncControls();
-  render();
-});
-window.addEventListener("resize", render);
 </script>
 </body>
 </html>

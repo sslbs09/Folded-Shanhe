@@ -41,18 +41,21 @@ Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 启动_XR.bat on
 ```
 
-### 研究室 + 教师 2D 控制台（V16，默认入口）
+### 研究室双桌 + 教师 2.5D 战役地图（V17，默认入口）
 
 ```bash
-# 1) 启动教学会话服务（仅本机；--lan 开启局域网）
+# 1) 启动教学会话服务（仅本机；--lan 开启局域网并生成随机配对码）
 node tools/teacher/server.js
 # 或双击 tools/teacher/启动教师控制台.bat
 
-# 2) 学生端：原始虚拟历史研究室（桌 A 二维地图 / 桌 B 三维地形 / 可进入苟坝会议）
+# 2) 学生端：虚拟历史研究室（桌 A 真实地理二维图 / 桌 B 同视野 DEM 地形 / 可进入苟坝会议）
 Godot_v4.7.2-stable_win64_console.exe --path E:\\ZCODE\\work\\FOLDED-SHANHE-VR --scene res://scenes/experience/research_room.tscn
 ```
 
-说明：`docs/V16_研究室双桌与教师联动.md`（架构恢复、同步协议、验证与未完成项）。
+同一份 `GeoData`（locations_v09 / ops_v09 / map_view / DEM / hillshade）驱动教师地图、桌 A、桌 B 与会议沙盘；
+教师改动先在网页预览，点“发布到学生端”才通过 WebSocket 下发。详见
+`docs/V17_统一数据与教师战役地图.md`（数据来源、坐标核对、预览/发布、XR 入口、验证与未完成项）。
+XR 入口：`scenes/xr/research_room_xr.tscn`（`启动_XR.bat auto|on`；无头显时仅桌面模拟）。
 
 ### 完整体验（V12）：全局长征沙盘 → 苟坝 VR 会议 → 复盘
 
@@ -60,15 +63,17 @@ Godot_v4.7.2-stable_win64_console.exe --path E:\\ZCODE\\work\\FOLDED-SHANHE-VR -
 # 桌面（无需 XR Runtime）：全局沙盘 → 历史主线 7 节点 → 苟坝空间面板会议 → 判断/揭示 → 复盘/导出
 Godot_v4.7.2-stable_win64_console.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --scene res://scenes/experience/long_march.tscn
 
-# XR 入口（需 OpenXR 运行时；无运行时请用桌面入口）
-Godot_v4.7.2-stable_win64_console.exe --path . --scene res://scenes/xr/long_march_xr.tscn --xr-mode on
+# XR 入口（研究室双桌；需 OpenXR 运行时）
+Godot_v4.7.2-stable_win64_console.exe --path . --scene res://scenes/xr/research_room_xr.tscn --xr-mode on
 ```
 
 说明：`docs/V12_完整体验.md`（V12 流程/空间面板/沙盘/门禁）与
-`docs/V13_会议室主场景纠偏.md`（V13：**启动即历史会议室**，桌上沙盘为主，全局地形改为战役观察模式）与
+`docs/V13_会议室主场景纠偏.md`（V13：会议室主场景）与
 `docs/V14_会议人物重建.md`（V14：低模红军人物）与
-`docs/V15_会议室与沙盘视觉定稿.md`（V15：厚木桌 + 实体木框沙盘 + 纸张卷宗 UI + 制服标识历史校核）与
-`docs/V15_实机走查与修复.md`（房间八机位走查、军事链路追踪、时间门控与局部观察底座）。
+`docs/V15_会议室与沙盘视觉定稿.md`（V15：厚木桌 + 实体木框沙盘 + 纸张卷宗 UI）与
+`docs/V15_实机走查与修复.md`（房间八机位走查、时间门控与局部观察底座）与
+`docs/V16_研究室双桌与教师联动.md`（V16：恢复研究室双桌与教师 WS 会话）与
+`docs/V17_统一数据与教师战役地图.md`（V17：统一 GeoData、教师 2.5D 战役地图、桌 A/B 真实 DEM、XR 入口）。
 Windows 演示包：`builds/LongMarchV12/`（桌面）与 `builds/LongMarchV12_XR/`（XR 入口），由 `tools/export_windows.ps1` 生成。
 
 ### 苟坝会议推演原型（路线调整，独立场景）

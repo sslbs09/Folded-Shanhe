@@ -1,0 +1,43 @@
+{
+ "schema_version": "v17-hillshade",
+ "layers": [
+  {
+   "id": "global",
+   "file": "global_relief.jpg",
+   "bbox": [
+    104.6,
+    26.8,
+    107.3,
+    29.0
+   ],
+   "width": 1966,
+   "height": 1813,
+   "zoom": 10,
+   "m_per_px": 135.1,
+   "source": "AWS Terrain Tiles (Mapzen terrarium) 公开数据集，Copernicus DEM/SRTM 混合源",
+   "elev_min_m": 105.0,
+   "elev_max_m": 2869.0,
+   "note": "全域 z10；打鼓新场无 z12 覆盖，事件模式如实使用该分辨率",
+   "honesty": "离线山体阴影用于教学地图底图；非卫星影像，不含1935年道路/植被"
+  },
+  {
+   "id": "zg",
+   "file": "zg_relief.jpg",
+   "bbox": [
+    106.3,
+    27.35,
+    107.1,
+    27.9
+   ],
+   "width": 2330,
+   "height": 1808,
+   "zoom": 12,
+   "m_per_px": 33.9,
+   "source": "AWS Terrain Tiles (Mapzen terrarium) 公开数据集，Copernicus DEM/SRTM 混合源",
+   "elev_min_m": 395.0,
+   "elev_max_m": 1698.0,
+   "note": "遵义—苟坝—鲁班场 z12 高精度块；不含打鼓新场",
+   "honesty": "离线山体阴影用于教学地图底图；非卫星影像，不含1935年道路/植被"
+  }
+ ]
+}
