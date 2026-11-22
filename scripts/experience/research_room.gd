@@ -75,6 +75,9 @@ func _ready() -> void:
 		if a == "--v17flow":
 			_run_v17flow()
 			return
+		if a == "--v17delivery":
+			_run_v17delivery()
+			return
 		if a == "--v17hover":
 			_run_v17hover()
 			return
@@ -386,6 +389,49 @@ func _run_v17flow() -> void:
 	print("V17FLOW_%s judgments=%d->%d meeting_active=%s study_visible=%s events=%d" % [
 		"PASS" if ok else "FAIL", before, after, str(meeting_active), str(study.visible), LearningRecord.get_event_count()])
 	get_tree().quit(0 if ok else 1)
+
+## 交付验收：教师服务实际下发状态 → 双桌 → 地形 → 会议判断 → 返回 → 导出学习记录
+func _run_v17delivery() -> void:
+	print("DELIVERYFLOW_WAIT 等待教师端下发状态…")
+	var waited := 0.0
+	var submitted := false
+	var saw_terrain := false
+	var saw_meeting := false
+	while waited < 120.0:
+		await get_tree().create_timer(0.25).timeout
+		waited += 0.25
+		if current_state.is_empty():
+			continue
+		var scene := str(current_state.get("scene_mode", "research_room"))
+		var mode := str(current_state.get("map_mode", "paper_2d"))
+		if mode == "terrain_3d" and scene == "research_room":
+			saw_terrain = true
+		if scene == "meeting":
+			saw_meeting = true
+			if not submitted:
+				await get_tree().create_timer(1.2).timeout
+				if meeting != null and meeting_active:
+					meeting.call("set_beat", 4, true)
+					meeting.set("pending_stance", "against")
+					var reason: LineEdit = meeting.get("ct_reason")
+					if reason != null:
+						reason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
+					meeting.call("_submit_judgment")
+					submitted = true
+					print("DELIVERYFLOW_JUDGMENT 已提交")
+		if submitted and scene == "research_room" and mode == "paper_2d" \
+				and float(current_state.get("time_sort", 0.0)) >= 15.0:
+			var path := LearningRecord.export_learning_result()
+			var exists := path != "" and FileAccess.file_exists(path)
+			print("DELIVERYFLOW_%s terrain=%s meeting=%s export=%s file=%s" % [
+				"PASS" if (saw_terrain and saw_meeting and exists) else "FAIL",
+				str(saw_terrain), str(saw_meeting), str(exists), path])
+			await get_tree().process_frame
+			get_tree().quit(0 if (saw_terrain and saw_meeting and exists) else 1)
+			return
+	print("DELIVERYFLOW_FAIL timeout terrain=%s meeting=%s submitted=%s state=%s" % [
+		str(saw_terrain), str(saw_meeting), str(submitted), str(current_state)])
+	get_tree().quit(2)
 
 func _run_v17hover() -> void:
 	await get_tree().process_frame
