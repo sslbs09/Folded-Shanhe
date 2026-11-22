@@ -41,6 +41,19 @@ Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
 启动_XR.bat on
 ```
 
+### 研究室 + 教师 2D 控制台（V16，默认入口）
+
+```bash
+# 1) 启动教学会话服务（仅本机；--lan 开启局域网）
+node tools/teacher/server.js
+# 或双击 tools/teacher/启动教师控制台.bat
+
+# 2) 学生端：原始虚拟历史研究室（桌 A 二维地图 / 桌 B 三维地形 / 可进入苟坝会议）
+Godot_v4.7.2-stable_win64_console.exe --path E:\\ZCODE\\work\\FOLDED-SHANHE-VR --scene res://scenes/experience/research_room.tscn
+```
+
+说明：`docs/V16_研究室双桌与教师联动.md`（架构恢复、同步协议、验证与未完成项）。
+
 ### 完整体验（V12）：全局长征沙盘 → 苟坝 VR 会议 → 复盘
 
 ```bash

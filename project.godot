@@ -1,4 +1,4 @@
-; Engine configuration file.
+﻿; Engine configuration file.
 ; 《折叠的山河》第一关：一封电报与一条河
 ; 广东生态工程职业学院 2026“数智新技艺”作品遴选活动 参赛作品
 ; 纪念中国工农红军长征胜利 90 周年
@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 HistoryData="*res://scripts/history/history_data.gd"
 LearningRecord="*res://scripts/records/learning_record.gd"
 Fonts="*res://scripts/core/font_provider.gd"
+TeachingSession="*res://scripts/session/teaching_session.gd"
 
 [display]
 

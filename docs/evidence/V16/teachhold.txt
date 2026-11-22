@@ -1,0 +1,119 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[BOOT] 0/6 模式判定：桌面调试（OpenXR 接口存在=true）
+[BOOT] 1/6 构建房间…
+[BOOT] 2/6 生成地图示意纹理…
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+[BOOT] 3/6 构建地形与展开动画…
+[BOOT] 4/6 生成档案卡…
+[TEACH] connected ws://127.0.0.1:8765
+[TEACH] recv {"type":"state","state":{"chapter_id":"gouba","time_key":"1935-03-10","time_sort":10.2,"fo
+[TEACH] recv {"type":"state","state":{"chapter_id":"gouba","time_key":"1935-03-10","time_sort":10.2,"fo
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+[BOOT] 5/6 生成时间轴与结果展板…
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/reader_panel.gd:28)
+       [2] _build_everything (res://scenes/main/main.gd:140)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/evidence_panel.gd:26)
+       [2] _build_everything (res://scenes/main/main.gd:143)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/review_panel.gd:28)
+       [2] _build_everything (res://scenes/main/main.gd:148)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/intro_panel.gd:16)
+       [2] _build_everything (res://scenes/main/main.gd:153)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/locate_panel.gd:23)
+       [2] _build_everything (res://scenes/main/main.gd:157)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/essay_panel.gd:23)
+       [2] _build_everything (res://scenes/main/main.gd:161)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+[BOOT] 6/6 控制器与UI装配…
+[TEACH] state chapter=gouba time=1935-03-10 focus=dagu_xinchang map=paper_2d scene=research_room
+TEACHHOLD rev=1 chapter=gouba time=1935-03-10 focus=dagu_xinchang map=paper_2d scene=research_room
+[TEACH] recv {"type":"state","state":{"chapter_id":"gouba","time_key":"1935-03-10","time_sort":10.2,"fo
+[TEACH] state chapter=gouba time=1935-03-10 focus=dagu_xinchang map=terrain_3d scene=research_room
+TEACHHOLD rev=2 chapter=gouba time=1935-03-10 focus=dagu_xinchang map=terrain_3d scene=research_room
+[TEACH] recv {"type":"state","state":{"chapter_id":"gouba","time_key":"1935-03-10","time_sort":10.2,"fo
+[TEACH] state chapter=gouba time=1935-03-10 focus=dagu_xinchang map=terrain_3d scene=meeting
+[SITE] sidewall x=-2.70000004768372 pos=(-2.7, 0.55, 0.0) hall=(0.0, 0.0, -1.3) size=(0.06, 1.1, 3.2)
+[SITE] sidewall x=2.70000004768372 pos=(2.7, 0.55, 0.0) hall=(0.0, 0.0, -1.3) size=(0.06, 1.1, 3.2)
+TEACHHOLD rev=3 chapter=gouba time=1935-03-10 focus=dagu_xinchang map=terrain_3d scene=meeting
+TEACHHOLD_DONE

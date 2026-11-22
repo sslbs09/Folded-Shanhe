@@ -1,0 +1,96 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[BOOT] 0/6 模式判定：桌面调试（OpenXR 接口存在=true）
+[BOOT] 1/6 构建房间…
+[BOOT] 2/6 生成地图示意纹理…
+[TEACH] connected ws://127.0.0.1:8765
+[TEACH] recv {"type":"state","state":{"chapter_id":"gouba","time_key":"1935-03-10","time_sort":10.2,"fo
+[TEACH] recv {"type":"state","state":{"chapter_id":"gouba","time_key":"1935-03-10","time_sort":10.2,"fo
+[BOOT] 3/6 构建地形与展开动画…
+[BOOT] 4/6 生成档案卡…
+[BOOT] 5/6 生成时间轴与结果展板…
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/reader_panel.gd:28)
+       [2] _build_everything (res://scenes/main/main.gd:140)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:42)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/evidence_panel.gd:26)
+       [2] _build_everything (res://scenes/main/main.gd:143)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:42)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/review_panel.gd:28)
+       [2] _build_everything (res://scenes/main/main.gd:148)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:42)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/intro_panel.gd:16)
+       [2] _build_everything (res://scenes/main/main.gd:153)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:42)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/locate_panel.gd:23)
+       [2] _build_everything (res://scenes/main/main.gd:157)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:42)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/essay_panel.gd:23)
+       [2] _build_everything (res://scenes/main/main.gd:161)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:42)
+[BOOT] 6/6 控制器与UI装配…
+[TEACH] state chapter=gouba time=1935-03-10 focus=dagu_xinchang map=paper_2d scene=research_room
+[TEACH] state chapter=gouba time=1935-03-10 focus=dagu_xinchang map=paper_2d scene=research_room
+[R2SHOT] E:/ZCODE/work/V16/roomshots/r01_default_folded.png
+[R2SHOT] E:/ZCODE/work/V16/roomshots/r02_deskA_map.png
+[R2SHOT] E:/ZCODE/work/V16/roomshots/r03_deskB_3d.png
+[R2SHOT] E:/ZCODE/work/V16/roomshots/r04_wide_after_unfold.png
+ERROR: Condition "det == 0" is true.
+   at: invert (core/math/basis.cpp:47)
+ERROR: Condition "det == 0" is true.
+   at: invert (core/math/basis.cpp:47)
+ERROR: Condition "det == 0" is true.
+   at: invert (core/math/basis.cpp:47)
+ERROR: Condition "det == 0" is true.
+   at: invert (core/math/basis.cpp:47)
+[R2SHOT] E:/ZCODE/work/V16/roomshots/r05_folded_again.png

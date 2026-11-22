@@ -59,7 +59,7 @@ function Export-Scene($scene, $dir, $name) {
 }
 
 try {
-    Export-Scene "res://scenes/experience/long_march.tscn" "LongMarchV12" "LongMarchV12"
+    Export-Scene "res://scenes/experience/research_room.tscn" "LongMarchV12" "LongMarchV12"
     Export-Scene "res://scenes/xr/long_march_xr.tscn" "LongMarchV12_XR" "LongMarchXR"
 }
 finally {

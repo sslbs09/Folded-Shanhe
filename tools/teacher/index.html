@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>折叠的山河 · 教师教学控制台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 "Microsoft YaHei", system-ui, sans-serif; color:#e8dfca; background:#14120f; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 16px; background:#1b1813; border-bottom:1px solid #3a3124; }
+  header h1 { margin:0; font-size:18px; color:#d9b66a; font-weight:600; }
+  header .conn { margin-left:auto; font-size:12px; color:#9c927e; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#8b3a2e; margin-right:6px; }
+  .dot.on { background:#68a05a; }
+  main { display:flex; gap:12px; padding:12px; height:calc(100vh - 52px); }
+  .mapwrap { flex:1; min-width:520px; background:#211c15; border:1px solid #3a3124; border-radius:6px; overflow:hidden; display:flex; flex-direction:column; }
+  canvas { flex:1; width:100%; display:block; }
+  .mapfoot { display:flex; gap:14px; padding:6px 10px; font-size:12px; color:#a89a82; border-top:1px solid #3a3124; }
+  .sw { display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:-1px; }
+  aside { width:330px; overflow:auto; display:flex; flex-direction:column; gap:10px; }
+  .card { background:#1d1914; border:1px solid #3a3124; border-radius:6px; padding:10px; }
+  .card h2 { margin:0 0 8px; font-size:13px; color:#c9a961; font-weight:600; }
+  label.row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0; font-size:12px; color:#b8ab94; }
+  select { background:#14110d; color:#e8dfca; border:1px solid #4a3f2e; border-radius:4px; padding:3px; width:175px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; }
+  button { background:#2a241b; color:#e8dfca; border:1px solid #5a4a33; border-radius:4px; padding:6px 10px; font-size:12px; cursor:pointer; }
+  button:hover { border-color:#c9a961; color:#f4e7c8; }
+  button.primary { background:#5a2a20; border-color:#a34b36; }
+  .state { font-size:12px; color:#bfb29a; white-space:pre-wrap; }
+  .log { font-size:11px; color:#8e836f; max-height:110px; overflow:auto; }
+  .chips { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>折叠的山河 · 教师教学控制台</h1>
+  <span class="conn" id="mode">本机模式</span>
+  <span class="conn"><span id="dot" class="dot"></span><span id="conn">未连接学生端</span></span>
+</header>
+<main>
+  <div class="mapwrap">
+    <canvas id="map"></canvas>
+    <div class="mapfoot">
+      <span><span class="sw" style="background:#b2372a"></span>红军行动</span>
+      <span><span class="sw" style="background:#2f4d8c"></span>国民党军</span>
+      <span><span class="sw" style="background:#b8641e"></span>史料示意路线</span>
+      <span><span class="sw" style="background:#2f8fb0"></span>学生推演（学生端）</span>
+      <span><span class="sw" style="background:#8c6a1e"></span>交战地点</span>
+      <span style="margin-left:auto">点击地图地点可设为“关注地点”</span>
+    </div>
+  </div>
+  <aside>
+    <div class="card">
+      <h2>历史章节</h2>
+      <select id="chapter"></select>
+      <label class="row">历史时间 <span id="timeLabel">t=10.2</span></label>
+      <input id="time" type="range" min="8" max="18" step="0.05" style="width:100%">
+      <label class="row">关注地点 <select id="focus"></select></label>
+    </div>
+    <div class="card">
+      <h2>地图与场景</h2>
+      <div class="btns">
+        <button id="toB">转移到桌 B 展开</button>
+        <button id="toA">折回桌 A（二维）</button>
+        <button id="enterMeeting" class="primary">进入苟坝会议</button>
+        <button id="backRoom">返回研究室</button>
+      </div>
+      <div class="state" id="mapState"></div>
+    </div>
+    <div class="card">
+      <h2>图层</h2>
+      <div class="chips">
+        <label><input type="checkbox" data-layer="terrain" checked> 地形</label>
+        <label><input type="checkbox" data-layer="red_ops" checked> 红军行动</label>
+        <label><input type="checkbox" data-layer="kmt_ops" checked> 国民党军</label>
+        <label><input type="checkbox" data-layer="battle_sites" checked> 交战地点</label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>当前教学状态</h2>
+      <div class="state" id="stateText"></div>
+    </div>
+    <div class="card">
+      <h2>指令记录</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </aside>
+</main>
+<script>
+var TOKEN = new URLSearchParams(location.search).get("token") || "shanhe";
+var canvas = document.getElementById("map");
+var ctx = canvas.getContext("2d");
+var data = null;
+var state = null;
+var ws = null;
+
+var BBOX = { w: 104.6, e: 107.3, s: 26.8, n: 29.0 };
+var NODE_TIME = {
+  "N1_zunyi": 8.0, "N2_tucheng": 8.0, "N3_zhaxi": 8.0, "N4_gouba": 10.2,
+  "N5_lubanchang": 14.9, "N6_sandu": 16.2, "N7_sidu": 18.0
+};
+
+function sx(lon) { return (lon - BBOX.w) / (BBOX.e - BBOX.w); }
+function sy(lat) { return (BBOX.n - lat) / (BBOX.n - BBOX.s); }
+
+function log(text) {
+  var el = document.getElementById("log");
+  var line = "[" + new Date().toLocaleTimeString() + "] " + text;
+  el.textContent = line + "\n" + el.textContent;
+  el.textContent = el.textContent.split("\n").slice(0, 40).join("\n");
+}
+
+function dateForKey(t) {
+  if (t < 9) return "1935-03-08";
+  if (t < 10) return "1935-03-09";
+  if (t < 11) return "1935-03-10";
+  if (t < 12) return "1935-03-12";
+  if (t < 15) return "1935-03-15";
+  if (t < 17) return "1935-03-16";
+  return "1935-03-18";
+}
+
+function buildControls() {
+  var ch = document.getElementById("chapter");
+  data.nodes.forEach(function (n) {
+    var o = document.createElement("option");
+    o.value = n.id;
+    o.textContent = n.order + ". " + n.title + "（" + n.date_label + "）";
+    ch.appendChild(o);
+  });
+  var f = document.getElementById("focus");
+  data.locations.forEach(function (l) {
+    var o = document.createElement("option");
+    o.value = l.location_id;
+    o.textContent = l.historical_name + "（" + l.precision + "）";
+    f.appendChild(o);
+  });
+  ch.onchange = function () {
+    var t = NODE_TIME[ch.value] || 10.2;
+    patch({ chapter_id: ch.value, time_sort: t, time_key: dateForKey(t) });
+  };
+  document.getElementById("time").oninput = function () {
+    var t = parseFloat(this.value);
+    patch({ time_sort: t, time_key: dateForKey(t) });
+  };
+  f.onchange = function () { patch({ focus_location: f.value }); };
+  document.getElementById("toB").onclick = function () { patch({ map_mode: "terrain_3d" }); };
+  document.getElementById("toA").onclick = function () { patch({ map_mode: "paper_2d" }); };
+  document.getElementById("enterMeeting").onclick = function () {
+    patch({ scene_mode: "meeting", chapter_id: "N4_gouba", map_mode: "terrain_3d", focus_location: "dagu_xinchang" });
+  };
+  document.getElementById("backRoom").onclick = function () { patch({ scene_mode: "research_room" }); };
+  var cbs = document.querySelectorAll("[data-layer]");
+  for (var i = 0; i < cbs.length; i++) {
+    cbs[i].onchange = function () {
+      var on = document.querySelectorAll("[data-layer]:checked");
+      var layers = [];
+      for (var k = 0; k < on.length; k++) layers.push(on[k].dataset.layer);
+      patch({ layers: layers });
+    };
+  }
+  canvas.addEventListener("click", function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    var x = (ev.clientX - rect.left) / rect.width;
+    var y = (ev.clientY - rect.top) / rect.height;
+    var best = null, bd = 1e9;
+    data.locations.forEach(function (l) {
+      var dx = sx(l.longitude) - x, dy = sy(l.latitude) - y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < bd) { bd = d; best = l; }
+    });
+    if (best && bd < 0.035) patch({ focus_location: best.location_id });
+  });
+}
+
+function patch(obj) {
+  if (!state) return;
+  fetch("/api/state?token=" + encodeURIComponent(TOKEN), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(obj)
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (j.ok) {
+      state = j.state;
+      syncControls();
+      render();
+      log("已下发：" + JSON.stringify(obj));
+    }
+  });
+}
+
+function syncControls() {
+  if (!state) return;
+  var chSel = document.getElementById("chapter");
+  chSel.value = state.chapter_id || "N4_gouba";
+  if (chSel.selectedIndex < 0) chSel.value = "N4_gouba";
+  document.getElementById("time").value = state.time_sort == null ? 10.2 : state.time_sort;
+  document.getElementById("timeLabel").textContent =
+    "t=" + Number(state.time_sort == null ? 10.2 : state.time_sort).toFixed(2) + " · " + (state.time_key || "");
+  if (state.focus_location) document.getElementById("focus").value = state.focus_location;
+  var mapMode = state.map_mode === "terrain_3d" ? "B 三维地形" : "A 二维地图";
+  var sceneMode = state.scene_mode === "meeting" ? "苟坝会议堂屋" : "研究室";
+  document.getElementById("stateText").textContent =
+    "章节：" + state.chapter_id + "\n时间：" + state.time_key + "\n关注：" + state.focus_location +
+    "\n桌：" + mapMode + "\n场景：" + sceneMode +
+    "\n图层：" + (state.layers || []).join(", ") + "\nrevision：" + state.revision;
+  document.getElementById("mapState").textContent =
+    "桌 A/B：" + (state.map_mode === "terrain_3d" ? "已转移到桌 B" : "二维纸图在桌 A") +
+    " ｜ " + (state.scene_mode === "meeting" ? "会议中" : "研究室");
+  var cbs = document.querySelectorAll("[data-layer]");
+  for (var i = 0; i < cbs.length; i++) {
+    cbs[i].checked = (state.layers || []).indexOf(cbs[i].dataset.layer) >= 0;
+  }
+}
+
+function render() {
+  if (!data || !state) return;
+  var W = canvas.clientWidth * devicePixelRatio;
+  var H = canvas.clientHeight * devicePixelRatio;
+  canvas.width = W;
+  canvas.height = H;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  var w = W / devicePixelRatio;
+  var h = H / devicePixelRatio;
+  ctx.fillStyle = "#efe4cc";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#c9b58e";
+  ctx.lineWidth = 1;
+  for (var i = 0; i <= 10; i++) {
+    var gx = (i / 10) * w;
+    var gy = (i / 10) * h;
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+  }
+  ctx.strokeStyle = "#5d86a6";
+  ctx.lineWidth = 1.4;
+  (data.rivers || []).forEach(function (seg) {
+    var pts = seg.pts || [];
+    ctx.beginPath();
+    for (var p = 0; p < pts.length; p++) {
+      var px = sx(pts[p][0]) * w;
+      var py = sy(pts[p][1]) * h;
+      if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  });
+  var layers = state.layers || [];
+  var t = state.time_sort == null ? 10.2 : state.time_sort;
+  data.locations.forEach(function (l) {
+    var x = sx(l.longitude) * w;
+    var y = sy(l.latitude) * h;
+    var estimated = String(l.precision || "").indexOf("推定") >= 0;
+    ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = estimated ? "#9c8f74" : "#7a5a2a"; ctx.fill();
+    var key = ["gouba", "dagu_xinchang", "lubanchang", "maotai", "zunyi_site", "tucheng", "zhaxi"];
+    if (key.indexOf(l.location_id) >= 0) {
+      ctx.fillStyle = "#4a3a26";
+      ctx.font = "12px Microsoft YaHei";
+      ctx.fillText(l.historical_name, x + 6, y - 6);
+    }
+    if (l.location_id === state.focus_location) {
+      ctx.strokeStyle = "#b2372a"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
+  (data.routes || []).forEach(function (r) {
+    if (r.time > t) return;
+    if (r.side === "red" && layers.indexOf("red_ops") < 0) return;
+    if (r.side === "kmt" && layers.indexOf("kmt_ops") < 0) return;
+    ctx.strokeStyle = r.side === "red" ? "#b2372a" : "#2f4d8c";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    for (var p = 0; p < r.points.length; p++) {
+      var px = sx(r.points[p][0]) * w;
+      var py = sy(r.points[p][1]) * h;
+      if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+  data.actions.forEach(function (a) {
+    if (a.time_sort > t) return;
+    if (a.side === "red" && layers.indexOf("red_ops") < 0) return;
+    if (a.side === "kmt" && layers.indexOf("kmt_ops") < 0) return;
+    var loc = null;
+    for (var k = 0; k < data.locations.length; k++) {
+      if (data.locations[k].location_id === a.location) { loc = data.locations[k]; break; }
+    }
+    if (!loc) return;
+    var x = sx(loc.longitude) * w;
+    var y = sy(loc.latitude) * h;
+    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+    ctx.fillStyle = a.side === "red" ? "#b2372a" : "#2f4d8c"; ctx.fill();
+  });
+  if (layers.indexOf("battle_sites") >= 0 && t >= 14.9) {
+    var battle = null;
+    for (var b = 0; b < data.locations.length; b++) {
+      if (data.locations[b].location_id === "lubanchang") { battle = data.locations[b]; break; }
+    }
+    if (battle) {
+      var bx = sx(battle.longitude) * w;
+      var by = sy(battle.latitude) * h;
+      ctx.strokeStyle = "#8c6a1e"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, by - 6); ctx.lineTo(bx + 6, by + 6);
+      ctx.moveTo(bx + 6, by - 6); ctx.lineTo(bx - 6, by + 6);
+      ctx.stroke();
+      ctx.fillStyle = "#6b4d14";
+      ctx.font = "12px Microsoft YaHei";
+      ctx.fillText("交战 3/15 鲁班场战斗", bx + 9, by + 14);
+    }
+  }
+  ctx.fillStyle = "#6b5a3f";
+  ctx.font = "12px Microsoft YaHei";
+  ctx.fillText("教学地图（示意）｜ t=" + t.toFixed(2) + " ｜ " + (state.time_key || "") + " ｜ 非审图", 12, h - 12);
+}
+
+function connectWS() {
+  var proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(proto + "://" + location.host + "/ws?token=" + TOKEN);
+  ws.onopen = function () {
+    document.getElementById("conn").textContent = "学生端会话已连接";
+    document.getElementById("dot").classList.add("on");
+    log("WebSocket 已连接");
+  };
+  ws.onclose = function () {
+    document.getElementById("conn").textContent = "连接断开（重试中）";
+    document.getElementById("dot").classList.remove("on");
+    setTimeout(connectWS, 1500);
+  };
+  ws.onmessage = function (ev) {
+    var m = JSON.parse(ev.data);
+    if (m.type === "state") {
+      state = m.state;
+      syncControls();
+      render();
+    }
+  };
+}
+
+fetch("/api/data").then(function (r) { return r.json(); }).then(function (d) {
+  data = d;
+  buildControls();
+  connectWS();
+  render();
+});
+fetch("/api/state").then(function (r) { return r.json(); }).then(function (s) {
+  state = s;
+  syncControls();
+  render();
+});
+window.addEventListener("resize", render);
+</script>
+</body>
+</html>

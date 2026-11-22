@@ -1,0 +1,134 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[BOOT] 0/6 模式判定：桌面调试（OpenXR 接口存在=true）
+[BOOT] 1/6 构建房间…
+[BOOT] 2/6 生成地图示意纹理…
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+[BOOT] 3/6 构建地形与展开动画…
+[BOOT] 4/6 生成档案卡…
+[TEACH] connected ws://127.0.0.1:8765
+[TEACH] recv {"type":"state","state":{"chapter_id":"N4_gouba","time_key":"1935-03-10","time_sort":10.2,
+[TEACH] recv {"type":"state","state":{"chapter_id":"N4_gouba","time_key":"1935-03-10","time_sort":10.2,
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+[BOOT] 5/6 生成时间轴与结果展板…
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (./servers/rendering/dummy/storage/texture_storage.h:110)
+   GDScript backtrace (most recent call first):
+       [0] render (res://scripts/core/texture_factory.gd:38)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/reader_panel.gd:28)
+       [2] _build_everything (res://scenes/main/main.gd:140)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/evidence_panel.gd:26)
+       [2] _build_everything (res://scenes/main/main.gd:143)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/review_panel.gd:28)
+       [2] _build_everything (res://scenes/main/main.gd:148)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/intro_panel.gd:16)
+       [2] _build_everything (res://scenes/main/main.gd:153)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/locate_panel.gd:23)
+       [2] _build_everything (res://scenes/main/main.gd:157)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+WARNING: Nodes with non-equal opposite anchors will have their size overridden after _ready(). 
+If you want to set size, change the anchors or consider using set_deferred().
+   at: _set_size (scene/gui/control.cpp:1519)
+   GDScript backtrace (most recent call first):
+       [0] fill_canvaslayer_rect (res://scripts/ui/ui_theme.gd:142)
+       [1] _ready (res://scripts/ui/essay_panel.gd:23)
+       [2] _build_everything (res://scenes/main/main.gd:161)
+       [3] build (res://scripts/room/result_board.gd:16)
+       [4] refresh (res://scripts/room/result_board.gd:20)
+       [5] render_texture (res://scripts/room/wall_board.gd:56)
+       [6] render (res://scripts/core/texture_factory.gd:41)
+[BOOT] 6/6 控制器与UI装配…
+=== 《折叠的山河》第一关 自动验收开始 ===
+[PASS] A1 历史数据审计：事实卡 6 · 地点 4 · 事件 4 · 证据条目 6 · 档案卡 4，来源 7 项，教学流程（导入/任务B/任务C/研讨/评价/评分/投屏）引用链完整
+[PASS] A2 中文字体可用：FontFile
+[PASS] A3 场景装配完整：房间/地形/展板/UI/档案卡（4 张）
+[PASS] A4 地图展开为三维地形并进入交互状态
+[PASS] A5 全部 4 个地点可定位（含来源注记）
+[PASS] A6 档案卡全部可打开阅读（4 张，标题与来源行完整）
+[PASS] A7 证据分类任务完成：正确 6/6
+[PASS] A8 任务A完成：判别 2 + 错误陈述纠正 3 全对，结论屏已展示
+[PASS] A9 学习记录落盘（user://learning_records/latest.json，含全部关键事件类型）
+[PASS] A10 教学导入面板（阶段1）：目标/背景/导入问题 3 项齐备，查看记录已写入
+[PASS] A11 任务B：无关来源判为引用错误，更正（二郎滩→S02/S01/S03）后提交成立；错误类型留痕
+[PASS] A12 任务C：书面作答原文与引用标记已记录，未作自动判定
+[PASS] A13 学习结果导出：四项成果全达成（研讨题 4 条、评分依据 5 条、诚实边界声明在档）
+[PASS] A14 教学清单闭环：导入/档案/展开/操作/任务A/B/C/证据/导出 9 项状态与实际记录一致
+[PASS] B1 多视角数据载入：5 事件（含独立建模的南渡乌江 E5）
+[PASS] B2/B3 四视角齐备，E2 各角色信息条目互不相同
+[PASS] B4–B7 数据审计：0 问题（无时间泄漏/分级合法/引用可定位/资料缺失显式保留）
+[PASS] B8 复盘提交：2 题入库、重复提交被拒绝、未判定对错
+[PASS] B9 导出含 perspective_walkthrough 独立字段（浏览/视角/史料/复盘2题），V05 定义未改
+[PASS] B11 相邻渡口射线：A→taipingdu B→jiuxikou 中点→lintan 确定=true（重叠时命中最近标记=正确）
+[PASS] B10 指向一致性：准星正对渡口 → update_hover 返回该渡口（4/4，含投影重叠情形）
+[MAP] 地图就绪 总耗时 3524 ms（theme=archive）
+[PASS] B12 V08 战役地图：缓存冷启动 3524 ms（<10s）+ 真实地理指向一致（5 渡口）+ 河流层可见
+=== 自动验收结束：全部通过 ===
+AUTOTEST_PASS

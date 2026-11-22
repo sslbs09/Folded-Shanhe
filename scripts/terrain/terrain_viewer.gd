@@ -17,7 +17,7 @@ signal unfold_started()
 signal unfold_finished()
 signal place_focused(place_id: String)
 
-enum State { FOLDED, UNFOLDING, REVEALING, INTERACTIVE }
+enum State { FOLDED, UNFOLDING, REVEALING, INTERACTIVE, FOLDING }
 
 const SIZE_U := TerrainGenerator.SIZE_U
 const SIZE_V := TerrainGenerator.SIZE_V
@@ -414,6 +414,28 @@ func get_model_scale() -> float:
 	return terrain_root.scale.x
 
 ## 地点定位：高亮 + 光柱 + 记录
+## 折回平面（教师切换回二维地图）：收起地形与标记，纸图回到桌 A
+func fold_back(fast: bool = true) -> void:
+	if state == State.FOLDED:
+		return
+	_kill_tween()
+	state = State.FOLDING
+	clear_highlight()
+	terrain_root.visible = false
+	terrain_root.scale = Vector3(1, 0.02, 1)
+	if terrain_mat != null:
+		terrain_mat.set_shader_parameter("paper_mix", 1.0)
+	paper_root.visible = true
+	if _desk_anchor != null:
+		paper_root.global_transform = _desk_anchor.global_transform
+	panel_south.rotation.x = PI
+	paper_mat.albedo_color.a = 1.0
+	for pid in markers:
+		(markers[pid] as Node3D).scale = Vector3.ZERO
+	paper_area.enabled = true
+	state = State.FOLDED
+	LearningRecord.log_event("map_fold_back", {"fast": fast})
+
 func focus_place(place_id: String) -> Dictionary:
 	var p: Dictionary = HistoryData.get_place(place_id)
 	if p.is_empty() or not is_interactive():
