@@ -17,7 +17,7 @@ const DIMS := {
 	"wall_low_h": 1.1, "wall_up_h": 0.7,     # 板壁 + 白灰 = 墙顶 1.8m
 	"ridge_h": 3.6, "eave_h": 2.3,
 	"door_w": 1.2, "door_h": 2.1,            # 前廊门洞（框）
-	"table": Vector3(1.8, 0.05, 1.0), "table_h": 0.78,
+	"table": Vector3(1.8, 0.07, 1.0), "table_h": 0.78,
 	"bench": Vector3(3.4, 0.06, 0.35), "bench_h": 0.44,
 	"lamp_r": 0.09,
 }
@@ -32,6 +32,7 @@ static func build(data: Dictionary) -> Node3D:
 	# 台基/地面（顶面 y=0）
 	var yard := _box(D["yard"], Color(0.52, 0.50, 0.47))
 	yard.name = "Yard"
+	_texture_mesh(yard, "stone", Color(0.52, 0.50, 0.47))
 	yard.position = Vector3(0, -D["yard"].y * 0.5, 0)
 	root.add_child(yard)
 	# 堂屋
@@ -42,7 +43,9 @@ static func build(data: Dictionary) -> Node3D:
 	root.add_child(hall)
 	var hw: Vector2 = D["hall"]
 	var floor := _box(Vector3(hw.x, 0.06, hw.y), Color(0.47, 0.36, 0.25))
+	floor.name = "Floor"
 	floor.position = Vector3(0, -0.03, 0)
+	_texture_mesh(floor, "wood", Color(0.47, 0.36, 0.25))
 	hall.add_child(floor)
 	# 穿斗式木柱（前后两排×3）
 	for cx in [-hw.x * 0.5 + 0.1, 0.0, hw.x * 0.5 - 0.1]:
@@ -55,16 +58,20 @@ static func build(data: Dictionary) -> Node3D:
 	var wu: float = D["wall_up_h"]
 	var bw := _box(Vector3(hw.x, wl, 0.06), Color(0.52, 0.42, 0.30))
 	bw.position = Vector3(0, wl * 0.5, -hw.y * 0.5)
+	_texture_mesh(bw, "wood", Color(0.52, 0.42, 0.30))
 	hall.add_child(bw)
 	var bwu := _box(Vector3(hw.x, wu, 0.05), Color(0.86, 0.84, 0.78))
 	bwu.position = Vector3(0, wl + wu * 0.5, -hw.y * 0.5)
+	_texture_mesh(bwu, "plaster", Color(0.86, 0.84, 0.78))
 	hall.add_child(bwu)
 	for sx in [-hw.x * 0.5, hw.x * 0.5]:
 		var sw := _box(Vector3(0.06, wl, hw.y), Color(0.52, 0.42, 0.30))
 		sw.position = Vector3(float(sx), wl * 0.5, 0)
+		_texture_mesh(sw, "wood", Color(0.52, 0.42, 0.30))
 		hall.add_child(sw)
 		var swu := _box(Vector3(0.05, wu, hw.y), Color(0.86, 0.84, 0.78))
 		swu.position = Vector3(float(sx), wl + wu * 0.5, 0)
+		_texture_mesh(swu, "plaster", Color(0.86, 0.84, 0.78))
 		hall.add_child(swu)
 	# 门洞框（前廊两柱之间）：双柱 + 门楣（door_h 2.1m）
 	var dw: float = D["door_w"]
@@ -86,11 +93,11 @@ static func build(data: Dictionary) -> Node3D:
 	var rise: float = ridge_h - eave_h
 	var slab_len: float = sqrt(half_run * half_run + rise * rise)
 	var ang: float = rad_to_deg(atan(rise / half_run))
-	var rn := _box(Vector3(hw.x + 0.4, 0.04, slab_len), Color(0.34, 0.36, 0.42))
+	var rn := _box(Vector3(hw.x + 0.4, 0.04, slab_len), Color(0.40, 0.41, 0.45))
 	rn.position = Vector3(0, (ridge_h + eave_h) * 0.5, -half_run * 0.5)
 	rn.rotation_degrees.x = -ang
 	roof.add_child(rn)
-	var rs := _box(Vector3(hw.x + 0.4, 0.04, slab_len), Color(0.34, 0.36, 0.42))
+	var rs := _box(Vector3(hw.x + 0.4, 0.04, slab_len), Color(0.40, 0.41, 0.45))
 	rs.position = Vector3(0, (ridge_h + eave_h) * 0.5, half_run * 0.5)
 	rs.rotation_degrees.x = ang
 	roof.add_child(rs)
@@ -109,19 +116,33 @@ static func build(data: Dictionary) -> Node3D:
 	var ts: Vector3 = D["table"]
 	var th: float = D["table_h"]
 	var top := _box(ts, Color(0.42, 0.31, 0.21))
+	top.name = "TableTop"
 	top.position = Vector3(0, th - ts.y * 0.5, 0)
+	_texture_mesh(top, "wood", Color(0.42, 0.31, 0.21))
 	tbl.add_child(top)
-	for lx in [-ts.x * 0.5 + 0.08, ts.x * 0.5 - 0.08]:
-		for lz in [-ts.z * 0.5 + 0.06, ts.z * 0.5 - 0.06]:
-			var leg := _box(Vector3(0.06, th - ts.y, 0.06), Color(0.33, 0.25, 0.17))
-			leg.position = Vector3(float(lx), (th - ts.y) * 0.5, float(lz))
+	# 厚桌板下加一圈牙板（apron），桌腿加粗并落地拉档——历史会议桌的重量感
+	var apron := _box(Vector3(ts.x - 0.10, 0.075, ts.z - 0.10), Color(0.30, 0.21, 0.14))
+	apron.position = Vector3(0, th - ts.y - 0.037, 0)
+	tbl.add_child(apron)
+	for lx in [-ts.x * 0.5 + 0.10, ts.x * 0.5 - 0.10]:
+		for lz in [-ts.z * 0.5 + 0.09, ts.z * 0.5 - 0.09]:
+			var leg := _box(Vector3(0.085, th - ts.y - 0.02, 0.085), Color(0.31, 0.23, 0.15))
+			leg.position = Vector3(float(lx), (th - ts.y - 0.02) * 0.5, float(lz))
 			tbl.add_child(leg)
+	# 四边落地拉档
+	for lz2 in [-ts.z * 0.5 + 0.09, ts.z * 0.5 - 0.09]:
+		var rail := _box(Vector3(ts.x - 0.24, 0.05, 0.045), Color(0.27, 0.20, 0.13))
+		rail.position = Vector3(0, 0.11, float(lz2))
+		tbl.add_child(rail)
+	for lx2 in [-ts.x * 0.5 + 0.10, ts.x * 0.5 - 0.10]:
+		var rail2 := _box(Vector3(0.045, 0.05, ts.z - 0.22), Color(0.27, 0.20, 0.13))
+		rail2.position = Vector3(float(lx2), 0.11, 0)
+		tbl.add_child(rail2)
 	var bs: Vector3 = D["bench"]
 	var bh: float = D["bench_h"]
-	for bz in [-hw.y * 0.5 + 0.35, -0.85]:
-		var bn := _box(bs, Color(0.47, 0.36, 0.25))
-		bn.position = Vector3(0, bh - bs.y * 0.5, float(bz))
-		hall.add_child(bn)
+	var bn := _box(bs, Color(0.47, 0.36, 0.25))
+	bn.position = Vector3(0, bh - bs.y * 0.5, -hw.y * 0.5 + 0.18)
+	hall.add_child(bn)
 	# 马灯×2 + 暖光
 	var lamp_m := StandardMaterial3D.new()
 	lamp_m.albedo_color = Color(0.95, 0.75, 0.35)
@@ -129,14 +150,18 @@ static func build(data: Dictionary) -> Node3D:
 	lamp_m.emission = Color(1.0, 0.78, 0.42)
 	lamp_m.emission_energy_multiplier = 2.0
 	var lr: float = D["lamp_r"]
-	var lamp1 := _sph(lr, Color(0.95, 0.75, 0.35))
-	lamp1.material_override = lamp_m
-	lamp1.position = Vector3(0.7, th + lr * 0.6, 0.2)
-	tbl.add_child(lamp1)
-	var lamp2 := _sph(lr * 1.3, Color(0.95, 0.75, 0.35))
+	var lamp_y: float = eave_h + (ridge_h - eave_h) * 0.55
+	var lamp2 := _sph(lr * 1.25, Color(0.95, 0.75, 0.35))
 	lamp2.material_override = lamp_m
-	lamp2.position = Vector3(0, eave_h + (ridge_h - eave_h) * 0.55, 0)
+	lamp2.position = Vector3(0, lamp_y, 0)
 	hall.add_child(lamp2)
+	# 吊杆 + 灯罩，避免“悬浮球”
+	var rod := _cyl(0.008, 0.34, Color(0.20, 0.16, 0.12))
+	rod.position = Vector3(0, lamp_y + 0.30, 0)
+	hall.add_child(rod)
+	var shade := _cyl(0.070, 0.07, Color(0.30, 0.24, 0.17))
+	shade.position = Vector3(0, lamp_y + 0.10, 0)
+	hall.add_child(shade)
 	var light := OmniLight3D.new()
 	light.name = "LanternLight"
 	light.light_color = Color(1.0, 0.78, 0.5)
@@ -146,13 +171,14 @@ static func build(data: Dictionary) -> Node3D:
 	light.position = Vector3(0, 2.1, 0)
 	hall.add_child(light)
 	# 人物（复用 FigureV10 原型；自校准缩放至数据身高）
+	# V15：围桌站位避开桌体与长凳（桌体 x±0.9 / z -1.8..-0.8；长凳移到后墙）
 	var seats := [
-		{"vp": "VP-M", "x": 2.3, "z": 0.0, "ry": -90.0},
-		{"vp": "VP-E", "x": -2.3, "z": 0.0, "ry": 90.0},
-		{"vp": "VP-Z", "x": -1.5, "z": -0.95, "ry": 0.0},
-		{"vp": "VP-N1", "x": 0.2, "z": -0.95, "ry": 0.0},
-		{"vp": "VP-N2", "x": -0.7, "z": -0.95, "ry": 0.0},
-		{"vp": "VP-N3", "x": 1.1, "z": -0.95, "ry": 0.0},
+		{"vp": "VP-M", "x": 2.52, "z": 0.0, "ry": -90.0},
+		{"vp": "VP-E", "x": -2.52, "z": 0.0, "ry": 90.0},
+		{"vp": "VP-Z", "x": -1.60, "z": -0.85, "ry": 0.0},
+		{"vp": "VP-N1", "x": 0.55, "z": -0.90, "ry": 0.0},
+		{"vp": "VP-N3", "x": -2.35, "z": 0.90, "ry": 180.0},
+		{"vp": "VP-N2", "x": 1.85, "z": -0.85, "ry": 0.0},
 	]
 	var figs: Dictionary = data.get("figures_v10", {})
 	var seat_i := 0
@@ -249,6 +275,46 @@ static func _sph(r: float, color: Color) -> MeshInstance3D:
 	m.height = r * 2.0
 	mi.mesh = m
 	return _mat(mi, color)
+
+## 程序化材质纹理（无外部贴图）：木纹/灰泥/毛石，消除纯色灰盒感
+static var _tex_cache: Dictionary = {}
+
+static func _tex(kind: String, base: Color) -> ImageTexture:
+	var key := kind + "|" + str(base)
+	if _tex_cache.has(key):
+		return _tex_cache[key] as ImageTexture
+	var n := 96
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	for y in range(n):
+		for x in range(n):
+			var v := rng.randf_range(-0.035, 0.035)
+			var c := Color(base.r + v, base.g + v * 0.95, base.b + v * 0.85)
+			if kind == "wood":
+				# 横向板缝 + 木纹条带
+				if y % 16 < 2:
+					c = c.darkened(0.20)
+				elif (x + (y / 16) * 7) % 23 == 0:
+					c = c.darkened(0.05)
+			elif kind == "plaster":
+				if rng.randf() < 0.02:
+					c = c.darkened(0.05)
+			elif kind == "stone":
+				if rng.randf() < 0.03:
+					c = c.darkened(0.10)
+			img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_tex_cache[key] = tex
+	return tex
+
+static func _texture_mesh(mi: MeshInstance3D, kind: String, base: Color) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1, 1, 1)
+	m.albedo_texture = _tex(kind, base)
+	m.roughness = 0.95
+	m.uv1_scale = Vector3(2.0, 2.0, 1.0)
+	mi.material_override = m
 
 static func _mat(mi: MeshInstance3D, color: Color) -> MeshInstance3D:
 	var m := StandardMaterial3D.new()

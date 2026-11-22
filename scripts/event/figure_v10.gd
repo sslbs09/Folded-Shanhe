@@ -155,10 +155,6 @@ static func _build_standing(root: Node3D, cfg: Dictionary, coat: Color, trouser:
 		upper.position = Vector3(side * 0.212, 1.34, 0.0)
 		upper.rotation_degrees.z = -side * 4.0
 		root.add_child(upper)
-		if side < 0.0:
-			var armband := _cyl(0.054, 0.054, 0.036, C_COLLAR)
-			armband.position = Vector3(side * 0.212, 1.255, 0.0)
-			root.add_child(armband)
 		var fore := _cyl(0.045, 0.040, 0.28, coat.darkened(0.06))
 		fore.position = Vector3(side * 0.232, 1.09, 0.040)
 		fore.rotation_degrees.x = -8.0
@@ -167,7 +163,6 @@ static func _build_standing(root: Node3D, cfg: Dictionary, coat: Color, trouser:
 		hand.scale = Vector3(0.85, 1.0, 0.7)
 		hand.position = Vector3(side * 0.232, 0.94, 0.055)
 		root.add_child(hand)
-	_build_chest_badge(root, 1.38, 0.112)
 	_build_head(root, cfg, 1.62)
 	_build_cap(root, cfg, 1.70, coat)
 
@@ -204,6 +199,14 @@ static func _build_seated(root: Node3D, cfg: Dictionary, coat: Color, trouser: C
 	torso.position.y = 0.94
 	torso.scale = Vector3(1.0, 1.0, 0.62)
 	root.add_child(torso)
+	# 中山装两个上贴袋（81.cn/中央网信办资料：正面 4 口袋，此处取胸前两袋）
+	for side in [-1.0, 1.0]:
+		var pocket := _box(Vector3(0.070, 0.052, 0.010), coat.darkened(0.05))
+		pocket.position = Vector3(side * 0.082, 1.355, 0.112)
+		root.add_child(pocket)
+		var flap := _box(Vector3(0.074, 0.010, 0.012), coat.darkened(0.10))
+		flap.position = Vector3(side * 0.082, 1.383, 0.113)
+		root.add_child(flap)
 	var belt := _box(Vector3(0.335, 0.05, 0.215), C_BELT)
 	belt.position.y = 0.72
 	root.add_child(belt)
@@ -223,7 +226,6 @@ static func _build_seated(root: Node3D, cfg: Dictionary, coat: Color, trouser: C
 		var hand := _sph(0.042, C_SKIN)
 		hand.position = Vector3(side * 0.255, 0.64, 0.31)
 		root.add_child(hand)
-	_build_chest_badge(root, 1.02, 0.112)
 	_build_head(root, cfg, 1.26)
 	_build_cap(root, cfg, 1.34, coat)
 
@@ -309,21 +311,6 @@ static func _build_cap(root: Node3D, cfg: Dictionary, cap_y: float, coat: Color)
 	var band := _cyl8(0.103, 0.103, 0.012, cap_color.darkened(0.25))
 	band.position.y = cap_y - 0.030
 	root.add_child(band)
-
-## 左胸五角星徽（无帽人物同样具备明确红军标识）
-static func _build_chest_badge(root: Node3D, y: float, z: float) -> void:
-	var badge := MeshInstance3D.new()
-	badge.name = "RedStarBadge"
-	badge.mesh = _star_mesh(0.017, 0.0075, 0.005)
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = C_STAR
-	bm.emission_enabled = true
-	bm.emission = C_STAR
-	bm.emission_energy_multiplier = 0.2
-	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	badge.material_override = bm
-	badge.position = Vector3(-0.085, y, z + 0.004)
-	root.add_child(badge)
 
 static func _build_bare_hair(root: Node3D, cap_y: float) -> void:
 	var hair := _sph(0.101, C_HAIR)

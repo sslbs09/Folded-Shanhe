@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[X0] geo回环=true strategic往返=true 锚点=(193.3084,149.3393)应为(193.3084,149.3393)=true 数据独立=true
+[PASS] X0 空间契约：geo↔immersive 回环<1e-6°，strategic 经由 geographic 往返<2m，锚点与会议场址一致，事件数据无缩放字段
+[PASS] X1 人物脚底与地面高差≤2cm 且无悬空（实测身高 { "VP-M": 1.75499999523163, "VP-E": 1.75499999523163, "VP-Z": 1.72917997837067, "VP-N1": 1.75499999523163, "VP-N3": 1.72917997837067, "VP-N2": 1.39499998092651 }）
+[PASS] X2 地面基准唯一（y=0）、家具齐备、沉浸场景无地形网格（无穿透源）
+[PASS] X3 预览相机不在任何实体模型内部
+[PASS] X4 相机→桌面/各人物头部视线无墙体遮挡，且相机低于檐口
+[PASS] X5 沉浸↔沙盘切换：Beat 进度(2)/判断数(0)保持，沉浸场景坐标零漂移
+[PASS] X6 尺寸-模式匹配：站立人物 1.76m（目标1.72）、屋脊 3.60m（目标3.6）、门楣 2.1m、桌面 0.78m（1单位=1米）
+=== XTEST 全部通过 ===
+XTEST_PASS

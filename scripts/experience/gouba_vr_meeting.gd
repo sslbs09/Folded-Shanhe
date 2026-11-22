@@ -28,17 +28,19 @@ const LOC_JSON := "res://data/prototype/locations_v09.json"
 const OPS_JSON := "res://data/prototype/ops_v09.json"
 const GLOBAL_DEM := "res://data/terrain_real/cache9/v09_global_dem.png"
 const ZG_DEM := "res://data/terrain_real/cache9/v09_zg_dem.png"
+const RIVER_JSON := "res://data/terrain_real/chishui_river_layer.json"
 const GLOBAL_META := {"bbox_west": 104.6, "bbox_south": 26.8, "bbox_east": 107.3, "bbox_north": 29.0, "zoom": 10}
 const ZG_META := {"bbox_west": 106.3, "bbox_south": 27.35, "bbox_east": 107.1, "bbox_north": 27.9, "zoom": 12}
 const TABLE_TOP := 0.78
 const HALL_CENTER_Z := -1.3
 
 # 主题
-const C_INK := Color(0.93, 0.89, 0.79)
-const C_MUTED := Color(0.66, 0.62, 0.53)
-const C_GOLD := Color(0.88, 0.70, 0.34)
-const C_BG := Color(0.075, 0.072, 0.065, 0.97)
-const C_BORDER := Color(0.34, 0.29, 0.21)
+# V15：纸张卷宗配色（深墨字 + 米纸底 + 朱褐强调）
+const C_INK := Color(0.16, 0.12, 0.09)
+const C_MUTED := Color(0.36, 0.30, 0.23)
+const C_GOLD := Color(0.55, 0.18, 0.12)
+const C_BG := Color(0.905, 0.862, 0.760, 0.985)
+const C_BORDER := Color(0.48, 0.39, 0.27)
 const C_BLUE := Color(0.55, 0.75, 0.90)
 const C_RED := Color(0.84, 0.34, 0.26)
 
@@ -222,6 +224,14 @@ func _build_room() -> void:
 	table_light.shadow_enabled = false
 	table_light.position = Vector3(0, 1.18, HALL_CENTER_Z)
 	add_child(table_light)
+	var front_fill := OmniLight3D.new()
+	front_fill.name = "FrontFill"
+	front_fill.light_color = Color(1.0, 0.92, 0.80)
+	front_fill.light_energy = 1.5
+	front_fill.omni_range = 4.2
+	front_fill.shadow_enabled = false
+	front_fill.position = Vector3(0.0, 1.25, 1.05)
+	add_child(front_fill)
 	var fill2 := OmniLight3D.new()
 	fill2.light_color = Color(0.85, 0.88, 1.0)
 	fill2.light_energy = 0.8
@@ -249,14 +259,15 @@ func _build_sandbox() -> void:
 		gl.dem_h = img2.get_height()
 	sandbox = TableSandbox.new()
 	sandbox.name = "TableSandbox"
-	sandbox.setup(gg, gl, locations, actions, routes)
-	sandbox.position = Vector3(0, TABLE_TOP + 0.006, HALL_CENTER_Z)
+	var river: Dictionary = _load_json(RIVER_JSON)
+	sandbox.setup(gg, gl, locations, actions, routes, river.get("segments", []))
+	sandbox.position = Vector3(0, TABLE_TOP + 0.035, HALL_CENTER_Z)
 	sandbox.rotation_degrees.y = 0.0
 	sandbox.location_pressed.connect(_on_sandbox_location)
 	add_child(sandbox)
 
 func _on_sandbox_location(lid: String, enter_obs: bool = true) -> void:
-	var span := 14.0 if lid != "gouba" else 10.0
+	var span := 10.0 if lid != "gouba" else 8.0
 	sandbox.focus_on(lid, span)
 	focus_lid = lid
 	location_focused.emit(lid)
@@ -276,7 +287,7 @@ func _show_location_evidence(lid: String) -> void:
 	var sid := _snapshot_for(lid)
 	var snap := _snapshot_by_id(sid)
 	var txt := "[b]%s[/b] ｜ %s\n\n" % [str(loc.get("historical_name", lid)), str(loc.get("precision", ""))]
-	txt += "[color=#b9a77f]沙盘视角已聚焦此地（%s）。[/color]\n\n" % ("局部 z12" if sandbox.source_tag == "local" else "全域 z10（该点不在高精度块内）")
+	txt += "[color=#6b563f]沙盘视角已聚焦此地（%s）。[/color]\n\n" % ("局部 z12" if sandbox.source_tag == "local" else "全域 z10（该点不在高精度块内）")
 	if not snap.is_empty():
 		txt += "%s\n\n" % str(snap.get("summary", ""))
 		txt += "[b]当时可知[/b]\n"
@@ -285,7 +296,7 @@ func _show_location_evidence(lid: String) -> void:
 		txt += "\n[b]尚未知[/b]\n"
 		for x in snap.get("unknown", []):
 			txt += "· %s\n" % str((x as Dictionary).get("text", ""))
-	txt += "\n[color=#8f8468]定位：%s ｜ 不确定度 ±%d m ｜ 非官方审图[/color]" % [
+	txt += "\n[color=#6b563f]定位：%s ｜ 不确定度 ±%d m ｜ 非官方审图[/color]" % [
 		str(loc.get("source_class", "")), int(loc.get("uncertainty_m", 1000))]
 	ev_title.text = "地点 · " + str(loc.get("historical_name", lid))
 	ev_body.text = txt
@@ -313,17 +324,18 @@ func _theme() -> Theme:
 	_ui_theme.default_font_size = 26
 	_ui_theme.set_color("font_color", "Label", C_INK)
 	_ui_theme.set_color("font_color", "Button", C_INK)
-	_ui_theme.set_color("font_hover_color", "Button", Color(1, 0.95, 0.82))
-	_ui_theme.set_color("font_pressed_color", "Button", Color(1, 0.92, 0.72))
-	_ui_theme.set_stylebox("normal", "Button", _style(Color(0.14, 0.13, 0.115), C_BORDER, 1, 6, 10))
-	_ui_theme.set_stylebox("hover", "Button", _style(Color(0.20, 0.185, 0.16), C_GOLD.darkened(0.25), 1, 6, 10))
-	_ui_theme.set_stylebox("pressed", "Button", _style(Color(0.26, 0.21, 0.14), C_GOLD, 1, 6, 10))
-	_ui_theme.set_stylebox("focus", "Button", _style(Color(0.18, 0.17, 0.15), C_GOLD, 1, 6, 10))
-	_ui_theme.set_stylebox("normal", "LineEdit", _style(Color(0.10, 0.095, 0.085), C_BORDER, 1, 5, 8))
-	_ui_theme.set_stylebox("focus", "LineEdit", _style(Color(0.12, 0.11, 0.10), C_GOLD, 1, 5, 8))
+	_ui_theme.set_color("font_hover_color", "Button", C_GOLD)
+	_ui_theme.set_color("font_pressed_color", "Button", C_GOLD)
+	_ui_theme.set_color("font_disabled_color", "Button", Color(0.55, 0.49, 0.40))
+	_ui_theme.set_stylebox("normal", "Button", _style(Color(0.965, 0.932, 0.855), Color(0.60, 0.50, 0.36), 1, 4, 9))
+	_ui_theme.set_stylebox("hover", "Button", _style(Color(1.0, 0.975, 0.905), C_GOLD, 1, 4, 9))
+	_ui_theme.set_stylebox("pressed", "Button", _style(Color(0.90, 0.85, 0.74), C_GOLD, 1, 4, 9))
+	_ui_theme.set_stylebox("focus", "Button", _style(Color(0.97, 0.94, 0.86), C_GOLD, 1, 4, 9))
+	_ui_theme.set_stylebox("normal", "LineEdit", _style(Color(0.985, 0.962, 0.905), Color(0.62, 0.52, 0.38), 1, 4, 7))
+	_ui_theme.set_stylebox("focus", "LineEdit", _style(Color(1.0, 0.98, 0.93), C_GOLD, 1, 4, 7))
 	_ui_theme.set_color("font_color", "LineEdit", C_INK)
 	_ui_theme.set_color("font_placeholder_color", "LineEdit", C_MUTED)
-	_ui_theme.set_stylebox("panel", "PanelContainer", _style(C_BG, C_BORDER, 1, 6, 14))
+	_ui_theme.set_stylebox("panel", "PanelContainer", _style(C_BG, C_BORDER, 2, 5, 16))
 	return _ui_theme
 
 func _style(bg: Color, border: Color, bw: int, radius: int, margin: int) -> StyleBoxFlat:
@@ -379,7 +391,7 @@ func _build_panels() -> void:
 	# A：左，人物与当前发言
 	panel_speaker = SpatialPanel.new()
 	panel_speaker.name = "PanelSpeaker"
-	panel_speaker.position = Vector3(-1.30, 1.50, -1.80)
+	panel_speaker.position = Vector3(-1.50, 1.40, -1.85)
 	add_child(panel_speaker)
 	var va := _panel_root(panel_speaker, Vector2i(760, 540), Vector2(1.05, 0.75), "与会人物 ｜ 当前发言")
 	var top := HBoxContainer.new()
@@ -396,7 +408,7 @@ func _build_panels() -> void:
 	top.add_child(meta)
 	sp_name = _label("—", 34, C_INK, true)
 	meta.add_child(sp_name)
-	sp_stance = _label("", 20, Color(0.86, 0.72, 0.46), true)
+	sp_stance = _label("", 20, C_GOLD, true)
 	meta.add_child(sp_stance)
 	meta.add_child(_label("公版肖像；非 1935 现场照", 13, C_MUTED, true))
 	sp_text = _rich(20)
@@ -410,9 +422,9 @@ func _build_panels() -> void:
 	# B：右，史料/观点/地点
 	panel_evidence = SpatialPanel.new()
 	panel_evidence.name = "PanelEvidence"
-	panel_evidence.position = Vector3(1.30, 1.50, -1.80)
+	panel_evidence.position = Vector3(1.50, 1.44, -1.90)
 	add_child(panel_evidence)
-	var vb := _panel_root(panel_evidence, Vector2i(720, 520), Vector2(1.05, 0.75), "史料与观点")
+	var vb := _panel_root(panel_evidence, Vector2i(720, 520), Vector2(0.90, 0.66), "史料与观点")
 	ev_title = _label("史料依据", 24, C_GOLD, true)
 	vb.add_child(ev_title)
 	ev_buttons = HFlowContainer.new()
@@ -425,9 +437,9 @@ func _build_panels() -> void:
 	# C：桌前上方，节拍与判断
 	panel_control = SpatialPanel.new()
 	panel_control.name = "PanelControl"
-	panel_control.position = Vector3(1.30, 0.80, -1.80)
+	panel_control.position = Vector3(1.36, 1.00, -0.42)
 	add_child(panel_control)
-	var vc := _panel_root(panel_control, Vector2i(960, 400), Vector2(1.00, 0.40), "")
+	var vc := _panel_root(panel_control, Vector2i(960, 420), Vector2(0.86, 0.36), "")
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	vc.add_child(head)
@@ -511,9 +523,9 @@ func _build_camera() -> void:
 	cam = Camera3D.new()
 	cam.name = "PreviewCamera"
 	cam.fov = 80.0
-	cam.position = Vector3(0.0, 1.56, 0.12)
+	cam.position = Vector3(0.0, 1.80, 0.02)
 	add_child(cam)
-	cam.look_at(Vector3(0.0, 0.86, -1.40), Vector3.UP)
+	cam.look_at(Vector3(0.0, 0.95, -1.35), Vector3.UP)
 	cam.make_current()
 
 # ---------------------------------------------------------------- Beat 状态
@@ -568,7 +580,7 @@ func _update_speaker(b: Dictionary) -> void:
 	if line == "" and not (b.get("lines", []) as Array).is_empty():
 		line = str(((b.get("lines", []) as Array)[0] as Dictionary).get("text", ""))
 	var txt := "[b]%s[/b]\n" % str(b.get("title", ""))
-	txt += "[color=#b9a77f]%s[/color]\n\n" % str(b.get("question", ""))
+	txt += "[color=#6b563f]%s[/color]\n\n" % str(b.get("question", ""))
 	txt += "[font_size=18]%s[/font_size]" % _ellipsis(line, 110)
 	sp_text.text = txt
 	# 地名 chips：从本拍文本抽取
@@ -623,7 +635,9 @@ func _update_evidence(b: Dictionary) -> void:
 		var gx := str(ev.get("gx", e))
 		var eb := _btn(gx + " 原文", 17, func() -> void: _show_evidence(gx))
 		ev_buttons.add_child(eb)
-	ev_body.text = "[color=#9a8f6f]点击上方编号查看史料原文或人物观点；点击对话中的地点（左侧面板◇按钮）或桌上地点标记，沙盘会聚焦到该地。[/color]"
+	ev_body.text = "[color=#5c4a38]点击上方编号查看史料原文或人物观点；点击对话中的地点（左侧面板◇按钮）或桌上地点标记，沙盘会聚焦到该地。[/color]
+
+[color=#6b563f]%s[/color]" % (sandbox.scale_note() if sandbox != null else "")
 
 func _on_meta(url: Variant) -> void:
 	var u := str(url)
@@ -641,7 +655,7 @@ func _show_evidence(gx: String) -> void:
 	viewed_evidence[gx] = true
 	LearningRecord.log_event("gouba_source_viewed", {"gx": gx, "beat": str(_beat(current_beat).get("id", "")), "origin": "v12_vr_meeting"})
 	ev_title.text = "%s ｜ %s" % [str(ev.get("label", "")), gx]
-	ev_body.text = "%s\n\n[color=#8f8468]出处：%s\n%s[/color]\n\n[color=#9a8f6f]类型：%s（A=直接引语/转述，B=史料概述，C=教学改编）[/color]" % [
+	ev_body.text = "%s\n\n[color=#6b563f]出处：%s\n%s[/color]\n\n[color=#5c4a38]类型：%s（A=直接引语/转述，B=史料概述，C=教学改编）[/color]" % [
 		str(ev.get("text", "")), str(ev.get("ref", "")), str(ev.get("url", "")), str(ev.get("grade", ""))]
 
 func _show_viewpoint(vid: String) -> void:
@@ -653,7 +667,7 @@ func _show_viewpoint(vid: String) -> void:
 	var t := "[b]%s[/b] ｜ %s\n\n%s\n\n" % [str(vp.get("person", "")), str(vp.get("stance", "")), str(vp.get("summary", ""))]
 	for c in vp.get("claims", []):
 		var cl := c as Dictionary
-		t += "· %s [color=#8f8468]（%s，%s）[/color]\n" % [str(cl.get("text", "")), str(cl.get("type", "")), str(cl.get("ref", ""))]
+		t += "· %s [color=#6b563f]（%s，%s）[/color]\n" % [str(cl.get("text", "")), str(cl.get("type", "")), str(cl.get("ref", ""))]
 	ev_title.text = "观点卡 · " + str(vp.get("person", ""))
 	ev_body.text = t
 
@@ -666,7 +680,7 @@ func _focus_sandbox_for_beat(b: Dictionary) -> void:
 	var lid := str(snap.get("location_id", ""))
 	if lid == "":
 		return
-	var span := 14.0 if lid != "gouba" else 10.0
+	var span := 10.0 if lid != "gouba" else 8.0
 	sandbox.focus_on(lid, span)
 	focus_lid = lid
 
@@ -866,9 +880,11 @@ func _run_v12test() -> void:
 	checks["room_built"] = room != null and room.get_child_count() > 10
 	var star_ok := true
 	var humanoid_ok := true
+	var fig_cfg: Dictionary = data.get("figures_v10", {})
 	for fid in figures:
 		var fig := figures[fid] as Node3D
-		if fig.find_child("RedStar", true, false) == null and fig.find_child("RedStarBadge", true, false) == null:
+		var capped: bool = bool((fig_cfg.get(fid, {}) as Dictionary).get("cap", false))
+		if capped and fig.find_child("RedStar", true, false) == null:
 			star_ok = false
 		var mesh_n := 0
 		for c in fig.get_children():

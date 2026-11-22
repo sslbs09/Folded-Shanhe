@@ -45,11 +45,11 @@ func setup(panel_id: String, size_meters: Vector2, resolution: Vector2i) -> SubV
 	# 边框：略大的深色背板（避免白边/透视穿帮）
 	var back := MeshInstance3D.new()
 	var bm := QuadMesh.new()
-	bm.size = size_m + Vector2(0.03, 0.03)
+	bm.size = size_m + Vector2(0.035, 0.035)
 	back.mesh = bm
 	var bmat := StandardMaterial3D.new()
 	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bmat.albedo_color = Color(0.06, 0.055, 0.045)
+	bmat.albedo_color = Color(0.17, 0.13, 0.09)   # 深木框（纸面卷宗外沿）
 	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	back.material_override = bmat
 	back.position = Vector3(0, 0, -0.004)

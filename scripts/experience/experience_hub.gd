@@ -561,6 +561,22 @@ func _run_hshots(dir: String) -> void:
 	await _shot(dir + "/v13_01_room_default.png")
 	var cam: Camera3D = room.get_node("PreviewCamera") as Camera3D
 	var keep := cam.global_transform
+	# V15：45° 俯视
+	cam.position = Vector3(1.05, 1.62, -0.05)
+	cam.look_at(Vector3(0.0, 1.00, -1.35), Vector3.UP)
+	await _shot(dir + "/v15_02_45deg.png")
+	# V15：侧面近景（展示框体厚度、底座与桌面接触）
+	cam.position = Vector3(-1.58, 1.02, -1.10)
+	cam.look_at(Vector3(-0.35, 0.94, -1.32), Vector3.UP)
+	await _shot(dir + "/v15_03_side_closeup.png")
+	# V15：回到默认视角，桌上聚焦打鼓新场（不进入观察模式）
+	cam.global_transform = keep
+	var sb0: TableSandbox = room.get("sandbox") as TableSandbox
+	if sb0 != null:
+		sb0.focus_on("dagu_xinchang", 14.0)
+	await _shot(dir + "/v15_04_focus_dagu_table.png")
+	if sb0 != null:
+		sb0.back_to_global()
 	cam.position = Vector3(0.0, 1.26, -0.15)
 	cam.look_at(Vector3(0.0, 0.82, -1.30), Vector3.UP)
 	await _shot(dir + "/v13_02_sandbox_closeup.png")
@@ -579,6 +595,9 @@ func _run_hshots(dir: String) -> void:
 	cam.global_transform = keep
 	room.call("set_beat", 3, true)
 	await _shot(dir + "/v13_03_beat4_room.png")
+	room.call("_show_evidence", "GX-04")
+	await _shot(dir + "/v15_07_evidence_open.png")
+	room.call("set_beat", 3, true)
 	room.call("_on_sandbox_location", "dagu_xinchang")
 	await get_tree().process_frame
 	await _shot(dir + "/v13_04_observe_dagu.png")

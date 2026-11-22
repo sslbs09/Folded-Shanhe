@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_01_room_default.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v15_02_45deg.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v15_03_side_closeup.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v15_04_focus_dagu_table.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_02_sandbox_closeup.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_08_figures_mid.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_09_figure_mao_closeup.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_10_sandbox_after_figures.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_03_beat4_room.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v15_07_evidence_open.png
+[WMAP] 区域载入 global: 215 ms
+[WMAP] 就绪 cold=456 ms
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_04_observe_dagu.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_05_back_room.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_06_judgment_room.png
+[V13SHOT] E:/ZCODE/work/V15/shots/v13_07_unlocked_room.png
+WARNING: 29 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

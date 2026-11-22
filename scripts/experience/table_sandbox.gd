@@ -1,20 +1,28 @@
 class_name TableSandbox
 extends Node3D
-## V12：会议桌上的立体战役沙盘（米制，1 unit = 1 m）。
+## V15：实体木质战役沙盘（厚木框 + 内嵌地形切片 + 侧壁/底座）。
 ##
 ## 数据来源与精度（继承 GeoAudit-01）：
 ##   - 全域块：v09_global_dem.png（zoom10，约 138 m/px）
 ##   - 局部块：v09_zg_dem.png（zoom12，约 34 m/px；仅 106.3–107.1E / 27.35–27.9N 内）
-##   目标点不在局部块内时自动降级到全域块，并在 label 注记“全域精度”。
-## 坐标：经纬度经 GeoMap 采样高程；沙盘内 x/z 由 bbox 线性映射，不移动玩家或相机。
-## 参考：GeoAudit-01 §9；禁止把示意线画成实线行军路线。
+##   目标点不在局部块内时自动降级到全域块，并在图注标明“全域 z10”。
+##
+## 视觉：1 单位 = 1 米；地形是桌面上的一件**实体模型**——外框、底座、侧壁与内嵌地形切片；
+## 高程按当前视野 min/max 归一化后显示，垂直夸大倍数写进图注（真实高程数据未改）。
+## 战略尺度是概括地形（DEM 直接采样，非逐点实测）；局部观察仍用原 V09 大地形。
 
 signal location_pressed(lid: String)
 signal focus_changed(lid: String, span_km: float)
 
-const GRID_X := 96
-const GRID_Y := 72
-const RELIEF_M := 0.24          # 最高峰在沙盘上的高度（米制）
+const GRID_X := 120
+const GRID_Y := 84
+const RELIEF_M := 0.225              # 地形切片最高点相对底座的高度（米）
+const TRAY_W := 1.40                 # 木框内沿（米）
+const TRAY_D := 0.82
+const FRAME_W := 0.055               # 木框厚度
+const WALL_H := 0.075                # 侧壁高度
+const BASE_H := 0.035                # 底座厚度
+const TERRAIN_Y := 0.012             # 地形切片底面（相对底座顶面）
 const MARKER_R := 0.006
 
 var geo_global: GeoMap
@@ -22,29 +30,39 @@ var geo_local: GeoMap
 var locations: Array = []
 var actions: Array = []
 var routes: Array = []
-var action_nodes: Dictionary = {}     # action_id -> Node3D
-var route_nodes: Dictionary = {}      # route_id -> Node3D
-var markers: Dictionary = {}          # location_id -> Node3D
+var river_segments: Array = []
+var action_nodes: Dictionary = {}
+var route_nodes: Dictionary = {}
+var markers: Dictionary = {}
 var current_center := Vector2(106.45, 27.62)
-var current_span_km := 120.0
+var current_span_km := 130.0
 var current_lid := ""
 var source_tag := "global"
-var table_size := Vector2(1.44, 0.86)
+var table_size := Vector2(TRAY_W, TRAY_D)
 var mesh_root: Node3D
 var mesh_inst: MeshInstance3D
 var marker_root: Node3D
 var line_root: Node3D
+var frame_root: Node3D
 var caption: Label3D
-var time_filter := -1.0               # <0 = 不按时间过滤（会议沙盘只显示当前 Beat 相关）
 var plan_root: Node3D
+var plan_root_pts: Array = []
+var highlight_node: Node3D
 var _plan_pts: Array = []
+var time_filter := -1.0
+var _last_hmin := 0.0
+var _last_relief := 1.0
 
-func setup(gg: GeoMap, gl: GeoMap, locs: Array, acts: Array, rts: Array) -> void:
+func setup(gg: GeoMap, gl: GeoMap, locs: Array, acts: Array, rts: Array, rivers: Array = []) -> void:
 	geo_global = gg
 	geo_local = gl
 	locations = locs
 	actions = acts
 	routes = rts
+	river_segments = rivers
+	frame_root = Node3D.new()
+	frame_root.name = "SandboxFrame"
+	add_child(frame_root)
 	mesh_root = Node3D.new()
 	mesh_root.name = "SandboxMesh"
 	add_child(mesh_root)
@@ -57,20 +75,77 @@ func setup(gg: GeoMap, gl: GeoMap, locs: Array, acts: Array, rts: Array) -> void
 	plan_root = Node3D.new()
 	plan_root.name = "StudentPlan"
 	add_child(plan_root)
+	_build_frame()
 	caption = Label3D.new()
 	caption.name = "SandboxCaption"
-	caption.font_size = 28
-	caption.pixel_size = 0.0008
-	caption.modulate = Color(0.86, 0.80, 0.64)
-	caption.outline_size = 8
-	caption.outline_modulate = Color(0.05, 0.05, 0.04, 0.9)
+	caption.font_size = 26
+	caption.pixel_size = 0.00055
+	caption.modulate = Color(0.93, 0.86, 0.68)
+	caption.outline_size = 0
 	caption.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	caption.position = Vector3(0, 0.012, table_size.y * 0.5 + 0.05)
+	caption.position = Vector3(0, WALL_H * 0.52, TRAY_D * 0.5 + FRAME_W + 0.002)
 	add_child(caption)
 	_show_global(false)
 
+# ---------------------------------------------------------------- 木框 / 底座 / 侧壁
+
+func _build_frame() -> void:
+	for c in frame_root.get_children():
+		c.queue_free()
+	# 底座（略大于木框）
+	var base := _box_mesh(Vector3(TRAY_W + FRAME_W * 2 + 0.03, BASE_H, TRAY_D + FRAME_W * 2 + 0.03),
+		Color(0.24, 0.17, 0.11))
+	base.position.y = -BASE_H * 0.5
+	frame_root.add_child(base)
+	# 木框四边（上沿高于桌面）
+	var fw := FRAME_W
+	var fh := WALL_H + 0.02
+	var frame_col := Color(0.50, 0.36, 0.23)
+	var along_x := _box_mesh(Vector3(TRAY_W + fw * 2, fh, fw), frame_col)
+	along_x.position = Vector3(0, fh * 0.5, -TRAY_D * 0.5 - fw * 0.5)
+	frame_root.add_child(along_x)
+	var along_x2 := _box_mesh(Vector3(TRAY_W + fw * 2, fh, fw), frame_col)
+	along_x2.position = Vector3(0, fh * 0.5, TRAY_D * 0.5 + fw * 0.5)
+	frame_root.add_child(along_x2)
+	var along_z := _box_mesh(Vector3(fw, fh, TRAY_D), frame_col.darkened(0.05))
+	along_z.position = Vector3(-TRAY_W * 0.5 - fw * 0.5, fh * 0.5, 0)
+	frame_root.add_child(along_z)
+	var along_z2 := _box_mesh(Vector3(fw, fh, TRAY_D), frame_col.darkened(0.05))
+	along_z2.position = Vector3(TRAY_W * 0.5 + fw * 0.5, fh * 0.5, 0)
+	frame_root.add_child(along_z2)
+	# 内壁土层（地形切片侧壁，避免看到空洞）
+	var soil := Color(0.30, 0.23, 0.16)
+	var wall_n := _box_mesh(Vector3(TRAY_W, WALL_H, 0.012), soil)
+	wall_n.position = Vector3(0, WALL_H * 0.5, -TRAY_D * 0.5 + 0.006)
+	frame_root.add_child(wall_n)
+	var wall_s := _box_mesh(Vector3(TRAY_W, WALL_H, 0.012), soil)
+	wall_s.position = Vector3(0, WALL_H * 0.5, TRAY_D * 0.5 - 0.006)
+	frame_root.add_child(wall_s)
+	var wall_w := _box_mesh(Vector3(0.012, WALL_H, TRAY_D), soil.darkened(0.05))
+	wall_w.position = Vector3(-TRAY_W * 0.5 + 0.006, WALL_H * 0.5, 0)
+	frame_root.add_child(wall_w)
+	var wall_e := _box_mesh(Vector3(0.012, WALL_H, TRAY_D), soil.darkened(0.05))
+	wall_e.position = Vector3(TRAY_W * 0.5 - 0.006, WALL_H * 0.5, 0)
+	frame_root.add_child(wall_e)
+	# 框顶亮边（木框受光面）
+	for pair in [[0.0, -1.0], [0.0, 1.0], [-1.0, 0.0], [1.0, 0.0]]:
+		var ex := float(pair[0])
+		var ez := float(pair[1])
+		var len_x := TRAY_W + fw * 2 if absf(ez) > 0.5 else fw
+		var len_z := TRAY_D + fw * 2 if absf(ex) > 0.5 else fw
+		var rim := _box_mesh(Vector3(len_x, 0.006, len_z), Color(0.58, 0.45, 0.29))
+		rim.position = Vector3(ex * (TRAY_W * 0.5 + fw * 0.5), fh + 0.003, ez * (TRAY_D * 0.5 + fw * 0.5))
+		frame_root.add_child(rim)
+	# 框上黄铜角片（少量）
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var corner := _box_mesh(Vector3(0.05, 0.006, 0.05), Color(0.55, 0.44, 0.22))
+			corner.position = Vector3(sx * (TRAY_W * 0.5 + fw * 0.5), fh + 0.003, sz * (TRAY_D * 0.5 + fw * 0.5))
+			frame_root.add_child(corner)
+
+# ---------------------------------------------------------------- 采样
+
 func _sources() -> Array:
-	# 返回可用采样器：局部块优先（更高分辨率），全域兜底
 	var out: Array = []
 	if geo_local != null and geo_local.dem != null:
 		out.append(["local", geo_local])
@@ -94,8 +169,7 @@ func _elev(lon: float, lat: float) -> float:
 	if s[1] == null:
 		return 0.0
 	var g := s[1] as GeoMap
-	var h := g.elev_at(lon, lat)
-	return maxf(0.0, h)
+	return maxf(0.0, g.elev_at(lon, lat))
 
 func _bbox_for(center: Vector2, span_km: float) -> Array:
 	var dlat := span_km * float(GRID_Y) / float(GRID_X) / 110.574
@@ -128,6 +202,8 @@ func focus_on(lid: String, span_km: float = 26.0) -> bool:
 func back_to_global() -> void:
 	_show_global(true)
 
+# ---------------------------------------------------------------- 地形网格
+
 func _rebuild(animate: bool) -> void:
 	if geo_global == null:
 		return
@@ -140,12 +216,12 @@ func _rebuild(animate: bool) -> void:
 	markers.clear()
 	action_nodes.clear()
 	route_nodes.clear()
+	highlight_node = null
 	var bb := _bbox_for(current_center, current_span_km)
 	var west := float(bb[0])
 	var south := float(bb[1])
 	var east := float(bb[2])
 	var north := float(bb[3])
-	# 采样并记录高程范围
 	var heights := PackedFloat32Array()
 	heights.resize(GRID_X * GRID_Y)
 	var hmin := 1.0e9
@@ -159,22 +235,22 @@ func _rebuild(animate: bool) -> void:
 			hmin = minf(hmin, h)
 			hmax = maxf(hmax, h)
 	var relief := maxf(1.0, hmax - hmin)
-	# 建网格
+	_last_hmin = hmin
+	_last_relief = relief
+	var cell_x := current_span_km * 1000.0 / float(GRID_X - 1)
+	var cell_y := current_span_km * float(GRID_Y) / float(GRID_X) * 1000.0 / float(GRID_Y - 1)
+	var ldir := Vector3(0.48, 0.72, 0.50).normalized()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var verts: Array[Vector3] = []
 	var cols: Array[Color] = []
-	var cell_x := current_span_km * 1000.0 / float(GRID_X - 1)
-	var cell_y := current_span_km * float(GRID_Y) / float(GRID_X) * 1000.0 / float(GRID_Y - 1)
-	var ldir := Vector3(0.45, 0.78, 0.44).normalized()
 	for j in range(GRID_Y):
 		for i in range(GRID_X):
 			var h := heights[j * GRID_X + i]
-			var x := (float(i) / float(GRID_X - 1) - 0.5) * table_size.x
-			var z := (float(j) / float(GRID_Y - 1) - 0.5) * table_size.y
-			var y := (h - hmin) / relief * RELIEF_M
+			var x := (float(i) / float(GRID_X - 1) - 0.5) * TRAY_W
+			var z := (float(j) / float(GRID_Y - 1) - 0.5) * TRAY_D
+			var y := TERRAIN_Y + (h - hmin) / relief * RELIEF_M
 			verts.append(Vector3(x, y, z))
-			# 烘焙山体阴影（不依赖室内灯光，桌面/XR 一致）
 			var iL := maxi(i - 1, 0)
 			var iR := mini(i + 1, GRID_X - 1)
 			var jU := maxi(j - 1, 0)
@@ -183,11 +259,23 @@ func _rebuild(animate: bool) -> void:
 			var dzdy := (heights[jD * GRID_X + i] - heights[jU * GRID_X + i]) / (float(jD - jU) * cell_y)
 			var nrm := Vector3(-dzdx, 1.0, -dzdy).normalized()
 			var lam := clampf(nrm.dot(ldir), 0.0, 1.0)
-			var shade := 0.48 + 0.70 * lam
-			var tq := floorf((h - hmin) / relief * 12.0) / 12.0   # 量化成 12 级 = 类等高带
-			var cc := _color_rel(tq) * shade
-			cc.a = 1.0
-			cols.append(cc)
+			var t := (h - hmin) / relief
+			# 分带（类等高线）：让平缓台地也有可读的地形层次
+			var band_f := t * 22.0
+			var band := floorf(band_f) / 22.0
+			var c := _terrain_color(band)
+			# 交替明暗带 + 带边暗线：平缓台地也能读出等高层次
+			if int(floorf(band_f)) % 2 == 0:
+				c = c.lightened(0.035)
+			else:
+				c = c.darkened(0.025)
+			if absf(band_f - roundf(band_f)) < 0.10:
+				c = c.darkened(0.09)
+			var shade := 0.44 + 0.74 * lam
+			if dzdx * dzdx + dzdy * dzdy > 0.09:
+				shade *= 0.92
+			c = Color(c.r * shade, c.g * shade, c.b * shade, 1.0)
+			cols.append(c)
 	for j in range(GRID_Y - 1):
 		for i in range(GRID_X - 1):
 			var a := j * GRID_X + i
@@ -206,81 +294,149 @@ func _rebuild(animate: bool) -> void:
 	mat.vertex_color_is_srgb = true
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.roughness = 0.95
-	mat.metallic = 0.0
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	mat.emission_enabled = false
 	mesh_inst.material_override = mat
 	mesh_root.add_child(mesh_inst)
-	print("[SANDBOX] verts=", verts.size(), " h=", int(hmin), "-", int(hmax), " aabb=", mesh.get_aabb())
-	# 边界框（桌面范围提示）
-	var base_plate := _box_mesh(Vector3(table_size.x + 0.02, 0.012, table_size.y + 0.02),
-		Color(0.16, 0.13, 0.10), false)
-	base_plate.position = Vector3(0, -0.010, 0)
-	mesh_root.add_child(base_plate)
-	# 标记与兵线
+	# 地形切片侧壁（土色），把网格边缘与木框之间填实，形成“切片”厚度
+	_add_slice_walls(bb, hmin, relief)
+	_place_rivers(bb, hmin, relief)
 	_place_markers(bb, hmin, relief)
 	_place_actions(bb, hmin, relief)
-	# 说明文字
+	_highlight(current_lid, bb, hmin, relief)
 	var tag := "局部 z12" if source_tag == "local" else "全域 z10"
-	caption.text = "%s ｜ %.0f×%.0f km ｜ %s\n高程 %d–%d m（×竖直放大）｜ 示意地形，非官方审图" % [
+	var exag := (RELIEF_M / relief) / (TRAY_W / (current_span_km * 1000.0))
+	caption.text = "%s ｜ %.0f×%.0f km ｜ %s ｜ 垂直夸大 ×%.1f（高程数据未改）\n高程 %d–%d m ｜ 战略尺度为 DEM 概括，非逐点实测" % [
 		"全局战局" if current_lid == "" else _title_of(current_lid),
 		current_span_km, current_span_km * float(GRID_Y) / float(GRID_X), tag,
-		int(hmin), int(hmax)]
+		exag, int(hmin), int(hmax)]
 	if animate:
-		mesh_root.scale = Vector3(1, 0.12, 1)
+		mesh_root.scale = Vector3(1, 0.14, 1)
 		var tw := create_tween()
-		tw.tween_property(mesh_root, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mesh_root, "scale", Vector3.ONE, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+## 供 UI 引用的比例/精度说明（标注在史料面板默认页）
+func scale_note() -> String:
+	var exag := (RELIEF_M / _last_relief) / (TRAY_W / (current_span_km * 1000.0))
+	return "沙盘 %.0f×%.0f km ｜ %s ｜ 垂直夸大 ×%.1f ｜ 高程 %d–%d m（高程数据未改；战略尺度为 DEM 概括，非逐点实测）" % [
+		current_span_km, current_span_km * float(GRID_Y) / float(GRID_X),
+		("局部 z12" if source_tag == "local" else "全域 z10"),
+		exag, int(_last_hmin), int(_last_hmin + _last_relief)]
+
+func _terrain_color(t: float) -> Color:
+	# 实体沙盘配色：暗绿→土黄→褐灰→浅灰，低饱和
+	if t < 0.14:
+		return Color(0.30, 0.33, 0.22)
+	if t < 0.34:
+		return Color(0.38, 0.40, 0.26)
+	if t < 0.54:
+		return Color(0.48, 0.45, 0.30)
+	if t < 0.72:
+		return Color(0.58, 0.51, 0.37)
+	if t < 0.87:
+		return Color(0.67, 0.61, 0.47)
+	return Color(0.78, 0.74, 0.63)
+
+func _add_slice_walls(bb: Array, hmin: float, relief: float) -> void:
+	# 四边竖直切片：沿网格边缘下探到 TERRAIN_Y，避免看到“漂浮薄片”
+	var wall_col := Color(0.29, 0.22, 0.15)
+	for side in range(4):
+		var pts: Array[Vector3] = []
+		var n := GRID_X if side < 2 else GRID_Y
+		for k in range(n):
+			var i := k if side < 2 else (0 if side == 2 else GRID_X - 1)
+			var j := (0 if side == 0 else GRID_Y - 1) if side < 2 else k
+			var lon := float(bb[0]) + (float(bb[2]) - float(bb[0])) * float(i) / float(GRID_X - 1)
+			var lat := float(bb[3]) - (float(bb[3]) - float(bb[1])) * float(j) / float(GRID_Y - 1)
+			var h := _elev(lon, lat)
+			pts.append(Vector3((float(i) / float(GRID_X - 1) - 0.5) * TRAY_W,
+				TERRAIN_Y + (h - hmin) / relief * RELIEF_M,
+				(float(j) / float(GRID_Y - 1) - 0.5) * TRAY_D))
+		var st2 := SurfaceTool.new()
+		st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in range(pts.size() - 1):
+			var a := pts[k]
+			var b := pts[k + 1]
+			var a2 := Vector3(a.x, TERRAIN_Y, a.z)
+			var b2 := Vector3(b.x, TERRAIN_Y, b.z)
+			st2.set_color(wall_col); st2.add_vertex(a)
+			st2.set_color(wall_col); st2.add_vertex(a2)
+			st2.set_color(wall_col); st2.add_vertex(b)
+			st2.set_color(wall_col); st2.add_vertex(b)
+			st2.set_color(wall_col); st2.add_vertex(a2)
+			st2.set_color(wall_col); st2.add_vertex(b2)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st2.commit()
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mi.material_override = m
+		mesh_root.add_child(mi)
 
 func _tri(st: SurfaceTool, verts: Array[Vector3], cols: Array[Color], a: int, b: int, c: int) -> void:
 	st.set_color(cols[a]); st.add_vertex(verts[a])
 	st.set_color(cols[b]); st.add_vertex(verts[b])
 	st.set_color(cols[c]); st.add_vertex(verts[c])
 
-func _color_rel(t: float) -> Color:
-	# 相对高程分带（按当前视野 min/max 拉伸），比绝对高程更容易读出地形起伏
-	if t < 0.12:
-		return Color(0.24, 0.44, 0.24)
-	if t < 0.35:
-		return Color(0.38, 0.54, 0.27)
-	if t < 0.55:
-		return Color(0.57, 0.62, 0.32)
-	if t < 0.72:
-		return Color(0.74, 0.68, 0.42)
-	if t < 0.86:
-		return Color(0.87, 0.81, 0.62)
-	return Color(0.97, 0.95, 0.90)
+# ---------------------------------------------------------------- 点位 / 行动 / 水系
 
 func _pos_for(lon: float, lat: float, bb: Array, hmin: float, relief: float) -> Vector3:
 	var u := (lon - float(bb[0])) / (float(bb[2]) - float(bb[0]))
 	var v := (lat - float(bb[1])) / (float(bb[3]) - float(bb[1]))
 	var h := _elev(lon, lat)
-	return Vector3((u - 0.5) * table_size.x, (h - hmin) / relief * RELIEF_M, (0.5 - v) * table_size.y)
+	return Vector3((u - 0.5) * TRAY_W, TERRAIN_Y + (h - hmin) / relief * RELIEF_M,
+		(0.5 - v) * TRAY_D)
+
+func _place_rivers(bb: Array, hmin: float, relief: float) -> void:
+	for seg in river_segments:
+		var pts: Array = (seg as Dictionary).get("pts", [])
+		if pts.size() < 2:
+			continue
+		for i in range(pts.size() - 1):
+			var a := pts[i] as Array
+			var b := pts[i + 1] as Array
+			if not (_inside(float(a[0]), float(a[1]), bb) and _inside(float(b[0]), float(b[1]), bb)):
+				continue
+			var pa := _pos_for(float(a[0]), float(a[1]), bb, hmin, relief) + Vector3(0, 0.005, 0)
+			var pb := _pos_for(float(b[0]), float(b[1]), bb, hmin, relief) + Vector3(0, 0.005, 0)
+			var segm := _cyl(0.0042, pa.distance_to(pb), Color(0.22, 0.36, 0.48))
+			segm.position = (pa + pb) * 0.5
+			var dir := pb - pa
+			if dir.length() > 0.0001:
+				var up := Vector3.UP
+				var axis := up.cross(dir.normalized())
+				if axis.length() > 0.0001:
+					segm.quaternion = Quaternion(axis.normalized(), up.angle_to(dir.normalized()))
+			line_root.add_child(segm)
+
+func _inside(lon: float, lat: float, bb: Array) -> bool:
+	return lon >= float(bb[0]) and lon <= float(bb[2]) and lat >= float(bb[1]) and lat <= float(bb[3])
 
 func _place_markers(bb: Array, hmin: float, relief: float) -> void:
 	for l in locations:
 		var loc := l as Dictionary
 		var lon := float(loc.get("longitude", 0.0))
 		var lat := float(loc.get("latitude", 0.0))
-		if lon < float(bb[0]) or lon > float(bb[2]) or lat < float(bb[1]) or lat > float(bb[3]):
+		if not _inside(lon, lat, bb):
 			continue
 		var lid := str(loc.get("location_id", ""))
 		var p := _pos_for(lon, lat, bb, hmin, relief)
 		var node := Node3D.new()
 		node.name = "Loc_" + lid
-		node.position = p + Vector3(0, 0.004, 0)
-		var pin := _sph(0.0075, Color(0.92, 0.74, 0.32))
+		node.position = p + Vector3(0, 0.003, 0)
+		var pin := _sph(0.0055, Color(0.86, 0.66, 0.26))
 		node.add_child(pin)
 		var key_labels := ["gouba", "dagu_xinchang", "lubanchang", "maotai"]
-		var lb := Label3D.new()
-		lb.text = str(loc.get("historical_name", lid))
-		lb.visible = lid in key_labels
-		lb.font_size = 36
-		lb.pixel_size = 0.0009
-		lb.outline_size = 6
-		lb.outline_modulate = Color(0.04, 0.04, 0.03, 0.9)
-		lb.position = Vector3(0, 0.022, 0)
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		node.add_child(lb)
+		if lid in key_labels:
+			var lb := Label3D.new()
+			lb.text = str(loc.get("historical_name", lid))
+			lb.font_size = 30
+			lb.pixel_size = 0.0007
+			lb.outline_size = 4
+			lb.outline_modulate = Color(0.18, 0.13, 0.09, 0.9)
+			lb.modulate = Color(0.95, 0.91, 0.80)
+			lb.position = Vector3(0, 0.016, 0)
+			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			node.add_child(lb)
 		marker_root.add_child(node)
 		markers[lid] = node
 
@@ -306,50 +462,34 @@ func _place_actions(bb: Array, hmin: float, relief: float) -> void:
 			continue
 		var lon := float(loc.get("longitude", 0.0))
 		var lat := float(loc.get("latitude", 0.0))
-		if lon < float(bb[0]) or lon > float(bb[2]) or lat < float(bb[1]) or lat > float(bb[3]):
+		if not _inside(lon, lat, bb):
 			continue
 		var p := _pos_for(lon, lat, bb, hmin, relief)
 		var side := str(act.get("side", "red"))
-		var c := Color(0.80, 0.28, 0.20) if side == "red" else Color(0.36, 0.55, 0.72)
+		var c := Color(0.80, 0.28, 0.20) if side == "red" else Color(0.32, 0.48, 0.64)
 		var node := Node3D.new()
-		node.position = p + Vector3(0, 0.012, 0)
-		var m := _cyl(0.006, 0.016, c)
-		node.add_child(m)
+		node.position = p + Vector3(0, 0.010, 0)
+		node.add_child(_cyl(0.0045, 0.012, c))
 		action_nodes[str(act.get("id", ""))] = node
 		marker_root.add_child(node)
-	# 示意路线（虚线 ribbon，端点均需在当前视野内）
 	for r in routes:
 		var rt := r as Dictionary
 		var pts: Array = rt.get("points", [])
 		if pts.size() < 2:
 			continue
-		var inside := 0
-		for p2 in pts:
-			var lon := float((p2 as Array)[0])
-			var lat := float((p2 as Array)[1])
-			if lon >= float(bb[0]) and lon <= float(bb[2]) and lat >= float(bb[1]) and lat <= float(bb[3]):
-				inside += 1
-		if inside < 2:
-			continue
 		var node2 := Node3D.new()
-		var col := Color(0.82, 0.42, 0.26, 0.9)
+		var col := Color(0.78, 0.40, 0.24)
 		for i in range(pts.size() - 1):
 			var a2 := pts[i] as Array
 			var b2 := pts[i + 1] as Array
-			var a_lon := float(a2[0])
-			var a_lat := float(a2[1])
-			var b_lon := float(b2[0])
-			var b_lat := float(b2[1])
-			var a_in := a_lon >= float(bb[0]) and a_lon <= float(bb[2]) and a_lat >= float(bb[1]) and a_lat <= float(bb[3])
-			var b_in := b_lon >= float(bb[0]) and b_lon <= float(bb[2]) and b_lat >= float(bb[1]) and b_lat <= float(bb[3])
-			if not (a_in and b_in):
+			if not (_inside(float(a2[0]), float(a2[1]), bb) and _inside(float(b2[0]), float(b2[1]), bb)):
 				continue
-			var pa := _pos_for(a_lon, a_lat, bb, hmin, relief) + Vector3(0, 0.006, 0)
-			var pb := _pos_for(b_lon, b_lat, bb, hmin, relief) + Vector3(0, 0.006, 0)
-			var seg := _dashed_segment(pa, pb, 8, col)
-			node2.add_child(seg)
-		line_root.add_child(node2)
-		route_nodes[str(rt.get("id", ""))] = node2
+			var pa := _pos_for(float(a2[0]), float(a2[1]), bb, hmin, relief) + Vector3(0, 0.006, 0)
+			var pb := _pos_for(float(b2[0]), float(b2[1]), bb, hmin, relief) + Vector3(0, 0.006, 0)
+			node2.add_child(_dashed_segment(pa, pb, 8, col))
+		if node2.get_child_count() > 0:
+			line_root.add_child(node2)
+			route_nodes[str(rt.get("id", ""))] = node2
 
 func _dashed_segment(a: Vector3, b: Vector3, dashes: int, c: Color) -> Node3D:
 	var holder := Node3D.new()
@@ -372,27 +512,47 @@ func _dashed_segment(a: Vector3, b: Vector3, dashes: int, c: Color) -> Node3D:
 		holder.add_child(seg)
 	return holder
 
-## 学生推演线：两点，青色虚线 + “非史实”标签；与史料示意线（橙）视觉区分
+func _highlight(lid: String, bb: Array, hmin: float, relief: float) -> void:
+	if highlight_node != null and is_instance_valid(highlight_node):
+		highlight_node.queue_free()
+	highlight_node = null
+	if lid == "":
+		return
+	var loc := _loc(lid)
+	if loc.is_empty():
+		return
+	var p := _pos_for(float(loc.get("longitude", 0.0)), float(loc.get("latitude", 0.0)), bb, hmin, relief)
+	var ring := Node3D.new()
+	var mi := _torus(0.030, 0.0035, Color(0.92, 0.70, 0.26))
+	mi.rotation_degrees.x = 90.0
+	ring.add_child(mi)
+	var mi2 := _torus(0.042, 0.002, Color(0.82, 0.58, 0.20))
+	mi2.rotation_degrees.x = 90.0
+	ring.add_child(mi2)
+	ring.position = p + Vector3(0, 0.008, 0)
+	marker_root.add_child(ring)
+	highlight_node = ring
+
 func add_plan_point(world_pos: Vector3) -> bool:
 	var local := to_local(world_pos)
-	local.y = maxf(local.y, 0.004)
+	local.y = maxf(local.y, TERRAIN_Y + 0.004)
 	_plan_pts.append(local)
 	if _plan_pts.size() < 2:
 		return false
 	var a: Vector3 = _plan_pts[_plan_pts.size() - 2]
 	var b: Vector3 = _plan_pts[_plan_pts.size() - 1]
-	var seg := _dashed_segment(a + Vector3(0, 0.008, 0), b + Vector3(0, 0.008, 0), 10,
-		Color(0.35, 0.85, 0.95, 0.95))
+	var seg := _dashed_segment(a + Vector3(0, 0.006, 0), b + Vector3(0, 0.006, 0), 10,
+		Color(0.30, 0.62, 0.78))
 	plan_root.add_child(seg)
 	var lb := Label3D.new()
 	lb.text = "学生推演（非史实）"
-	lb.font_size = 30
-	lb.pixel_size = 0.0007
-	lb.modulate = Color(0.55, 0.90, 1.0)
-	lb.outline_size = 6
-	lb.outline_modulate = Color(0.02, 0.05, 0.06, 0.9)
+	lb.font_size = 26
+	lb.pixel_size = 0.0006
+	lb.modulate = Color(0.72, 0.90, 1.0)
+	lb.outline_size = 4
+	lb.outline_modulate = Color(0.10, 0.14, 0.18, 0.9)
 	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lb.position = (a + b) * 0.5 + Vector3(0, 0.03, 0)
+	lb.position = (a + b) * 0.5 + Vector3(0, 0.022, 0)
 	plan_root.add_child(lb)
 	_plan_pts = []
 	return true
@@ -406,9 +566,8 @@ func clear_plan() -> void:
 	_plan_pts = []
 
 func press_at(world_pos: Vector3) -> String:
-	# 选取距点击点最近的标记（沙盘尺度 1.4m，容差 0.03m）
 	var best := ""
-	var best_d := 0.032
+	var best_d := 0.028
 	for lid in markers:
 		var n := markers[lid] as Node3D
 		var d := n.global_position.distance_to(world_pos)
@@ -429,6 +588,8 @@ func _title_of(lid: String) -> String:
 	var loc := _loc(lid)
 	return str(loc.get("historical_name", lid))
 
+# ---------------------------------------------------------------- 基础几何
+
 func _sph(r: float, c: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var m := SphereMesh.new()
@@ -441,7 +602,23 @@ func _sph(r: float, c: Color) -> MeshInstance3D:
 	mat.albedo_color = c
 	mat.emission_enabled = true
 	mat.emission = c
-	mat.emission_energy_multiplier = 0.6
+	mat.emission_energy_multiplier = 0.5
+	mi.material_override = mat
+	return mi
+
+func _torus(ring_r: float, tube: float, c: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := TorusMesh.new()
+	m.inner_radius = ring_r - tube
+	m.outer_radius = ring_r
+	m.rings = 20
+	m.ring_segments = 8
+	mi.mesh = m
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.emission_enabled = true
+	mat.emission = c
+	mat.emission_energy_multiplier = 0.45
 	mi.material_override = mat
 	return mi
 
@@ -456,22 +633,17 @@ func _cyl(r: float, h: float, c: Color) -> MeshInstance3D:
 	mat.albedo_color = c
 	mat.emission_enabled = true
 	mat.emission = c
-	mat.emission_energy_multiplier = 0.5
+	mat.emission_energy_multiplier = 0.4
 	mi.material_override = mat
 	return mi
 
-func _box_mesh(size: Vector3, c: Color, wire: bool) -> MeshInstance3D:
+func _box_mesh(size: Vector3, c: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var m := BoxMesh.new()
 	m.size = size
 	mi.mesh = m
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = c
-	mat.roughness = 1.0
-	if wire:
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color.a = 0.0
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.9
 	mi.material_override = mat
 	return mi
