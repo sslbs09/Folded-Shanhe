@@ -46,6 +46,7 @@ func _ready() -> void:
 	print("[V17] viewport=", get_viewport().get_visible_rect().size, " window=", DisplayServer.window_get_size())
 	if study.get("desktop") != null:
 		var cam: Camera3D = study.get("desktop").camera
+		cam.fov = 82.0
 		cam.global_position = Vector3(-0.30, 1.95, 3.80)
 		cam.look_at(Vector3(-0.20, 0.95, -0.30), Vector3.UP)
 	var intro = study.get("intro")
