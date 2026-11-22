@@ -73,7 +73,9 @@ Godot_v4.7.2-stable_win64_console.exe --path . --scene res://scenes/xr/research_
 `docs/V15_会议室与沙盘视觉定稿.md`（V15：厚木桌 + 实体木框沙盘 + 纸张卷宗 UI）与
 `docs/V15_实机走查与修复.md`（房间八机位走查、时间门控与局部观察底座）与
 `docs/V16_研究室双桌与教师联动.md`（V16：恢复研究室双桌与教师 WS 会话）与
-`docs/V17_统一数据与教师战役地图.md`（V17：统一 GeoData、教师 2.5D 战役地图、桌 A/B 真实 DEM、XR 入口）。
+`docs/V17_统一数据与教师战役地图.md`（V17：统一 GeoData、教师 2.5D 战役地图、桌 A/B 真实 DEM、XR 入口）与
+`docs/教师操作说明_V17.md` / `docs/学生操作说明_V17.md` / `docs/作品介绍与演示流程_V17.md` /
+`docs/正式公开合规待办_V17.md` / `docs/README_最终交付_V17.md`（参赛交付与合规边界）。
 Windows 演示包：`builds/LongMarchV12/`（桌面）与 `builds/LongMarchV12_XR/`（XR 入口），由 `tools/export_windows.ps1` 生成。
 
 ### 苟坝会议推演原型（路线调整，独立场景）
