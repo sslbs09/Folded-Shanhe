@@ -141,3 +141,15 @@ func set_presentation(on: bool) -> void:
 		task_panel.visible = not on
 	if help_label != null:
 		help_label.visible = not on
+
+## 正式课程：隐藏运行模式与“第一关任务清单”，保留阶段目标与一行操作提示
+func set_course_mode(help_text: String) -> void:
+	if mode_label != null:
+		mode_label.visible = false
+	if objective_label != null:
+		objective_label.visible = true
+	if task_panel != null:
+		task_panel.visible = false
+	if help_label != null:
+		help_label.visible = true
+		help_label.text = help_text

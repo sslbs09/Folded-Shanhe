@@ -100,6 +100,7 @@ func _ready() -> void:
 	_build_sandbox()
 	_build_panels()
 	_build_camera()
+	_attach_control_panel_to_camera()
 	_suppress_beat_focus = true
 	set_beat(0, false)
 	_suppress_beat_focus = false
@@ -192,7 +193,7 @@ func _build_room() -> void:
 	var fill := OmniLight3D.new()
 	fill.name = "RoomFill"
 	fill.light_color = Color(1.0, 0.90, 0.74)
-	fill.light_energy = 2.0
+	fill.light_energy = 1.2
 	fill.omni_range = 9.0
 	fill.position = Vector3(0, 2.5, 1.6)
 	fill.shadow_enabled = false
@@ -203,13 +204,19 @@ func _build_room() -> void:
 	e.background_color = Color(0.10, 0.115, 0.14)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.55, 0.50, 0.42)
-	e.ambient_light_energy = 0.75
+	e.ambient_light_energy = 0.45
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 1.0
+	e.ssao_enabled = true
+	e.ssao_intensity = 1.1
+	e.glow_enabled = true
+	e.glow_intensity = 0.18
 	env.environment = e
 	add_child(env)
 	var key := SpotLight3D.new()
 	key.name = "SandboxKey"
 	key.light_color = Color(1.0, 0.94, 0.82)
-	key.light_energy = 4.0
+	key.light_energy = 2.8
 	key.spot_range = 4.0
 	key.spot_angle = 42.0
 	key.shadow_enabled = false
@@ -219,7 +226,7 @@ func _build_room() -> void:
 	var table_light := OmniLight3D.new()
 	table_light.name = "SandboxLight"
 	table_light.light_color = Color(1.0, 0.96, 0.86)
-	table_light.light_energy = 2.0
+	table_light.light_energy = 1.4
 	table_light.omni_range = 2.2
 	table_light.shadow_enabled = false
 	table_light.position = Vector3(0, 1.18, HALL_CENTER_Z)
@@ -227,14 +234,14 @@ func _build_room() -> void:
 	var front_fill := OmniLight3D.new()
 	front_fill.name = "FrontFill"
 	front_fill.light_color = Color(1.0, 0.92, 0.80)
-	front_fill.light_energy = 1.5
+	front_fill.light_energy = 1.0
 	front_fill.omni_range = 4.2
 	front_fill.shadow_enabled = false
 	front_fill.position = Vector3(0.0, 1.25, 1.05)
 	add_child(front_fill)
 	var fill2 := OmniLight3D.new()
 	fill2.light_color = Color(0.85, 0.88, 1.0)
-	fill2.light_energy = 0.8
+	fill2.light_energy = 0.45
 	fill2.omni_range = 8.0
 	fill2.position = Vector3(0, 2.2, -3.2)
 	fill2.shadow_enabled = false
@@ -434,7 +441,7 @@ func _build_panels() -> void:
 	ev_body = _rich(21)
 	ev_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(ev_body)
-	# C：桌前上方，节拍与判断
+	# C：桌前右侧，节拍与判断（V17 演示修正：整板进入 16:9 视野，按钮可点）
 	panel_control = SpatialPanel.new()
 	panel_control.name = "PanelControl"
 	panel_control.position = Vector3(1.36, 1.00, -0.42)
@@ -443,17 +450,17 @@ func _build_panels() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	vc.add_child(head)
-	ct_beat = _label("节拍 1 / 9", 17, C_GOLD, false)
+	ct_beat = _label("节拍 1 / 9", 21, C_GOLD, false)
 	head.add_child(ct_beat)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(spacer)
-	head.add_child(_btn("← 上一拍", 14, func() -> void: set_beat(current_beat - 1, true)))
-	head.add_child(_btn("下一拍 →", 14, func() -> void: set_beat(current_beat + 1, true)))
-	var obs_btn := _btn("展开局部地形", 14, func() -> void:
+	head.add_child(_btn("← 上一拍", 18, func() -> void: set_beat(current_beat - 1, true)))
+	head.add_child(_btn("下一拍 →", 18, func() -> void: set_beat(current_beat + 1, true)))
+	var obs_btn := _btn("展开局部地形", 18, func() -> void:
 		if focus_lid != "": location_requested.emit(focus_lid))
 	head.add_child(obs_btn)
-	head.add_child(_btn("结束并导出", 14, func() -> void: export_requested.emit()))
+	head.add_child(_btn("结束并导出", 18, func() -> void: export_requested.emit()))
 	# 桌边时间轴：7 个历史节点（锁定状态由总控下发）
 	node_row = HFlowContainer.new()
 	node_row.add_theme_constant_override("h_separation", 4)
@@ -469,37 +476,37 @@ func _build_panels() -> void:
 		b2.text = str(pair[0])
 		b2.toggle_mode = true
 		b2.button_group = group
-		b2.add_theme_font_size_override("font_size", 14)
-		b2.custom_minimum_size = Vector2(88, 26)
+		b2.add_theme_font_size_override("font_size", 18)
+		b2.custom_minimum_size = Vector2(96, 30)
 		var key := str(pair[1])
 		b2.pressed.connect(func() -> void: pending_stance = key)
 		ops.add_child(b2)
 		ct_stance_buttons[key] = b2
-	ct_judge_btn = _btn("提交判断", 14, _submit_judgment)
-	ct_judge_btn.custom_minimum_size = Vector2(84, 26)
+	ct_judge_btn = _btn("提交判断", 18, _submit_judgment)
+	ct_judge_btn.custom_minimum_size = Vector2(92, 30)
 	ops.add_child(ct_judge_btn)
-	ct_reveal_btn = _btn("揭示 3/11 之后", 14, _reveal)
-	ct_reveal_btn.custom_minimum_size = Vector2(120, 26)
+	ct_reveal_btn = _btn("揭示 3/11 之后", 18, _reveal)
+	ct_reveal_btn.custom_minimum_size = Vector2(130, 30)
 	ct_reveal_btn.visible = false
 	ops.add_child(ct_reveal_btn)
-	ct_plan_btn = _btn("画推演线", 14, _toggle_plan)
-	ct_plan_btn.custom_minimum_size = Vector2(86, 26)
+	ct_plan_btn = _btn("画推演线", 18, _toggle_plan)
+	ct_plan_btn.custom_minimum_size = Vector2(96, 30)
 	ops.add_child(ct_plan_btn)
-	ops.add_child(_btn("清除推演", 14, _clear_plan))
+	ops.add_child(_btn("清除推演", 18, _clear_plan))
 	var jrow := HBoxContainer.new()
 	jrow.add_theme_constant_override("separation", 6)
 	vc.add_child(jrow)
 	ct_reason = LineEdit.new()
 	ct_reason.placeholder_text = "判断理由（可写 GX 编号）"
-	ct_reason.add_theme_font_size_override("font_size", 14)
+	ct_reason.add_theme_font_size_override("font_size", 18)
 	ct_reason.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jrow.add_child(ct_reason)
 	ct_missing = LineEdit.new()
 	ct_missing.placeholder_text = "还缺什么信息"
-	ct_missing.add_theme_font_size_override("font_size", 14)
+	ct_missing.add_theme_font_size_override("font_size", 18)
 	ct_missing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jrow.add_child(ct_missing)
-	ct_status = _label("", 12, C_MUTED, true)
+	ct_status = _label("", 15, C_MUTED, true)
 	vc.add_child(ct_status)
 	# 面板朝向玩家（世界锁定，不随头部转动）
 	_face_player(panel_speaker, Vector3(0.0, 1.5, 0.12))
@@ -516,6 +523,16 @@ func _face_player(p: Node3D, target: Vector3) -> void:
 	p.rotate_y(PI)
 	# 轻微俯仰，避免面板过于竖直（文字仍正对玩家）
 	p.rotate_x(deg_to_rad(-6.0))
+
+# ---------------------------------------------------------------- 桌面控制面板
+## 桌面（非 XR）把会议控制板固定在相机前：整板可见、不透视压缩、可直接点选。
+## XR 保持世界锁定面板（转头可看），不改动其位置。
+func _attach_control_panel_to_camera() -> void:
+	if XRServer.primary_interface != null or cam == null:
+		return
+	panel_control.reparent(cam, false)
+	panel_control.transform = Transform3D(Basis().scaled(Vector3(1.12, 1.12, 1.12)), Vector3(0.52, -0.36, -0.88))
+	panel_control.rotation = Vector3.ZERO
 
 # ---------------------------------------------------------------- 相机
 
@@ -714,8 +731,8 @@ func configure_nodes(list: Array, revealed_state: bool) -> void:
 		b.text = "%d %s%s" % [int(node.get("order", 0)), _short(str(node.get("title", "")), 6),
 			" [锁]" if locked else ""]
 		b.disabled = locked
-		b.add_theme_font_size_override("font_size", 13)
-		b.custom_minimum_size = Vector2(0, 24)
+		b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(0, 28)
 		b.tooltip_text = str(node.get("date_label", ""))
 		b.pressed.connect(func() -> void: node_requested.emit(nid))
 		node_row.add_child(b)
@@ -780,26 +797,54 @@ func _reveal() -> void:
 # ---------------------------------------------------------------- 输入（桌面 + XR）
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed:
-		if (event as InputEventKey).keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
+		var kc := (event as InputEventKey).keycode
+		if kc == KEY_ESCAPE:
 			exit_requested.emit()
+			return
+		# 键盘操作（桌面无障碍/演示）：左右切拍、F2/F3/F1 选立场、F4 写理由、F5 提交
+		if kc == KEY_RIGHT:
+			set_beat(current_beat + 1, true)
+			return
+		if kc == KEY_LEFT:
+			set_beat(current_beat - 1, true)
+			return
+		if kc == KEY_F1:
+			pending_stance = "support"
+			ct_status.text = "已选立场：支持进攻。F4 写理由，F5 提交。"
+			return
+		if kc == KEY_F2:
+			pending_stance = "oppose"
+			ct_status.text = "已选立场：反对进攻。F4 写理由，F5 提交。"
+			return
+		if kc == KEY_F3:
+			pending_stance = "insufficient"
+			ct_status.text = "已选立场：信息不足。F4 写理由，F5 提交。"
+			return
+		if kc == KEY_F4:
+			_last_panel = panel_control
+			ct_reason.grab_focus()
+			ct_status.text = "请输入判断理由（≥8 字）。F5 提交。"
+			return
+		if kc == KEY_F5:
+			_submit_judgment()
 			return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			var hit := _mouse_ray()
+			var hit := _mouse_ray(mb.position)
 			if hit.has("panel"):
 				_last_panel = hit["panel"] as SpatialPanel
 				_last_panel.press_at(hit["point"] as Vector3)
 				get_viewport().set_input_as_handled()
-	elif event is InputEventKey and _last_panel != null:
+	elif event is InputEventKey and event.pressed and _last_panel != null:
 		# 键盘转发给最后点击的面板（LineEdit 输入）
 		_last_panel.key_input(event)
 	elif event is InputEventMouseMotion and _last_panel != null:
 		pass
 
-func _mouse_ray() -> Dictionary:
-	var mp := get_viewport().get_mouse_position()
+func _mouse_ray(at: Vector2 = Vector2(-1, -1)) -> Dictionary:
+	var mp := at if at.x >= 0.0 else get_viewport().get_mouse_position()
 	var from := cam.project_ray_origin(mp)
 	var dir := cam.project_ray_normal(mp)
 	return _ray_pick(from, dir)
@@ -845,7 +890,8 @@ func xr_pointer_select(from: Vector3, dir: Vector3) -> void:
 	if h.is_empty():
 		return
 	if h.get("panel", null) != null:
-		(h["panel"] as SpatialPanel).press_at(h["point"] as Vector3)
+		_last_panel = h["panel"] as SpatialPanel
+		_last_panel.press_at(h["point"] as Vector3)
 
 func xr_pointer_hover(from: Vector3, dir: Vector3) -> void:
 	var h := _ray_pick(from, dir)

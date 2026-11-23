@@ -11,14 +11,22 @@ extends Node3D
 
 const MAIN_SCENE := "res://scenes/main/main.tscn"
 const MEETING_SCENE := "res://scenes/experience/gouba_vr.tscn"
+const NODES_JSON := "res://data/experience/timeline_nodes.json"
 const DEFAULT_LAYERS := ["terrain", "red_ops", "kmt_ops", "battle_sites"]
 
 var study: Node3D
 var meeting: Node3D
 var ui: CanvasLayer
+var course: CanvasLayer
+var course_panel: Node
+var start: CanvasLayer
+var xr_board: Node3D
+var started := false
+var course_nodes: Array = []
 var banner: Label
 var conn_label: Label
 var note_label: Label
+var course_btn: Button
 var meeting_active := false
 var current_state: Dictionary = {}
 var pending_focus := ""
@@ -39,10 +47,11 @@ func _ready() -> void:
 	add_child(study)
 	# main.gd 的构建是异步的（地图/档案卡），等待 viewer/desktop 就绪
 	var guard := 0
-	while (study.get("viewer") == null or study.get("desktop") == null) and guard < 900:
+	while (study.get("viewer") == null or (not bool(study.get("is_xr")) and study.get("desktop") == null)) and guard < 900:
 		await get_tree().process_frame
 		guard += 1
 	_viewer = study.get("viewer")
+	study.set("course_mode", true)
 	print("[V17] viewport=", get_viewport().get_visible_rect().size, " window=", DisplayServer.window_get_size())
 	if study.get("desktop") != null:
 		var cam: Camera3D = study.get("desktop").camera
@@ -53,17 +62,23 @@ func _ready() -> void:
 	if intro != null and intro.has_method("close") and bool(intro.call("is_open")):
 		intro.call("close")
 		study.set("ui_blocked", false)
+	_load_nodes()
+	_build_course()
+	_build_xr()
+	_build_start()
 	var hud0 = study.get("hud")
 	if hud0 != null:
-		hud0.call("set_presentation", true)
-		hud0.call("set_objective", "研究室：桌 A 二维地图 → 桌 B 三维地形 ｜ 任务 A/B/C / 证据分类 / O 导出")
+		hud0.call("set_course_mode",
+			"WASD 移动 · 鼠标环视 ｜ E/左键 交互 ｜ Tab 课程主线 ｜ M 展开/折回山河 ｜ Esc 释放鼠标")
+		hud0.call("set_objective", "按 Tab 打开课程主线，从第一阶段开始")
 	TeachingSession.state_changed.connect(_on_state)
 	TeachingSession.connection_changed.connect(_on_conn)
 	if not TeachingSession.state.is_empty():
 		_on_state(TeachingSession.state)
 	else:
-		_apply_state(_default_state())
+		_apply_state(_default_state(), false)
 	_on_conn(TeachingSession.is_connected_to_teacher())
+	_update_objective()
 	LearningRecord.log_event("v17_research_room_enter", {})
 	for a in OS.get_cmdline_user_args():
 		if a == "--teachtest":
@@ -73,6 +88,18 @@ func _ready() -> void:
 			print("STUDYCHECK_PASS study=true viewer=%s desktop=%s geo=%s" % [
 				str(_viewer != null), str(study.get("desktop") != null), str(GeoData.locations.size())])
 			get_tree().quit(0)
+			return
+		if a == "--coursecheck":
+			_run_coursecheck()
+			return
+		if a == "--xrboardcheck":
+			_run_xrboardcheck()
+			return
+		if a.begins_with("--xrboardshot="):
+			_run_xrboardshot(a.get_slice("=", 1))
+			return
+		if a.begins_with("--courseshot="):
+			_run_courseshot(a.get_slice("=", 1))
 			return
 		if a == "--v17check":
 			_run_v17check()
@@ -121,11 +148,207 @@ func _ready() -> void:
 
 func _default_state() -> Dictionary:
 	return {
-		"chapter_id": "N4_gouba", "time_key": "1935-03-10", "time_sort": 10.2,
-		"focus_location": "dagu_xinchang", "map_scope": "event",
+		"chapter_id": "N1_zunyi", "time_key": "1935-01", "time_sort": 8.0,
+		"focus_location": "zunyi_site", "map_scope": "event",
 		"map_mode": "paper_2d", "scene_mode": "research_room",
 		"layers": DEFAULT_LAYERS.duplicate(), "revision": 0,
 	}
+
+func _load_nodes() -> void:
+	var f := FileAccess.open(NODES_JSON, FileAccess.READ)
+	if f == null:
+		return
+	var v: Variant = JSON.parse_string(f.get_as_text())
+	if v is Dictionary:
+		course_nodes = (v as Dictionary).get("nodes", [])
+
+func _build_course() -> void:
+	course = CanvasLayer.new()
+	course.name = "CoursePanel"
+	course.layer = 30
+	add_child(course)
+	var panel = load("res://scripts/experience/course_panel.gd").new()
+	course.add_child(panel)
+	course_panel = panel
+	panel.setup(course_nodes)
+	panel.closed.connect(_on_course_closed)
+	panel.stage_selected.connect(_on_course_stage)
+	panel.map_requested.connect(_on_course_map)
+	panel.meeting_requested.connect(_on_course_meeting)
+	panel.reveal_changed.connect(_on_course_reveal)
+
+func _build_start() -> void:
+	if _visual_test_mode():
+		started = true
+		return
+	start = CanvasLayer.new()
+	start.name = "StartPanel"
+	start.layer = 40
+	add_child(start)
+	var sp = load("res://scripts/experience/start_panel.gd").new()
+	start.add_child(sp)
+	sp.started.connect(_on_started)
+	sp.show_panel(LearningRecord.has_previous_session(), LearningRecord.previous_course_done())
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = false
+	study.set("ui_blocked", true)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+func _build_xr() -> void:
+	if not bool(study.get("is_xr")):
+		return
+	var rig = study.get("xr")
+	if rig == null:
+		return
+	var cam = rig.get("camera")
+	if cam == null:
+		return
+	xr_board = load("res://scripts/experience/xr_course_board.gd").new()
+	cam.add_child(xr_board)
+	xr_board.position = Vector3(0, -0.14, -1.18)
+	xr_board.scale = Vector3(0.80, 0.80, 0.80)
+	xr_board.call("setup", course_nodes)
+	xr_board.visible = false
+	xr_board.connect("map_requested", Callable(self, "_on_xr_map"))
+	xr_board.connect("meeting_requested", Callable(self, "_on_xr_meeting"))
+	rig.connect("ray_trigger", Callable(self, "_on_xr_ray"))
+	rig.connect("ray_hover", Callable(self, "_on_xr_hover"))
+	_build_xr_lectern()
+
+func _build_xr_lectern() -> void:
+	var stand := Node3D.new()
+	stand.name = "CourseLectern"
+	stand.position = Vector3(1.25, 0, 2.15)
+	stand.rotation.y = deg_to_rad(-24)
+	add_child(stand)
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.20, 0.15, 0.11)
+	wood.roughness = 0.65
+	var base := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.62, 0.04, 0.44)
+	base.mesh = bm
+	base.material_override = wood
+	base.position.y = 0.02
+	stand.add_child(base)
+	var post := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.14, 0.95, 0.14)
+	post.mesh = pm
+	post.material_override = wood
+	post.position.y = 0.50
+	stand.add_child(post)
+	var top := MeshInstance3D.new()
+	var tm := BoxMesh.new()
+	tm.size = Vector3(0.56, 0.04, 0.40)
+	top.mesh = tm
+	top.material_override = wood
+	top.position = Vector3(0, 1.00, 0)
+	top.rotation.x = deg_to_rad(-18)
+	stand.add_child(top)
+	var label := Label3D.new()
+	label.text = "课程主线"
+	if Fonts.get_font() != null:
+		label.font = Fonts.get_font()
+	label.font_size = 64
+	label.pixel_size = 0.0020
+	label.modulate = Color(0.95, 0.86, 0.66)
+	label.position = Vector3(0, 1.06, 0.02)
+	label.rotation.x = deg_to_rad(-18)
+	stand.add_child(label)
+	var sub := Label3D.new()
+	sub.text = "扳机指向此处"
+	if Fonts.get_font() != null:
+		sub.font = Fonts.get_font()
+	sub.font_size = 34
+	sub.pixel_size = 0.0018
+	sub.modulate = Color(0.78, 0.72, 0.58)
+	sub.position = Vector3(0, 0.94, 0.02)
+	stand.add_child(sub)
+	var area := CallbackInteractable.new()
+	area.display_name = "课程主线"
+	area.prompt = "打开课程"
+	area.collision_layer = 2
+	area.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.64, 0.34, 0.20)
+	cs.shape = shape
+	cs.position = Vector3(0, 1.00, 0)
+	area.add_child(cs)
+	area.on_call = func(_a: Node) -> void: _toggle_xr_board()
+	stand.add_child(area)
+
+func _toggle_xr_board() -> void:
+	if xr_board == null:
+		return
+	if bool(xr_board.get("visible")):
+		xr_board.call("close")
+	else:
+		xr_board.call("set_current", str(course_panel.get("current_id")))
+		xr_board.call("open")
+
+func _on_xr_map(sid: String, mode: String) -> void:
+	if xr_board != null:
+		xr_board.call("close")
+	_apply_course_state(sid, mode)
+
+func _on_xr_meeting(sid: String) -> void:
+	if xr_board != null:
+		xr_board.call("close")
+	_on_course_meeting(sid)
+
+func _on_xr_ray(from: Vector3, dir: Vector3) -> void:
+	if xr_board != null and bool(xr_board.get("visible")):
+		if bool(xr_board.call("try_press", from, dir)):
+			return
+	if meeting_active and meeting != null and meeting.has_method("xr_pointer_select"):
+		meeting.call("xr_pointer_select", from, dir)
+
+func _on_xr_hover(from: Vector3, dir: Vector3) -> void:
+	if xr_board != null and bool(xr_board.get("visible")):
+		xr_board.call("try_hover", from, dir)
+	elif meeting_active and meeting != null and meeting.has_method("xr_pointer_hover"):
+		meeting.call("xr_pointer_hover", from, dir)
+
+func _visual_test_mode() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--teacher-") or a.begins_with("--shot-dir"):
+			continue
+		if a.begins_with("--"):
+			return true
+	return false
+
+func _on_started(resumed: bool) -> void:
+	started = true
+	if not resumed and course_panel != null:
+		course_panel.call("_refresh_progress")
+		course_panel.call("set_current", "N1_zunyi")
+	if resumed and course_panel != null:
+		var pick := ""
+		for n in course_nodes:
+			var sid := str((n as Dictionary).get("id", ""))
+			if bool(course_panel.call("unlocked", n)) and not bool(course_panel.call("is_revealed", sid)):
+				pick = sid
+				break
+		if pick == "" and not course_nodes.is_empty():
+			pick = str((course_nodes[course_nodes.size() - 1] as Dictionary).get("id", ""))
+		if pick != "":
+			course_panel.call("set_current", pick)
+			_apply_course_state(pick, "paper_2d")
+	if start != null:
+		start.visible = false
+	study.set("ui_blocked", false)
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = true
+	_open_course()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed \
+			and not (event as InputEventKey).echo:
+		if (event as InputEventKey).keycode == KEY_TAB and not meeting_active:
+			_toggle_course()
+			get_viewport().set_input_as_handled()
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
@@ -141,11 +364,11 @@ func _build_ui() -> void:
 	v.add_theme_constant_override("separation", 2)
 	panel.add_child(v)
 	var t := Label.new()
-	t.text = "虚拟历史研究室 ｜ 同一份历史地理数据"
-	_style_label(t, 16, Color(0.90, 0.80, 0.55))
+	t.text = "《折叠的山河》 ｜ 历史研究室"
+	_style_label(t, 17, Color(0.90, 0.80, 0.55))
 	v.add_child(t)
 	banner = Label.new()
-	banner.text = "章节：— ｜ 时间：— ｜ 关注：— ｜ 桌 A：二维地图"
+	banner.text = "正在载入课程…"
 	_style_label(banner, 13, Color(0.86, 0.82, 0.72))
 	v.add_child(banner)
 	note_label = Label.new()
@@ -156,6 +379,10 @@ func _build_ui() -> void:
 	conn_label.text = "教学服务：未连接（本地可用）"
 	_style_label(conn_label, 12, Color(0.66, 0.62, 0.54))
 	v.add_child(conn_label)
+	course_btn = UITheme.button("打开课程主线（Tab）", _toggle_course, Color(0.72, 0.55, 0.24))
+	course_btn.custom_minimum_size = Vector2(214, 32)
+	course_btn.add_theme_font_size_override("font_size", 14)
+	v.add_child(course_btn)
 
 func _style(bg: Color, border: Color, bw: int, radius: int, margin: int) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -183,7 +410,7 @@ func _on_conn(ok: bool) -> void:
 func _on_state(s: Dictionary) -> void:
 	_apply_state(s)
 
-func _apply_state(s: Dictionary) -> void:
+func _apply_state(s: Dictionary, from_teacher := true) -> void:
 	current_state = s.duplicate(true)
 	var chapter := str(s.get("chapter_id", "N4_gouba"))
 	var tkey := str(s.get("time_key", GeoData.time_key(float(s.get("time_sort", 10.2)))))
@@ -191,15 +418,36 @@ func _apply_state(s: Dictionary) -> void:
 	var map_mode := str(s.get("map_mode", "paper_2d"))
 	var scene_mode := str(s.get("scene_mode", "research_room"))
 	var scope := str(s.get("map_scope", "global" if focus == "" else "event"))
+	# 教学门禁：学生未完成苟坝判断并揭示前，教师的后续章节不进入学生端
+	var gated_blocked := false
+	if from_teacher and course_panel != null 			and not bool(course_panel.call("is_revealed", "N4_gouba")):
+		for n in course_nodes:
+			var nd := n as Dictionary
+			if str(nd.get("id", "")) == chapter and str(nd.get("status", "")) == "gated":
+				gated_blocked = true
+				break
+	if gated_blocked:
+		chapter = "N4_gouba"
+		tkey = "1935-03-10"
+		focus = "dagu_xinchang"
+		scope = "event"
+		s = s.duplicate(true)
+		s["chapter_id"] = chapter
+		s["time_key"] = tkey
+		s["time_sort"] = 10.2
+		s["focus_location"] = focus
+		s["map_scope"] = scope
+		current_state = s.duplicate(true)
 	pending_focus = focus
 	if banner != null:
-		banner.text = "章节：%s ｜ 时间：%s ｜ 关注：%s ｜ 桌 %s ｜ %s" % [
+		banner.text = "%s ｜ %s ｜ %s ｜ 关注：%s ｜ 桌 %s ｜ %s" % [
+			"教师发布" if from_teacher else "当前阶段",
 			GeoData.node_title(chapter), tkey, GeoData.focus_name(focus),
 			"B：三维地形" if map_mode == "terrain_3d" else "A：二维地图",
 			"全局" if scope == "global" else "事件"]
 	print("[TEACH] state chapter=", chapter, " time=", tkey, " focus=", focus,
-		" scope=", scope, " map=", map_mode, " scene=", scene_mode)
-	LearningRecord.log_event("v17_teacher_state", {
+		" scope=", scope, " map=", map_mode, " scene=", scene_mode, " teacher=", from_teacher)
+	LearningRecord.log_event("v17_teacher_state" if from_teacher else "v17_course_stage_applied", {
 		"chapter": chapter, "time": tkey, "focus": focus, "scope": scope,
 		"map_mode": map_mode, "scene_mode": scene_mode,
 		"layers": s.get("layers", []), "revision": int(s.get("revision", -1))})
@@ -208,6 +456,12 @@ func _apply_state(s: Dictionary) -> void:
 		_viewer.call("apply_teaching_state", s)
 		if note_label != null:
 			note_label.text = "地形：" + str(_viewer.call("view_note"))
+			if gated_blocked:
+				note_label.text = "教师选择了后续章节：完成苟坝判断并揭示后开放；当前停留在苟坝阶段。"
+		_nudge_attention(map_mode)
+	if from_teacher and course_panel != null:
+		course_panel.call("set_current", chapter)
+		_update_objective()
 	if scene_mode == "meeting":
 		_enter_meeting(s)
 	elif meeting_active:
@@ -225,6 +479,14 @@ func _enter_meeting(s: Dictionary) -> void:
 		meeting.name = "GoubaMeeting"
 		add_child(meeting)
 		meeting.connect("exit_requested", Callable(self, "_exit_meeting"))
+		meeting.connect("judgment_submitted", Callable(self, "_on_meeting_judgment"))
+		meeting.connect("reveal_requested", Callable(self, "_on_meeting_reveal"))
+		meeting.connect("export_requested", Callable(self, "_export_record"))
+		meeting.connect("node_requested", Callable(self, "_on_meeting_node"))
+	var rev := false
+	if course_panel != null:
+		rev = bool(course_panel.call("is_revealed", "N4_gouba"))
+	meeting.call("configure_nodes", course_nodes, rev)
 	meeting_active = true
 	_set_study_visible(false)
 	if study.get("hud") != null:
@@ -240,10 +502,45 @@ func _enter_meeting(s: Dictionary) -> void:
 	if meeting.get("sandbox") != null and focus != "":
 		meeting.call("_on_sandbox_location", focus, false)
 	if banner != null:
+		var mtk := str(s.get("time_key", ""))
+		if mtk == "":
+			mtk = GeoData.time_key(float(s.get("time_sort", 10.2)))
 		banner.text = "会议：苟坝会议堂屋 ｜ 时间：%s ｜ 关注：%s" % [
-			str(s.get("time_key", "")), GeoData.focus_name(focus)]
+			mtk, GeoData.focus_name(focus)]
+	if course_btn != null:
+		course_btn.visible = false
 	LearningRecord.log_event("v17_enter_meeting_from_study", {"focus": focus, "chapter": str(s.get("chapter_id", ""))})
 	_report_status(true)
+
+func _on_meeting_node(nid: String) -> void:
+	if nid == "" or nid == "N4_gouba":
+		return
+	_exit_meeting()
+	if course_panel != null:
+		course_panel.call("set_current", nid)
+	_apply_course_state(nid, "paper_2d")
+
+func _on_meeting_judgment(rec: Dictionary) -> void:
+	if course != null:
+		course_panel.call("mark_meeting_judgment", str(rec.get("text", "")))
+	_update_objective_safe()
+
+func _on_meeting_reveal() -> void:
+	if course != null:
+		course_panel.call("mark_meeting_reveal")
+	_update_objective_safe()
+
+func _update_objective_safe() -> void:
+	if course_panel != null:
+		_update_objective()
+
+func _export_record() -> void:
+	var path := LearningRecord.export_learning_result()
+	if path == "":
+		return
+	LearningRecord.log_event("v17_export_from_meeting", {"path": path})
+	if meeting != null and meeting.has_method("set_status"):
+		meeting.call("set_status", "学习记录已导出：%s" % path)
 
 func _set_study_visible(v: bool) -> void:
 	study.visible = v
@@ -260,6 +557,8 @@ func _exit_meeting() -> void:
 	_set_study_visible(true)
 	if study.get("hud") != null:
 		study.get("hud").visible = true
+	if course_btn != null:
+		course_btn.visible = true
 	if _saved_cam != null:
 		_saved_cam.make_current()
 	elif study.get("desktop") != null:
@@ -270,6 +569,115 @@ func _exit_meeting() -> void:
 			str(current_state.get("time_key", "")), GeoData.focus_name(pending_focus)]
 	LearningRecord.log_event("v17_return_to_study", {"focus": pending_focus})
 	_report_status(true)
+
+# ---------------------------------------------------------------- 课程主线
+
+func _toggle_course() -> void:
+	if course_panel == null or not started:
+		return
+	if bool(course_panel.get("visible")):
+		course_panel.call("close")
+	else:
+		_open_course()
+
+func _open_course() -> void:
+	if meeting_active or not started:
+		return
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = false
+	study.set("ui_blocked", true)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	course_panel.call("open")
+
+func _on_course_closed() -> void:
+	study.set("ui_blocked", false)
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = true
+	_update_objective()
+
+func _on_course_stage(sid: String) -> void:
+	if xr_board != null and bool(xr_board.get("visible")):
+		xr_board.call("set_current", sid)
+	_apply_course_state(sid, str(current_state.get("map_mode", "paper_2d")))
+
+func _on_course_map(sid: String, mode: String) -> void:
+	course_panel.call("close")
+	_apply_course_state(sid, mode)
+
+func _on_course_meeting(sid: String) -> void:
+	course_panel.call("close")
+	_on_course_stage(sid)
+	var s := current_state.duplicate(true)
+	s["scene_mode"] = "meeting"
+	s["map_mode"] = "terrain_3d"
+	_apply_state(s, false)
+
+func _on_course_reveal(_sid: String) -> void:
+	if meeting != null:
+		var rev := bool(course_panel.call("is_revealed", "N4_gouba"))
+		meeting.call("configure_nodes", course_nodes, rev)
+	_update_objective()
+
+func _apply_course_state(sid: String, mode: String) -> void:
+	if sid == "":
+		return
+	var node := {}
+	for n in course_nodes:
+		if str((n as Dictionary).get("id", "")) == sid:
+			node = n as Dictionary
+			break
+	if node.is_empty():
+		return
+	var s := current_state.duplicate(true)
+	s["chapter_id"] = sid
+	s["time_sort"] = float(node.get("sandbox_time", 8.0))
+	if int(node.get("order", 0)) <= 3:
+		s["time_key"] = str(node.get("date_label", ""))
+	else:
+		s["time_key"] = GeoData.time_key(float(node.get("sandbox_time", 8.0)))
+	s["focus_location"] = str(node.get("location_id", ""))
+	s["map_scope"] = "event"
+	s["map_mode"] = mode
+	s["scene_mode"] = "research_room"
+	if not s.has("layers"):
+		s["layers"] = DEFAULT_LAYERS.duplicate()
+	_apply_state(s, false)
+
+func _nudge_attention(map_mode: String) -> void:
+	if meeting_active or study == null:
+		return
+	var desk = study.get("desktop")
+	if desk == null or not bool(desk.get("enabled")):
+		return
+	var room = study.get("room")
+	if room == null:
+		return
+	var anchor = room.get("terrain_anchor") if map_mode == "terrain_3d" else room.get("desk_anchor")
+	if anchor == null:
+		return
+	desk.call("aim_at", anchor.global_position, 1.0)
+
+func _update_objective() -> void:
+	var hud0 = study.get("hud")
+	if hud0 == null or course_panel == null:
+		return
+	var sid := str(course_panel.get("current_id"))
+	var node := {}
+	for n in course_nodes:
+		if str((n as Dictionary).get("id", "")) == sid:
+			node = n as Dictionary
+			break
+	if node.is_empty():
+		return
+	var done := int(course_panel.call("completed_count"))
+	var total := course_nodes.size()
+	var next_txt := "写入本阶段解释并揭示历史后来"
+	if str(node.get("mode", "")) == "meeting":
+		next_txt = "进入苟坝会议，提交判断与理由"
+	hud0.call("set_objective", "%d/%d · %s ｜ %s" % [
+		done, total, str(node.get("title", "")), next_txt])
+	if note_label != null:
+		note_label.text = "按 Tab 查看背景、史料与阶段问题；M 展开/折回山河"
 
 # ---------------------------------------------------------------- 学生状态回传
 
@@ -329,11 +737,15 @@ func _build_status() -> Dictionary:
 		"time_key": str(current_state.get("time_key", "")),
 		"focus_location": str(current_state.get("focus_location", "")),
 		"map_mode": str(current_state.get("map_mode", "paper_2d")),
+		"course_stage": str(course_panel.get("current_id")) if course_panel != null else "",
+		"course_done": int(course_panel.call("completed_count")) if course_panel != null else 0,
+		"course_total": course_nodes.size(),
 		"tasks": tasks,
 		"evidence_correct": int(ev.get("correct", 0)),
 		"evidence_total": int(ev.get("total", 0)),
 		"judgement_done": (bool(tasks.get("review", false)) and bool(tasks.get("essay", false))) \
-			or int(types.get("gouba_judgment", 0)) > 0,
+			or int(types.get("gouba_judgment", 0)) > 0 \
+			or (course_panel != null and bool(course_panel.call("is_answered", "N4_gouba"))),
 		"plan_points": plan,
 		"exported": int(types.get("teaching_result_exported", 0)) > 0,
 		"ts": int(Time.get_unix_time_from_system()),
@@ -530,6 +942,139 @@ func _run_v17check() -> void:
 		ok = false
 	print("V17CHECK_%s bbox=%s folded=%s" % ["PASS" if ok else "FAIL", str(event_bbox), str(folded)])
 	get_tree().quit(0 if ok else 1)
+
+# ---------------------------------------------------------------- 课程闭环自检
+
+func _run_coursecheck() -> void:
+	LearningRecord.reset_session()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var checks := {}
+	var fails: Array = []
+	var cp = course_panel
+	checks["nodes7"] = course_nodes.size() == 7
+	cp.call("open")
+	await get_tree().process_frame
+	checks["panel_open"] = bool(cp.get("visible"))
+	cp.call("set_current", "N1_zunyi")
+	await get_tree().process_frame
+	checks["start_n1"] = str(cp.get("current_id")) == "N1_zunyi"
+	for sid in ["N1_zunyi", "N2_tucheng", "N3_zhaxi"]:
+		cp.call("_select", sid)
+		await get_tree().process_frame
+		(cp.get("_answer") as TextEdit).text = "依据 S01：这一阶段的时间、地点与行动可以从史料核对。"
+		cp.call("_on_submit")
+		await get_tree().process_frame
+		cp.call("_on_reveal")
+		await get_tree().process_frame
+		if not bool(cp.call("is_answered", sid)):
+			fails.append("answer_" + sid)
+		if not bool(cp.call("is_revealed", sid)):
+			fails.append("reveal_" + sid)
+	# 苟坝判断前 N5 锁定
+	cp.call("_select", "N5_lubanchang")
+	await get_tree().process_frame
+	checks["n5_locked"] = str(cp.get("current_id")) != "N5_lubanchang"
+	# 会议内判断 + 揭示后解锁
+	cp.call("mark_meeting_judgment", "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中。")
+	cp.call("mark_meeting_reveal")
+	await get_tree().process_frame
+	checks["n4_answered"] = bool(cp.call("is_answered", "N4_gouba"))
+	cp.call("_select", "N5_lubanchang")
+	await get_tree().process_frame
+	checks["n5_unlocked"] = str(cp.get("current_id")) == "N5_lubanchang"
+	cp.call("_select", "N6_sandu")
+	await get_tree().process_frame
+	checks["state_follows"] = str(current_state.get("chapter_id", "")) == "N6_sandu"
+	cp.call("close")
+	await get_tree().process_frame
+	checks["panel_closed"] = not bool(cp.get("visible"))
+	var path := LearningRecord.export_learning_result()
+	checks["export"] = path != "" and FileAccess.file_exists(path)
+	checks["record"] = LearningRecord.get_event_count() > 10
+	for k in checks:
+		if not bool(checks[k]):
+			fails.append(k)
+	print("[COURSECHECK] ", checks, " fails=", fails)
+	print("COURSECHECK_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+# ---------------------------------------------------------------- XR 课程板自检（桌面模拟，非头显实测）
+
+func _run_xrboardcheck() -> void:
+	await get_tree().process_frame
+	var checks := {}
+	var fails: Array = []
+	var board = load("res://scripts/experience/xr_course_board.gd").new()
+	add_child(board)
+	board.call("setup", course_nodes)
+	board.call("open")
+	await get_tree().process_frame
+	checks["board_visible"] = bool(board.get("visible"))
+	checks["board_stage"] = str(board.get("current_id")) == "N1_zunyi"
+	board.call("set_current", "N2_tucheng")
+	await get_tree().process_frame
+	checks["board_nav"] = str(board.get("current_id")) == "N2_tucheng"
+	# 从板面前方 1m 射向板中心：应命中并按下
+	var hit: bool = bool(board.call("try_press", Vector3(0, 0, 1.0), Vector3(0, 0, -1)))
+	checks["board_ray"] = hit
+	var hit2: bool = bool(board.call("try_hover", Vector3(0, 0, 1.0), Vector3(0, 0, -1)))
+	checks["board_hover"] = hit2
+	checks["board_text"] = str((board.get("_title") as Label).text).find("土城") >= 0
+	board.call("close")
+	await get_tree().process_frame
+	checks["board_closed"] = not bool(board.get("visible"))
+	for k in checks:
+		if not bool(checks[k]):
+			fails.append(k)
+	print("[XRBOARDCHECK] ", checks, " fails=", fails)
+	print("XRBOARDCHECK_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+func _run_courseshot(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await get_tree().process_frame
+	started = true
+	_open_course()
+	await get_tree().process_frame
+	course_panel.call("set_current", "N1_zunyi")
+	await get_tree().process_frame
+	await _shot(dir + "/course_01_n1.png")
+	course_panel.call("set_current", "N4_gouba")
+	await get_tree().process_frame
+	await _shot(dir + "/course_02_n4.png")
+	course_panel.call("set_current", "N5_lubanchang")
+	await get_tree().process_frame
+	await _shot(dir + "/course_03_n5_locked.png")
+	course_panel.call("close")
+	await get_tree().process_frame
+	await _shot(dir + "/course_04_room.png")
+	get_tree().quit(0)
+
+func _run_xrboardshot(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await get_tree().process_frame
+	var board = load("res://scripts/experience/xr_course_board.gd").new()
+	add_child(board)
+	board.call("setup", course_nodes)
+	board.global_position = Vector3(0, 1.5, 0)
+	board.call("open")
+	if study.get("hud") != null:
+		study.get("hud").visible = false
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.position = Vector3(0, 1.5, 1.55)
+	cam.look_at(Vector3(0, 1.5, 0), Vector3.UP)
+	cam.fov = 62.0
+	cam.make_current()
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	var vp = board.get("_vp")
+	if vp != null:
+		(vp as SubViewport).get_texture().get_image().save_png(dir + "/xr_board_ui.png")
+	get_viewport().get_texture().get_image().save_png(dir + "/xr_course_board.png")
+	print("[XRBOARDSHOT] ", dir + "/xr_course_board.png")
+	get_tree().quit(0)
 
 # ---------------------------------------------------------------- 双桌截图
 

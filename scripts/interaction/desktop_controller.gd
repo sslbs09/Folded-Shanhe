@@ -25,6 +25,25 @@ func setup_spawn(t: Transform3D) -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, t.basis.get_euler().y), t.origin)
 	_pitch = 0.0
 
+## 课程引导：把视线缓慢转向正在发生变化的桌面（桌 A / 桌 B）。
+## 只在视线偏离较大时介入；玩家仍可用鼠标随时接管。
+func aim_at(target: Vector3, duration := 0.9) -> void:
+	var d := target - camera.global_position
+	if d.length() < 0.01:
+		return
+	var want_yaw := atan2(-d.x, -d.z)
+	var want_pitch := atan2(d.y, Vector2(d.x, d.z).length())
+	var dyaw := wrapf(want_yaw - rotation.y, -PI, PI)
+	if absf(dyaw) < 0.35 and absf(want_pitch - _pitch) < 0.28:
+		return
+	var y0 := rotation.y
+	var p0 := _pitch
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		rotation.y = y0 + dyaw * t
+		_pitch = lerpf(p0, want_pitch, t)
+		camera.rotation.x = _pitch, 0.0, 1.0, duration)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return

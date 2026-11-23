@@ -1,0 +1,153 @@
+extends CanvasLayer
+## StartPanel —— 首次进入 / 继续上次 / 重新开始
+##
+## 启动时先说明“你是谁、要做什么、怎么操作”，再由学习者选择：
+##   · 继续上次学习（若存在历史记录）
+##   · 重新开始（清除本次学习状态，旧记录仍留在自己的文件里）
+## 选择后才进入研究室并打开课程主线。
+
+signal started(resumed: bool)
+
+var _root: Control
+var _continue_btn: Button
+var _restart_btn: Button
+var _fresh_btn: Button
+var _note: Label
+
+
+func _ready() -> void:
+	layer = 40
+	_build()
+	visible = false
+
+
+func _build() -> void:
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+	UITheme.fill_canvaslayer_rect(_root)
+
+	var shade := ColorRect.new()
+	shade.color = Color(0.015, 0.015, 0.02, 0.88)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(shade)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(center)
+
+	var paper := PanelContainer.new()
+	paper.custom_minimum_size = Vector2(920, 620)
+	paper.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
+	center.add_child(paper)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 46)
+	margin.add_theme_constant_override("margin_right", 46)
+	margin.add_theme_constant_override("margin_top", 34)
+	margin.add_theme_constant_override("margin_bottom", 30)
+	paper.add_child(margin)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	margin.add_child(v)
+
+	var t := UITheme.title_label("折叠的山河", 46, UITheme.INK)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var sub := UITheme.body_label("让学生从观看历史，转向判断历史", 20, UITheme.ACCENT)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	var line := HSeparator.new()
+	line.custom_minimum_size.y = 10
+	v.add_child(line)
+
+	var role := UITheme.body_label(
+		"你是当代历史资料研究者。任务不是重演历史人物，而是用档案、年表与地图，"
+		+ "分清“计划与行动、记载与示意”，并在关键决策处写下自己的判断与理由。",
+		17, UITheme.INK, true)
+	role.custom_minimum_size = Vector2(820, 0)
+	v.add_child(role)
+
+	var steps := [
+		["1", "在桌 A 读图", "按 Tab 打开课程主线：选阶段，读背景、当时可知与史料原文。"],
+		["2", "在桌 B 展开山河", "按 M 把二维纸图展开为三维地形；拖动旋转，滚轮缩放，观察河谷与道路。"],
+		["3", "走进历史现场", "在苟坝会议听完人物观点与史料，提交判断；回到研究室揭示历史后来。"],
+	]
+	for s in steps:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		v.add_child(row)
+		var num := UITheme.title_label(str(s[0]), 26, UITheme.ACCENT)
+		num.custom_minimum_size = Vector2(34, 0)
+		num.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		row.add_child(num)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var h := UITheme.body_label(str(s[1]), 18, UITheme.INK)
+		col.add_child(h)
+		var d := UITheme.body_label(str(s[2]), 14, UITheme.INK_SOFT, true)
+		d.custom_minimum_size = Vector2(740, 0)
+		col.add_child(d)
+
+	var ctrl := UITheme.body_label(
+		"操作：WASD 移动 · 鼠标环视 ｜ E / 左键 交互 · 右键拖动旋转 · 滚轮缩放 ｜ "
+		+ "Tab 课程主线 · M 展开/折回山河 · Esc 释放鼠标",
+		13, UITheme.INK_SOFT, true)
+	ctrl.custom_minimum_size = Vector2(820, 0)
+	v.add_child(ctrl)
+
+	var grow := Control.new()
+	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(grow)
+
+	var btns := HBoxContainer.new()
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	btns.add_theme_constant_override("separation", 14)
+	v.add_child(btns)
+	_continue_btn = UITheme.button("", _on_continue, UITheme.OK)
+	_continue_btn.custom_minimum_size = Vector2(280, 48)
+	btns.add_child(_continue_btn)
+	_restart_btn = UITheme.button("重新开始（清除本次进度）", _on_restart, UITheme.INK_SOFT)
+	_restart_btn.custom_minimum_size = Vector2(246, 48)
+	btns.add_child(_restart_btn)
+	_fresh_btn = UITheme.button("开始学习", _on_restart, UITheme.ACCENT)
+	_fresh_btn.custom_minimum_size = Vector2(220, 48)
+	btns.add_child(_fresh_btn)
+
+	_note = UITheme.body_label("", 12, UITheme.INK_SOFT, true)
+	_note.custom_minimum_size = Vector2(820, 0)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_note)
+
+
+func show_panel(has_previous: bool, done: int) -> void:
+	if has_previous:
+		_continue_btn.visible = true
+		_continue_btn.text = "继续上次学习（已完成 %d/7）" % done
+		_restart_btn.visible = true
+		_fresh_btn.visible = false
+	else:
+		_continue_btn.visible = false
+		_restart_btn.visible = false
+		_fresh_btn.visible = true
+	_note.text = "历史内容为教学示意，引用来源见课程面板；地理数据为待核验演示版，未取得审图号。"
+	visible = true
+	_root.visible = true
+
+
+func _on_continue() -> void:
+	LearningRecord.resume_session()
+	_finish(true)
+
+
+func _on_restart() -> void:
+	LearningRecord.reset_session()
+	_finish(false)
+
+
+func _finish(resumed: bool) -> void:
+	visible = false
+	_root.visible = false
+	started.emit(resumed)

@@ -11,17 +11,91 @@ const RECORD_DIR := "user://learning_records/"
 var session_id: String = ""
 var _events: Array = []
 var _task_state: Dictionary = {}   # task_id -> {"completed": bool, "correct": int, "total": int}
+var _has_previous := false
+var _resumed := false
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(RECORD_DIR)
-	start_session()
+	_load_previous()
+	if not _has_previous:
+		start_session()
+	else:
+		# 先把上次记录装入，等待开始面板选择“继续”或“重新开始”；
+		# 若无人选择（自动化/旧入口），默认按继续处理，避免丢记录。
+		_resumed = true
+
+func _load_previous() -> void:
+	var path := RECORD_DIR + "latest.json"
+	if not FileAccess.file_exists(path):
+		return
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var v: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not (v is Dictionary):
+		return
+	var d := v as Dictionary
+	var ev: Variant = d.get("events", [])
+	if not (ev is Array) or (ev as Array).is_empty():
+		return
+	session_id = str(d.get("session_id", ""))
+	if session_id == "":
+		session_id = Time.get_datetime_string_from_system(true, true).replace(":", "-").replace(" ", "_")
+	_events = (ev as Array).duplicate(true)
+	var meaningful := false
+	for e in _events:
+		var t := str(e.get("type", ""))
+		if t in ["course_stage_answered", "course_stage_revealed", "gouba_judgment",
+				"task_progress", "teaching_result_exported"]:
+			meaningful = true
+			break
+	if not meaningful:
+		_events.clear()
+		return
+	var sm: Variant = d.get("summary", {})
+	if sm is Dictionary:
+		var tk: Variant = (sm as Dictionary).get("tasks", {})
+		if tk is Dictionary:
+			_task_state = (tk as Dictionary).duplicate(true)
+	_has_previous = true
+
+func has_previous_session() -> bool:
+	return _has_previous
+
+func is_resumed() -> bool:
+	return _resumed
+
+func previous_course_done() -> int:
+	var done := {}
+	for e in _events:
+		var t := str(e.get("type", ""))
+		if t == "course_stage_answered":
+			done[str(e.get("payload", {}).get("stage", ""))] = true
+		elif t == "gouba_judgment":
+			done["N4_gouba"] = true
+	return done.size()
+
+func resume_session() -> void:
+	_resumed = true
+	log_event("session_resumed", {"events": _events.size()})
 
 func start_session() -> void:
 	session_id = Time.get_datetime_string_from_system(true, true).replace(":", "-").replace(" ", "_") \
 		+ "_" + str(Time.get_ticks_msec() % 10000)
 	_events.clear()
 	_task_state.clear()
+	_resumed = false
+	_has_previous = false
 	log_event("session_start", {"mode": "created"})
+
+## 明确重新开始：先把当前记录留在自己的文件里，再开新会话。
+func reset_session() -> void:
+	if session_id != "" and not _events.is_empty():
+		save()
+	_has_previous = false
+	start_session()
+	log_event("session_start", {"mode": "restarted"})
 
 func log_event(type: String, payload: Dictionary = {}) -> void:
 	var entry := {
@@ -136,8 +210,9 @@ func export_learning_result() -> String:
 		"answers": answers,
 		"discussion_questions": tf.get("stage3_discussion", {}).get("questions", []),
 		"rubric": tf.get("rubric", {}).get("items", []),
-		"perspective_walkthrough": build_perspective_walkthrough(),
-		"gouba_walkthrough": build_gouba_walkthrough(),
+"perspective_walkthrough": build_perspective_walkthrough(),
+			"gouba_walkthrough": build_gouba_walkthrough(),
+			"course_walkthrough": build_course_walkthrough(),
 		"integrity_note": "开放题仅记录回答原文与引用标记，系统不采用大模型自动判定思想认同程度；" +
 			"不虚构课堂使用规模与学习提升比例；未经正式课程部署证据不得作相关宣称。",
 		"summary": get_summary(),
@@ -238,6 +313,49 @@ func build_gouba_walkthrough() -> Dictionary:
 		"beats_viewed": beats.keys(),
 		"claims_viewed": claims.keys(),
 		"field_note": "V09/V10.1/V12 苟坝会议独立字段（追加式）；V05 四项成果定义与 V07 perspective_walkthrough 均保持不变",
+	}
+
+## ---------- 正式版课程主线走查（7 阶段） ----------
+## 逐阶段记录回答原文、引用编号与是否揭示；不自动判定观点对错。
+func build_course_walkthrough() -> Dictionary:
+	var answers := {}
+	var revealed := {}
+	var visited := {}
+	for e in _events:
+		var t := str(e.get("type", ""))
+		var p: Dictionary = e.get("payload", {})
+		if t == "gouba_judgment":
+			answers["N4_gouba"] = {
+				"text": str(p.get("text", "")), "chars": str(p.get("text", "")).length(),
+				"refs_cited": [], "source": "meeting"}
+			visited["N4_gouba"] = true
+		elif t == "gouba_reveal":
+			revealed["N4_gouba"] = true
+		elif t == "course_stage_answered":
+			answers[str(p.get("stage", ""))] = {
+				"text": str(p.get("text", "")), "chars": int(p.get("chars", 0)),
+				"refs_cited": p.get("refs_cited", []), "source": "course_panel"}
+		elif t == "course_stage_revealed":
+			revealed[str(p.get("stage", ""))] = true
+		elif t == "course_stage_visited":
+			visited[str(p.get("stage", ""))] = true
+	var stages: Array = []
+	for sid in answers:
+		stages.append({
+			"stage": sid,
+			"answer": answers[sid].get("text", ""),
+			"chars": answers[sid].get("chars", 0),
+			"refs_cited": answers[sid].get("refs_cited", []),
+			"source": answers[sid].get("source", ""),
+			"revealed": revealed.has(sid),
+		})
+	return {
+		"answered_count": answers.size(),
+		"revealed_count": revealed.size(),
+		"visited_count": visited.size(),
+		"total_stages": 7,
+		"stages": stages,
+		"field_note": "课程主线为 7 阶段；回答只记录原文与引用编号，系统不判定观点对错，供教师复核。",
 	}
 
 ## 落盘为 JSON 文件；同时维护 latest.json 便于教师端直接读取

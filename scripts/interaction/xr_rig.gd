@@ -15,6 +15,8 @@ extends XROrigin3D
 signal terrain_rotate_requested(delta_yaw: float)
 signal terrain_scale_requested(factor: float)
 signal interact_requested(interactable: Interactable)
+signal ray_trigger(origin: Vector3, dir: Vector3)
+signal ray_hover(origin: Vector3, dir: Vector3)
 
 var camera: XRCamera3D
 var left_hand: XRController3D
@@ -26,6 +28,7 @@ var bounds := Rect2(Vector2(-6.6, -4.6), Vector2(13.2, 9.2))
 var _held: Dictionary = {}   # controller -> Node3D
 var _snap_cooldown := 0.0
 var _laser: MeshInstance3D
+var _hover_cd := 0.0
 
 func _ready() -> void:
 	camera = XRCamera3D.new()
@@ -65,6 +68,10 @@ func _process(delta: float) -> void:
 	if not enabled:
 		return
 	_snap_cooldown = maxf(0.0, _snap_cooldown - delta)
+	_hover_cd = maxf(0.0, _hover_cd - delta)
+	if _hover_cd <= 0.0:
+		_hover_cd = 0.06
+		ray_hover.emit(right_hand.global_position, -right_hand.global_transform.basis.z)
 	_locomotion(delta)
 	_snap_turn()
 	_thumbstick_terrain()
@@ -150,6 +157,7 @@ func _release(hand: XRController3D) -> void:
 func _trigger_interact(hand: XRController3D) -> void:
 	var origin := hand.global_position
 	var dir := -hand.global_transform.basis.z
+	ray_trigger.emit(origin, dir)
 	var it := _laser_raycast(origin, dir)
 	if it != null:
 		interact_requested.emit(it)

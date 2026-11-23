@@ -30,6 +30,7 @@ var xr: XRRig
 var interact_sys: InteractionSystem
 
 var is_xr := false
+var course_mode := false
 var ui_blocked := false
 var _boot_done := false
 var _was_locked := false
@@ -303,6 +304,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		viewer.rotate_model(event.relative.x * 0.006)
 		_log_terrain_once()
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if course_mode and event.physical_keycode in [KEY_F, KEY_T, KEY_R, KEY_B, KEY_C]:
+			hud.flash("主线任务在课程面板中完成：按 Tab 选择阶段、读史料、写解释。", 3.2)
+			return
 		match event.physical_keycode:
 			KEY_ESCAPE:
 				_handle_escape()
@@ -441,6 +445,10 @@ func _log_terrain_once() -> void:
 	LearningRecord.log_event("terrain_manipulated", {})
 
 func _on_unfold_finished() -> void:
+	if course_mode:
+		hud.set_objective("观察桌 B 山河：拖动旋转、滚轮缩放，然后按 Tab 回到课程记录你的解释")
+		hud.flash("山河已展开。\n这是教学示意地形，不是1935年精确地貌复原；真实高程未被修改。", 4.0)
+		return
 	hud.set_objective("任务B：点击渡口标记定位（二郎滩·太平渡·九溪口·林滩），按 B 提交“渡口+史料依据”；任务A 按 R，任务C 按 C")
 	hud.flash("地图已展开为概略三维河谷地形。\n注意：这是教学示意模型，不是1935年精确地貌复原。", 4.0)
 
@@ -458,8 +466,9 @@ func _on_place_focused(_place_id: String) -> void:
 		cite = HistoryData.sources_citation(p.get("source_ids", []))
 	else:
 		cite = "来源：" + str(p.get("source", "未登记"))
-	hud.flash("%s（教学点位）\n%s\n%s\n按 B 提交此地点作为任务B的定位结果。" % [
-		str(p.get("name", p.get("historical_name", ""))), note, cite], 5.5)
+	var tail := "" if course_mode else "\n按 B 提交此地点作为任务B的定位结果。"
+	hud.flash("%s（教学点位）\n%s\n%s%s" % [
+		str(p.get("name", p.get("historical_name", ""))), note, cite, tail], 5.5)
 
 func _on_evidence_answered(item_id: String, correct: bool) -> void:
 	LearningRecord.log_event("evidence_answer", {"item": item_id, "correct": correct})
@@ -490,6 +499,9 @@ func _on_record_event(entry: Dictionary) -> void:
 			hud.set_task_done(2)
 		"terrain_manipulated":
 			hud.set_task_done(3)
+			_mark_board_dirty()
+		"course_stage_answered", "course_stage_revealed", "gouba_judgment", "gouba_reveal", "v17_teacher_state":
+			_mark_board_dirty()
 		"task_completed":
 			match str(entry.get("payload", {}).get("task", "")):
 				"task_a": hud.set_task_done(4)

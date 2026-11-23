@@ -1,9 +1,9 @@
 class_name ResultBoard
 extends WallBoard
-## ResultBoard —— 学习结果区域
+## ResultBoard —— 学习记录墙板（正式版课程主线）
 ##
-## 展示本会话学习记录摘要：任务完成度、操作计数、最近操作。
-## 数据来自 LearningRecord autoload，可追溯、可导出。
+## 展示 7 阶段进度、苟坝判断、最近操作与导出提示。
+## 数据全部来自 LearningRecord，不另存进度；可追溯、可导出。
 
 var _host: Node
 
@@ -23,84 +23,82 @@ func render_content(root: Control) -> void:
 	var w := root.size.x
 	var h := root.size.y
 	var bg := ColorRect.new()
-	bg.color = Color(0.16, 0.19, 0.20)
+	bg.color = Color(0.13, 0.15, 0.155)
 	bg.size = Vector2(w, h)
 	root.add_child(bg)
 
-	var x := 26.0
-	var width := w - 52.0
-	var y := 20.0
+	var x := 24.0
+	var width := w - 48.0
+	var y := 16.0
 	var s := LearningRecord.get_summary()
+	var cw: Dictionary = LearningRecord.build_course_walkthrough()
+	y = add_line(root, "学习记录 · 四渡赤水课程主线", x, y, width, 24, Color(0.93, 0.88, 0.74))
+	y = add_line(root, "会话 %s ｜ 已记录 %d 项操作 ｜ 本机记录，不含个人信息" % [
+		str(s.get("session_id", "-")), int(s.get("event_count", 0))],
+		x, y + 2, width, 13, Color(0.62, 0.64, 0.60))
 
-	y = add_line(root, "学习结果区域（本会话）", x, y, width, 26, Color(0.90, 0.86, 0.74))
-	y = add_line(root, "会话 %s ｜ 已记录操作 %d 项" % [s.get("session_id", "-"), s.get("event_count", 0)],
-		x, y + 4, width, 15, Color(0.62, 0.64, 0.60))
-
-	# 四项可检查学习成果（阶段4 学习评价）
-	var tc: Dictionary = LearningRecord.build_teaching_checks()
-	var checks: Dictionary = tc.get("checks", {})
-	var labels: Array = HistoryData.teaching_flow.get("evaluation_checks", {}).get("checks", [])
-	var tasks: Dictionary = s.get("tasks", {})
-	var ev_total := int(tasks.get("evidence", {}).get("total", 0))
-	var ev_correct := int(tasks.get("evidence", {}).get("correct", 0))
-	var rv_total := int(tasks.get("review", {}).get("total", 0))
-	var rv_correct := int(tasks.get("review", {}).get("correct", 0))
-	var details: Dictionary = tc.get("details", {})
-	var sub_line := {
-		"plan_vs_execution": "任务A 判别+纠正 正确 %d/%d" % [rv_correct, rv_total],
-		"cite_correct_source": "证据分类 %d/%d；任务B末次提交 %s" % [ev_correct, ev_total,
-			"正确" if bool(checks.get("cite_correct_source", false)) else "待核"],
-		"terrain_place_match": "任务B 提交 %d 次" % int(details.get("locate_submissions", 0)),
-		"evidence_based_explanation": "任务C %d 字%s" % [int(details.get("essay_chars", 0)),
-			"（含编号引用）" if bool(details.get("essay_cites_sources", false)) else ""],
-	}
+	var answered := int(cw.get("answered_count", 0))
+	var revealed := int(cw.get("revealed_count", 0))
 	y += 8
-	y = add_line(root, "可检查学习成果（阶段4 · 供教师核查）", x, y, width, 17, Color(0.90, 0.86, 0.74))
-	for c in labels:
-		var cid := str(c.get("id", ""))
-		var done: bool = bool(checks.get(cid, false))
-		y = add_line(root, "◆ %s：%s ｜ %s" % [str(c.get("label", cid)),
-			"已达成" if done else "未达成", str(sub_line.get(cid, ""))],
-			x, y, width, 15, Color(0.75, 0.78, 0.55) if done else Color(0.62, 0.64, 0.60))
+	y = add_line(root, "主线进度：已回答 %d / 7 ｜ 已揭示 %d / 7" % [answered, revealed],
+		x, y, width, 18, Color(0.85, 0.78, 0.56))
+	var stages: Array = cw.get("stages", [])
+	var by_stage := {}
+	for st in stages:
+		by_stage[str((st as Dictionary).get("stage", ""))] = st as Dictionary
+	var names := [
+		["N1_zunyi", "1 遵义会议"], ["N2_tucheng", "2 土城/一渡"], ["N3_zhaxi", "3 扎西/二渡"],
+		["N4_gouba", "4 苟坝会议"], ["N5_lubanchang", "5 鲁班场"], ["N6_sandu", "6 三渡"],
+		["N7_sidu", "7 四渡/复盘"],
+	]
+	var line := ""
+	for pair in names:
+		var sid := str(pair[0])
+		var st: Dictionary = by_stage.get(sid, {})
+		var mark := "○"
+		if not st.is_empty():
+			mark = "✓" if bool(st.get("revealed", false)) else "●"
+		line += "%s %s   " % [mark, str(pair[1])]
+	y = add_line(root, line, x, y + 2, width, 13, Color(0.70, 0.74, 0.66))
 
-	var by_type: Dictionary = s.get("events_by_type", {})
-	var step1: bool = int(by_type.get("read_archive", 0)) > 0
-	var step2: bool = int(by_type.get("map_unfold_completed", 0)) > 0
-	var step3: bool = int(by_type.get("locate_place", 0)) > 0
-	y = add_line(root, "◆ 实践步骤：档案 %s ｜ 地形 %s ｜ 定位 %s ｜ 导入 %s" % [
-		"✓" if step1 else "—", "✓" if step2 else "—", "✓" if step3 else "—",
-		"✓" if int(by_type.get("teaching_intro_viewed", 0)) > 0 else "—"],
-		x, y, width, 15, Color(0.62, 0.64, 0.60))
+	var judgment := ""
+	var jseq: Array = LearningRecord.build_gouba_walkthrough().get("judgment_sequence", [])
+	if not jseq.is_empty():
+		var last: Dictionary = jseq[jseq.size() - 1]
+		var stance := str(last.get("stance", ""))
+		var sn: String = str({"support": "支持进攻", "oppose": "反对进攻", "insufficient": "信息不足"}.get(stance, stance))
+		judgment = "已记录（%s）：%s" % [sn, str(last.get("text", "")).substr(0, 34)]
+	else:
+		judgment = "尚未提交；进入苟坝会议完成判断"
+	y += 4
+	y = add_line(root, "苟坝判断：" + judgment, x, y, width, 13,
+		Color(0.78, 0.82, 0.58) if not jseq.is_empty() else Color(0.66, 0.66, 0.58))
 
-	# 最近操作
-	y += 6
-	y = add_line(root, "最近操作：", x, y, width, 15, Color(0.90, 0.86, 0.74))
+	y += 4
+	y = add_line(root, "最近操作：", x, y, width, 14, Color(0.90, 0.86, 0.74))
 	var events := LearningRecord.get_events()
 	var n := 0
 	for i in range(events.size() - 1, -1, -1):
 		if n >= 4:
 			break
 		var e: Dictionary = events[i]
-		var payload: Dictionary = e.get("payload", {})
+		var t := str(e.get("type", ""))
+		var p: Dictionary = e.get("payload", {})
 		var brief := ""
-		match str(e.get("type", "")):
-			"read_archive": brief = "阅读档案 " + str(payload.get("title", ""))
-			"map_unfold_started": brief = "开始展开地图"
-			"map_unfold_completed": brief = "地图展开完成"
-			"locate_place": brief = "定位地点 " + str(payload.get("name", ""))
-			"evidence_answer": brief = "证据作答 %s（%s）" % [str(payload.get("item", "")), "正确" if payload.get("correct", false) else "需复核"]
-			"review_answer": brief = "复盘作答 %s（%s）" % [str(payload.get("item", "")), "正确" if payload.get("correct", false) else "需复核"]
-			"review_completed": brief = "任务A完成（判别+纠正）"
-			"review_correction": brief = "任务A纠正 %s（%s）" % [str(payload.get("item", "")), "正确" if payload.get("correct", false) else "需复核"]
-			"locate_submit": brief = "任务B提交 %s（%s）" % [str(payload.get("place_name", payload.get("error_type", "未定位"))), "依据成立" if payload.get("correct", false) else "记为错误类型"]
-			"essay_submitted": brief = "任务C提交作答（%d 字）" % int(payload.get("chars", 0))
-			"teaching_intro_viewed": brief = "查看教学导入"
-			"teaching_result_exported": brief = "导出学习结果"
-			"task_completed": brief = "任务完成 " + str(payload.get("task", ""))
-			"session_start": brief = "进入档案研究室"
-			_: brief = str(e.get("type", ""))
-		y = add_line(root, "· %s" % brief, x + 14, y, width - 14, 13, Color(0.55, 0.58, 0.55))
+		match t:
+			"course_stage_visited": brief = "查看阶段 " + str(p.get("stage", ""))
+			"course_stage_answered": brief = "回答阶段 %s（%d 字）" % [str(p.get("stage", "")), int(p.get("chars", 0))]
+			"course_stage_revealed": brief = "揭示阶段 " + str(p.get("stage", ""))
+			"gouba_judgment": brief = "提交苟坝判断（%s）" % str(p.get("stance", ""))
+			"gouba_reveal": brief = "揭示 3/11 之后"
+			"map_unfold_completed": brief = "山河展开完成"
+			"terrain_manipulated": brief = "旋转/缩放地形"
+			"v17_teacher_state": brief = "教师发布：" + str(p.get("chapter", ""))
+			"teaching_result_exported": brief = "导出学习记录"
+			"session_start": brief = "进入历史研究室"
+			_: brief = t
+		y = add_line(root, "· " + brief, x + 12, y, width - 12, 12, Color(0.56, 0.60, 0.55))
 		n += 1
 
-	add_line(root, "按 O 导出教学结果包（teaching_result_latest.json）；原始记录见 latest.json",
-		x, h - 34, width, 12, Color(0.42, 0.45, 0.42))
+	add_line(root, "按 Tab 打开课程面板可继续与导出；原始记录见 learning_records/latest.json",
+		x, h - 30, width, 11, Color(0.44, 0.47, 0.43))

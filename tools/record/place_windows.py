@@ -58,6 +58,7 @@ def main():
     ap.add_argument("--right-x", type=int, default=1536)
     ap.add_argument("--right-w", type=int, default=1536)
     ap.add_argument("--height", type=int, default=1800)
+    ap.add_argument("--left-h", type=int, default=None)
     args = ap.parse_args()
 
     subprocess.run([
@@ -70,8 +71,8 @@ def main():
     if found["godot"]:
         h = found["godot"]
         user32.ShowWindow(h, SW_RESTORE)
-        user32.SetWindowPos(h, HWND_TOP, 0, 0, args.left_w, args.height, SWP_SHOWWINDOW)
-        print("Godot: %dx%d at 0,0" % (args.left_w, args.height))
+        user32.SetWindowPos(h, HWND_TOP, 0, 0, args.left_w, args.left_h or args.height, SWP_SHOWWINDOW)
+        print("Godot: %dx%d at 0,0" % (args.left_w, args.left_h or args.height))
     else:
         print("Godot window not found; titles:")
         for t in titles[:12]:

@@ -38,6 +38,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const P_LOC = path.join(ROOT, "data", "prototype", "locations_v09.json");
 const P_OPS = path.join(ROOT, "data", "prototype", "ops_v09.json");
 const P_NODES = path.join(ROOT, "data", "experience", "timeline_nodes.json");
+const P_SOURCES = path.join(ROOT, "data", "history", "sources.json");
 const P_VIEW = path.join(ROOT, "data", "experience", "map_view.json");
 const P_RIVER = path.join(ROOT, "data", "terrain_real", "chishui_river_layer.json");
 const P_BATTLE = path.join(ROOT, "data", "prototype", "battle_map_v08.json");
@@ -51,6 +52,8 @@ const locRoot = JSON.parse(fs.readFileSync(P_LOC, "utf8"));
 const locations = locRoot.locations || [];
 const ops = JSON.parse(fs.readFileSync(P_OPS, "utf8"));
 const nodes = JSON.parse(fs.readFileSync(P_NODES, "utf8")).nodes || [];
+let sources = [];
+try { sources = JSON.parse(fs.readFileSync(P_SOURCES, "utf8")).sources || []; } catch (e) { /* 来源表可选 */ }
 const mapView = JSON.parse(fs.readFileSync(P_VIEW, "utf8"));
 let riverRoot = { segments: [] };
 try { riverRoot = JSON.parse(fs.readFileSync(P_RIVER, "utf8")); } catch (e) { /* 河道层可选 */ }
@@ -178,6 +181,7 @@ const server = http.createServer((req, res) => {
       actions: ops.actions || [],
       routes: ops.schematic_routes || [],
       nodes,
+      sources,
       node_times: nodeTimes,
       rivers: riverRoot.segments || [],
       campaign,
