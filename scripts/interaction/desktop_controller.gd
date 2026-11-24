@@ -44,6 +44,24 @@ func aim_at(target: Vector3, duration := 0.9) -> void:
 		_pitch = lerpf(p0, want_pitch, t)
 		camera.rotation.x = _pitch, 0.0, 1.0, duration)
 
+## 课程引导：移动到桌边并看向沙盘，让展开后的地形成为画面中心。
+func focus_at(target_pos: Vector3, look_target: Vector3, duration := 1.1) -> void:
+	var d := look_target - target_pos
+	if d.length() < 0.01:
+		return
+	var want_yaw := atan2(-d.x, -d.z)
+	var want_pitch := atan2(d.y, Vector2(d.x, d.z).length())
+	var y0 := rotation.y
+	var p0 := _pitch
+	var b0 := position
+	var dyaw := wrapf(want_yaw - y0, -PI, PI)
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		position = b0.lerp(target_pos, t)
+		rotation.y = y0 + dyaw * t
+		_pitch = lerpf(p0, want_pitch, t)
+		camera.rotation.x = _pitch, 0.0, 1.0, duration)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return

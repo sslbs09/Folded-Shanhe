@@ -123,6 +123,41 @@ func is_task_completed(task_id: String) -> bool:
 func get_events() -> Array:
 	return _events.duplicate()
 
+func stage_step_done(stage: String, step: String) -> bool:
+	for e in _events:
+		if str(e.get("type", "")) == "stage_step":
+			var p: Dictionary = e.get("payload", {})
+			if str(p.get("stage", "")) == stage and str(p.get("step", "")) == step:
+				return true
+	return false
+
+func log_stage_step(stage: String, step: String) -> void:
+	if stage == "" or step == "" or stage_step_done(stage, step):
+		return
+	log_event("stage_step", {"stage": stage, "step": step})
+
+func stage_answer(stage: String) -> Dictionary:
+	for i in range(_events.size() - 1, -1, -1):
+		var e: Dictionary = _events[i]
+		var t := str(e.get("type", ""))
+		var p: Dictionary = e.get("payload", {})
+		if t == "stage_workspace_answer" and str(p.get("stage", "")) == stage:
+			return p
+		if stage == "N4_gouba" and t == "gouba_judgment":
+			return {"stage": stage, "text": str(p.get("text", "")), "refs": [],
+				"place": "dagu_xinchang", "source": "meeting"}
+	return {}
+
+func stage_revealed(stage: String) -> bool:
+	for e in _events:
+		var t := str(e.get("type", ""))
+		var p: Dictionary = e.get("payload", {})
+		if t == "course_stage_revealed" and str(p.get("stage", "")) == stage:
+			return true
+		if stage == "N4_gouba" and t == "gouba_reveal":
+			return true
+	return false
+
 func get_event_count() -> int:
 	return _events.size()
 

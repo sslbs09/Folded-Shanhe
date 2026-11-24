@@ -56,6 +56,7 @@ var sandbox: TableSandbox
 var panel_speaker: SpatialPanel
 var panel_evidence: SpatialPanel
 var panel_control: SpatialPanel
+var speaker_light: OmniLight3D
 var cam: Camera3D
 var figures: Dictionary = {}
 
@@ -86,6 +87,7 @@ var ct_reason: LineEdit
 var ct_missing: LineEdit
 var ct_stance_buttons: Dictionary = {}
 var ct_reveal_btn: Button
+var ct_clear_btn: Button
 var ct_plan_btn: Button
 var node_row: HFlowContainer
 var node_buttons: Dictionary = {}
@@ -246,6 +248,15 @@ func _build_room() -> void:
 	fill2.position = Vector3(0, 2.2, -3.2)
 	fill2.shadow_enabled = false
 	add_child(fill2)
+	# 发言者焦点灯：随当前发言者移动，帮助学生在空间中定位“谁在说话”
+	speaker_light = OmniLight3D.new()
+	speaker_light.name = "SpeakerFocus"
+	speaker_light.light_color = Color(1.0, 0.88, 0.66)
+	speaker_light.light_energy = 1.35
+	speaker_light.omni_range = 1.8
+	speaker_light.shadow_enabled = false
+	speaker_light.visible = false
+	add_child(speaker_light)
 
 # ---------------------------------------------------------------- 沙盘
 
@@ -398,9 +409,9 @@ func _build_panels() -> void:
 	# A：左，人物与当前发言
 	panel_speaker = SpatialPanel.new()
 	panel_speaker.name = "PanelSpeaker"
-	panel_speaker.position = Vector3(-1.50, 1.40, -1.85)
+	panel_speaker.position = Vector3(-2.05, 1.42, -2.00)
 	add_child(panel_speaker)
-	var va := _panel_root(panel_speaker, Vector2i(760, 540), Vector2(1.05, 0.75), "与会人物 ｜ 当前发言")
+	var va := _panel_root(panel_speaker, Vector2i(760, 540), Vector2(0.86, 0.62), "与会人物 ｜ 当前发言")
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 14)
 	va.add_child(top)
@@ -429,9 +440,9 @@ func _build_panels() -> void:
 	# B：右，史料/观点/地点
 	panel_evidence = SpatialPanel.new()
 	panel_evidence.name = "PanelEvidence"
-	panel_evidence.position = Vector3(1.50, 1.44, -1.90)
+	panel_evidence.position = Vector3(2.05, 1.42, -2.00)
 	add_child(panel_evidence)
-	var vb := _panel_root(panel_evidence, Vector2i(720, 520), Vector2(0.90, 0.66), "史料与观点")
+	var vb := _panel_root(panel_evidence, Vector2i(720, 520), Vector2(0.78, 0.58), "史料与观点")
 	ev_title = _label("史料依据", 24, C_GOLD, true)
 	vb.add_child(ev_title)
 	ev_buttons = HFlowContainer.new()
@@ -476,34 +487,39 @@ func _build_panels() -> void:
 		b2.text = str(pair[0])
 		b2.toggle_mode = true
 		b2.button_group = group
-		b2.add_theme_font_size_override("font_size", 18)
-		b2.custom_minimum_size = Vector2(96, 30)
+		b2.add_theme_font_size_override("font_size", 19)
+		b2.custom_minimum_size = Vector2(112, 36)
 		var key := str(pair[1])
 		b2.pressed.connect(func() -> void: pending_stance = key)
 		ops.add_child(b2)
 		ct_stance_buttons[key] = b2
 	ct_judge_btn = _btn("提交判断", 18, _submit_judgment)
-	ct_judge_btn.custom_minimum_size = Vector2(92, 30)
+	ct_judge_btn.custom_minimum_size = Vector2(110, 36)
+	ct_judge_btn.add_theme_font_size_override("font_size", 19)
 	ops.add_child(ct_judge_btn)
 	ct_reveal_btn = _btn("揭示 3/11 之后", 18, _reveal)
-	ct_reveal_btn.custom_minimum_size = Vector2(130, 30)
+	ct_reveal_btn.custom_minimum_size = Vector2(150, 36)
+	ct_reveal_btn.add_theme_font_size_override("font_size", 19)
 	ct_reveal_btn.visible = false
 	ops.add_child(ct_reveal_btn)
 	ct_plan_btn = _btn("画推演线", 18, _toggle_plan)
 	ct_plan_btn.custom_minimum_size = Vector2(96, 30)
 	ops.add_child(ct_plan_btn)
-	ops.add_child(_btn("清除推演", 18, _clear_plan))
+	ct_clear_btn = _btn("清除推演", 18, _clear_plan)
+	ops.add_child(ct_clear_btn)
 	var jrow := HBoxContainer.new()
 	jrow.add_theme_constant_override("separation", 6)
 	vc.add_child(jrow)
 	ct_reason = LineEdit.new()
 	ct_reason.placeholder_text = "判断理由（可写 GX 编号）"
-	ct_reason.add_theme_font_size_override("font_size", 18)
+	ct_reason.add_theme_font_size_override("font_size", 19)
+	ct_reason.custom_minimum_size = Vector2(0, 34)
 	ct_reason.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jrow.add_child(ct_reason)
 	ct_missing = LineEdit.new()
 	ct_missing.placeholder_text = "还缺什么信息"
-	ct_missing.add_theme_font_size_override("font_size", 18)
+	ct_missing.add_theme_font_size_override("font_size", 19)
+	ct_missing.custom_minimum_size = Vector2(0, 34)
 	ct_missing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jrow.add_child(ct_missing)
 	ct_status = _label("", 15, C_MUTED, true)
@@ -531,7 +547,7 @@ func _attach_control_panel_to_camera() -> void:
 	if XRServer.primary_interface != null or cam == null:
 		return
 	panel_control.reparent(cam, false)
-	panel_control.transform = Transform3D(Basis().scaled(Vector3(1.12, 1.12, 1.12)), Vector3(0.52, -0.36, -0.88))
+	panel_control.transform = Transform3D(Basis().scaled(Vector3(1.20, 1.20, 1.20)), Vector3(0.70, -0.46, -0.95))
 	panel_control.rotation = Vector3.ZERO
 
 # ---------------------------------------------------------------- 相机
@@ -573,6 +589,11 @@ func set_beat(i: int, log_view: bool) -> void:
 	ct_missing.editable = is_j
 	for k in ct_stance_buttons:
 		(ct_stance_buttons[k] as Button).disabled = not is_j
+	node_row.visible = not is_j
+	if ct_plan_btn != null:
+		ct_plan_btn.visible = not is_j
+	if ct_clear_btn != null:
+		ct_clear_btn.visible = not is_j
 	if not is_j:
 		ct_status.text = "本拍为阅读/观察；B5、B9 可提交判断。"
 	_log_view(b)
@@ -621,6 +642,26 @@ func _update_speaker(b: Dictionary) -> void:
 			var btn := _btn("◇ " + _display_name(lid, name), 17, func() -> void: _on_sandbox_location(lid, false))
 			btn.custom_minimum_size = Vector2(0, 30)
 			sp_chips.add_child(btn)
+	_update_speaker_focus(pid)
+
+func _update_speaker_focus(pid: String) -> void:
+	var alive := false
+	for fid in figures:
+		var fig := figures[fid] as Node3D
+		if fig == null or not fig.visible:
+			continue
+		var is_on: bool = str(fid) == pid
+		FigureV10.set_speaking(fig, is_on)
+		if is_on:
+			alive = true
+			if cam != null:
+				FigureV10.gaze_at(fig, cam.global_position)
+			if speaker_light != null:
+				speaker_light.global_position = fig.global_position + Vector3(0, 1.55, 0.18)
+		else:
+			FigureV10.gaze_at(fig, Vector3(0, 0.95, HALL_CENTER_Z))
+	if speaker_light != null:
+		speaker_light.visible = alive
 
 func _beat_text(b: Dictionary) -> String:
 	var t := str(b.get("title", "")) + " " + str(b.get("question", "")) + " " + str(b.get("note", ""))

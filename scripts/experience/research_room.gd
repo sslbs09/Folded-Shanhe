@@ -19,6 +19,8 @@ var meeting: Node3D
 var ui: CanvasLayer
 var course: CanvasLayer
 var course_panel: Node
+var stage_layer: CanvasLayer
+var stage_task: Node
 var start: CanvasLayer
 var xr_board: Node3D
 var started := false
@@ -27,6 +29,7 @@ var banner: Label
 var conn_label: Label
 var note_label: Label
 var course_btn: Button
+var task_btn: Button
 var meeting_active := false
 var current_state: Dictionary = {}
 var pending_focus := ""
@@ -55,21 +58,23 @@ func _ready() -> void:
 	print("[V17] viewport=", get_viewport().get_visible_rect().size, " window=", DisplayServer.window_get_size())
 	if study.get("desktop") != null:
 		var cam: Camera3D = study.get("desktop").camera
-		cam.fov = 82.0
-		cam.global_position = Vector3(-0.30, 1.95, 3.80)
-		cam.look_at(Vector3(-0.20, 0.95, -0.30), Vector3.UP)
+		cam.fov = 76.0
+		cam.global_position = Vector3(-0.25, 1.76, 3.30)
+		cam.look_at(Vector3(0.0, 0.90, -0.60), Vector3.UP)
 	var intro = study.get("intro")
 	if intro != null and intro.has_method("close") and bool(intro.call("is_open")):
 		intro.call("close")
 		study.set("ui_blocked", false)
 	_load_nodes()
 	_build_course()
+	_build_stage_task()
 	_build_xr()
 	_build_start()
+	LearningRecord.event_logged.connect(_on_learning_event)
 	var hud0 = study.get("hud")
 	if hud0 != null:
 		hud0.call("set_course_mode",
-			"WASD 移动 · 鼠标环视 ｜ E/左键 交互 ｜ Tab 课程主线 ｜ M 展开/折回山河 ｜ Esc 释放鼠标")
+			"WASD 移动 · 鼠标环视 ｜ E/左键 交互 ｜ K 阶段任务 ｜ Tab 课程目录 ｜ M 展开/折回山河 ｜ Esc 释放鼠标")
 		hud0.call("set_objective", "按 Tab 打开课程主线，从第一阶段开始")
 	TeachingSession.state_changed.connect(_on_state)
 	TeachingSession.connection_changed.connect(_on_conn)
@@ -94,6 +99,12 @@ func _ready() -> void:
 			return
 		if a == "--xrboardcheck":
 			_run_xrboardcheck()
+			return
+		if a == "--spacecheck":
+			_run_spacecheck()
+			return
+		if a == "--historycheck":
+			_run_historycheck()
 			return
 		if a.begins_with("--xrboardshot="):
 			_run_xrboardshot(a.get_slice("=", 1))
@@ -151,7 +162,7 @@ func _default_state() -> Dictionary:
 		"chapter_id": "N1_zunyi", "time_key": "1935-01", "time_sort": 8.0,
 		"focus_location": "zunyi_site", "map_scope": "event",
 		"map_mode": "paper_2d", "scene_mode": "research_room",
-		"layers": DEFAULT_LAYERS.duplicate(), "revision": 0,
+		"layers": ["terrain"], "revision": 0,
 	}
 
 func _load_nodes() -> void:
@@ -193,6 +204,74 @@ func _build_start() -> void:
 		study.get("desktop").enabled = false
 	study.set("ui_blocked", true)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+func _build_stage_task() -> void:
+	stage_layer = CanvasLayer.new()
+	stage_layer.name = "StageTaskLayer"
+	stage_layer.layer = 28
+	add_child(stage_layer)
+	var panel = load("res://scripts/experience/stage_task_panel.gd").new()
+	stage_layer.add_child(panel)
+	stage_task = panel
+	panel.setup(course_nodes)
+	panel.closed.connect(_on_stage_task_closed)
+	panel.map_requested.connect(_on_stage_task_map)
+	panel.meeting_requested.connect(_on_stage_task_meeting)
+	_build_task_card()
+
+func _build_task_card() -> void:
+	var card := Node3D.new()
+	card.name = "StageTaskCard"
+	card.position = Vector3(-2.80, 0.795, 0.98)
+	add_child(card)
+	var paper := _box_at(card, Vector3(0.55, 0.012, 0.38), Vector3.ZERO,
+		_flat_mat(Color(0.91, 0.88, 0.79), 0.9))
+	var clip := _box_at(card, Vector3(0.14, 0.02, 0.05), Vector3(0, 0.018, -0.16),
+		_flat_mat(Color(0.55, 0.44, 0.24), 0.35, 0.6))
+	var back := _box_at(card, Vector3(0.52, 0.30, 0.012), Vector3(0, 0.15, -0.12),
+		_flat_mat(Color(0.91, 0.88, 0.79), 0.9))
+	back.rotation.x = deg_to_rad(-18.0)
+	var tag := Label3D.new()
+	tag.text = "阶段任务卡
+按 K / E"
+	if Fonts.get_font() != null:
+		tag.font = Fonts.get_font()
+	tag.font_size = 40
+	tag.pixel_size = 0.0019
+	tag.modulate = Color(0.20, 0.16, 0.12)
+	tag.position = Vector3(0, 0.18, -0.10)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	card.add_child(tag)
+	var area := CallbackInteractable.new()
+	area.display_name = "阶段任务卡"
+	area.prompt = "打开本阶段任务"
+	area.collision_layer = 2
+	area.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.58, 0.34, 0.34)
+	cs.shape = shape
+	cs.position = Vector3(0, 0.16, -0.02)
+	area.add_child(cs)
+	area.on_call = func(_a: Node) -> void: _toggle_stage_task()
+	card.add_child(area)
+
+func _box_at(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+func _flat_mat(color: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = rough
+	m.metallic = metal
+	return m
 
 func _build_xr() -> void:
 	if not bool(study.get("is_xr")):
@@ -341,13 +420,21 @@ func _on_started(resumed: bool) -> void:
 	study.set("ui_blocked", false)
 	if study.get("desktop") != null:
 		study.get("desktop").enabled = true
-	_open_course()
+	_update_objective()
+	var hud0 = study.get("hud")
+	if hud0 != null:
+		hud0.call("flash", "当前阶段：遵义会议。
+先去桌 A 打开“阶段任务卡”（K 或 E），或按 M 展开山河。", 5.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed \
 			and not (event as InputEventKey).echo:
-		if (event as InputEventKey).keycode == KEY_TAB and not meeting_active:
+		var kk := (event as InputEventKey).keycode
+		if kk == KEY_TAB and not meeting_active:
 			_toggle_course()
+			get_viewport().set_input_as_handled()
+		elif kk == KEY_K and not meeting_active:
+			_toggle_stage_task()
 			get_viewport().set_input_as_handled()
 
 func _build_ui() -> void:
@@ -372,15 +459,19 @@ func _build_ui() -> void:
 	_style_label(banner, 13, Color(0.86, 0.82, 0.72))
 	v.add_child(banner)
 	note_label = Label.new()
-	note_label.text = "底图：DEM 山体阴影"
-	_style_label(note_label, 11, Color(0.66, 0.62, 0.54))
+	note_label.text = "步骤：到桌 A 打开阶段任务卡"
+	_style_label(note_label, 12, Color(0.76, 0.72, 0.62))
 	v.add_child(note_label)
 	conn_label = Label.new()
-	conn_label.text = "教学服务：未连接（本地可用）"
-	_style_label(conn_label, 12, Color(0.66, 0.62, 0.54))
+	conn_label.text = "本地运行"
+	_style_label(conn_label, 11, Color(0.62, 0.60, 0.54))
 	v.add_child(conn_label)
-	course_btn = UITheme.button("打开课程主线（Tab）", _toggle_course, Color(0.72, 0.55, 0.24))
-	course_btn.custom_minimum_size = Vector2(214, 32)
+	task_btn = UITheme.button("阶段任务卡（K）", _toggle_stage_task, Color(0.62, 0.48, 0.22))
+	task_btn.custom_minimum_size = Vector2(196, 30)
+	task_btn.add_theme_font_size_override("font_size", 14)
+	v.add_child(task_btn)
+	course_btn = UITheme.button("课程目录（Tab）", _toggle_course, Color(0.55, 0.46, 0.30))
+	course_btn.custom_minimum_size = Vector2(196, 30)
 	course_btn.add_theme_font_size_override("font_size", 14)
 	v.add_child(course_btn)
 
@@ -402,8 +493,7 @@ func _style_label(c: Control, size: int, color: Color) -> void:
 func _on_conn(ok: bool) -> void:
 	if conn_label == null:
 		return
-	conn_label.text = "教学服务：%s ｜ %s" % [
-		"已连接" if ok else "未连接（本地可用）", TeachingSession.endpoint_label()]
+	conn_label.text = "教学服务：%s" % ("已连接" if ok else "本地运行（无教师服务）")
 	conn_label.add_theme_color_override("font_color",
 		Color(0.55, 0.78, 0.52) if ok else Color(0.66, 0.62, 0.54))
 
@@ -438,13 +528,19 @@ func _apply_state(s: Dictionary, from_teacher := true) -> void:
 		s["focus_location"] = focus
 		s["map_scope"] = scope
 		current_state = s.duplicate(true)
+	# 早期阶段（1—2月）不显示3月军事态势：只保留地形/河流/地点
+	for n in course_nodes:
+		var nd := n as Dictionary
+		if str(nd.get("id", "")) == chapter and str(nd.get("show_military", true)) == "false":
+			s = s.duplicate(true)
+			s["layers"] = ["terrain"]
+			current_state = s.duplicate(true)
+			break
 	pending_focus = focus
 	if banner != null:
-		banner.text = "%s ｜ %s ｜ %s ｜ 关注：%s ｜ 桌 %s ｜ %s" % [
-			"教师发布" if from_teacher else "当前阶段",
-			GeoData.node_title(chapter), tkey, GeoData.focus_name(focus),
-			"B：三维地形" if map_mode == "terrain_3d" else "A：二维地图",
-			"全局" if scope == "global" else "事件"]
+		banner.text = "阶段 ｜ %s（%s）｜ %s" % [
+			GeoData.node_title(chapter), tkey,
+			"桌 B 三维地形" if map_mode == "terrain_3d" else "桌 A 二维地图"]
 	print("[TEACH] state chapter=", chapter, " time=", tkey, " focus=", focus,
 		" scope=", scope, " map=", map_mode, " scene=", scene_mode, " teacher=", from_teacher)
 	LearningRecord.log_event("v17_teacher_state" if from_teacher else "v17_course_stage_applied", {
@@ -454,10 +550,6 @@ func _apply_state(s: Dictionary, from_teacher := true) -> void:
 	# 先更新桌 A/B，再决定是否进入会议：返回研究室时地形已就位
 	if _viewer != null and _viewer.has_method("apply_teaching_state"):
 		_viewer.call("apply_teaching_state", s)
-		if note_label != null:
-			note_label.text = "地形：" + str(_viewer.call("view_note"))
-			if gated_blocked:
-				note_label.text = "教师选择了后续章节：完成苟坝判断并揭示后开放；当前停留在苟坝阶段。"
 		_nudge_attention(map_mode)
 	if from_teacher and course_panel != null:
 		course_panel.call("set_current", chapter)
@@ -466,11 +558,16 @@ func _apply_state(s: Dictionary, from_teacher := true) -> void:
 		_enter_meeting(s)
 	elif meeting_active:
 		_exit_meeting()
+	_update_objective()
 	_report_status(true)
 
 func _enter_meeting(s: Dictionary) -> void:
 	if meeting_active:
 		return
+	if stage_task != null and bool(stage_task.get("visible")):
+		stage_task.call("close")
+	if course_panel != null and bool(course_panel.get("visible")):
+		course_panel.call("close")
 	# 先保存研究室相机，再实例化会议（会议 _ready 会把自己的相机设为 current）
 	_saved_cam = get_viewport().get_camera_3d()
 	if meeting == null:
@@ -509,6 +606,8 @@ func _enter_meeting(s: Dictionary) -> void:
 			mtk, GeoData.focus_name(focus)]
 	if course_btn != null:
 		course_btn.visible = false
+	if task_btn != null:
+		task_btn.visible = false
 	LearningRecord.log_event("v17_enter_meeting_from_study", {"focus": focus, "chapter": str(s.get("chapter_id", ""))})
 	_report_status(true)
 
@@ -559,6 +658,8 @@ func _exit_meeting() -> void:
 		study.get("hud").visible = true
 	if course_btn != null:
 		course_btn.visible = true
+	if task_btn != null:
+		task_btn.visible = true
 	if _saved_cam != null:
 		_saved_cam.make_current()
 	elif study.get("desktop") != null:
@@ -571,6 +672,39 @@ func _exit_meeting() -> void:
 	_report_status(true)
 
 # ---------------------------------------------------------------- 课程主线
+
+func _toggle_stage_task() -> void:
+	if stage_task == null or meeting_active:
+		return
+	if bool(stage_task.get("visible")):
+		stage_task.call("close")
+	else:
+		_open_stage_task()
+
+func _open_stage_task() -> void:
+	if stage_task == null or meeting_active:
+		return
+	if course_panel != null and bool(course_panel.get("visible")):
+		course_panel.call("close")
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = false
+	study.set("ui_blocked", true)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	stage_task.call("open", str(course_panel.get("current_id")))
+
+func _on_stage_task_closed() -> void:
+	study.set("ui_blocked", false)
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = true
+	_update_objective()
+
+func _on_stage_task_map(sid: String, mode: String) -> void:
+	stage_task.call("close")
+	_apply_course_state(sid, mode)
+
+func _on_stage_task_meeting(sid: String) -> void:
+	stage_task.call("close")
+	_on_course_meeting(sid)
 
 func _toggle_course() -> void:
 	if course_panel == null or not started:
@@ -639,8 +773,11 @@ func _apply_course_state(sid: String, mode: String) -> void:
 	s["map_scope"] = "event"
 	s["map_mode"] = mode
 	s["scene_mode"] = "research_room"
-	if not s.has("layers"):
-		s["layers"] = DEFAULT_LAYERS.duplicate()
+	s["layers"] = ["terrain"] if str(node.get("show_military", true)) == "false" else DEFAULT_LAYERS.duplicate()
+	if mode == "terrain_3d" and str(current_state.get("map_mode", "paper_2d")) != "terrain_3d":
+		var hud0 = study.get("hud")
+		if hud0 != null:
+			hud0.call("flash", "桌 A 的纸图正在飞向桌 B——展开山河。", 3.2)
 	_apply_state(s, false)
 
 func _nudge_attention(map_mode: String) -> void:
@@ -655,7 +792,42 @@ func _nudge_attention(map_mode: String) -> void:
 	var anchor = room.get("terrain_anchor") if map_mode == "terrain_3d" else room.get("desk_anchor")
 	if anchor == null:
 		return
-	desk.call("aim_at", anchor.global_position, 1.0)
+	if map_mode == "terrain_3d":
+		desk.call("focus_at", Vector3(0.55, 0.0, 3.10),
+			anchor.global_position + Vector3(0, -0.24, 0.02), 1.15)
+	else:
+		desk.call("aim_at", anchor.global_position, 1.0)
+
+func _on_learning_event(entry: Dictionary) -> void:
+	var t := str(entry.get("type", ""))
+	if t == "map_unfold_completed" and not meeting_active:
+		_log_stage_step("unfold")
+	elif t == "locate_place" and not meeting_active and course_panel != null:
+		var p: Dictionary = entry.get("payload", {})
+		var sid := str(course_panel.get("current_id"))
+		var node := {}
+		for n in course_nodes:
+			if str((n as Dictionary).get("id", "")) == sid:
+				node = n as Dictionary
+				break
+		var task: Dictionary = node.get("space_task", {})
+		if str(p.get("place", "")) == str(task.get("target_place", "")):
+			_log_stage_step("place")
+	elif t in ["stage_workspace_answer", "course_stage_revealed", "gouba_judgment", "gouba_reveal"]:
+		_update_objective()
+		if stage_task != null and bool(stage_task.get("visible")):
+			stage_task.call("refresh_steps")
+
+func _log_stage_step(step: String) -> void:
+	if course_panel == null:
+		return
+	var sid := str(course_panel.get("current_id"))
+	if sid == "":
+		return
+	LearningRecord.log_stage_step(sid, step)
+	_update_objective()
+	if stage_task != null and bool(stage_task.get("visible")):
+		stage_task.call("refresh_steps")
 
 func _update_objective() -> void:
 	var hud0 = study.get("hud")
@@ -669,15 +841,46 @@ func _update_objective() -> void:
 			break
 	if node.is_empty():
 		return
-	var done := int(course_panel.call("completed_count"))
-	var total := course_nodes.size()
-	var next_txt := "写入本阶段解释并揭示历史后来"
-	if str(node.get("mode", "")) == "meeting":
-		next_txt = "进入苟坝会议，提交判断与理由"
-	hud0.call("set_objective", "%d/%d · %s ｜ %s" % [
-		done, total, str(node.get("title", "")), next_txt])
-	if note_label != null:
-		note_label.text = "按 Tab 查看背景、史料与阶段问题；M 展开/折回山河"
+	var task: Dictionary = node.get("space_task", {})
+	var target := str(task.get("target_place", node.get("location_id", "")))
+	var target_name := GeoData.focus_name(target)
+	if target_name == "":
+		target_name = target
+	var is_meeting := bool(task.get("meeting", false))
+	var steps := [
+		["read", "到桌 A 打开阶段任务卡（K），读本阶段史料"],
+		["unfold", "按 M 把桌 A 纸图展开到桌 B"],
+		["place", "在桌 B 点击 %s 观察地形" % target_name],
+		["answer", "进入苟坝会议，听完观点后提交判断" if is_meeting else "按 K 选依据、选地点、写判断"],
+		["reveal", "按 K 揭示历史后来"],
+	]
+	var done := 0
+	var next_txt := ""
+	for pair in steps:
+		var step := str(pair[0])
+		var ok := LearningRecord.stage_step_done(sid, step)
+		if step == "answer" and not LearningRecord.stage_answer(sid).is_empty():
+			ok = true
+		if step == "reveal":
+			ok = LearningRecord.stage_revealed(sid)
+		if ok:
+			done += 1
+		elif next_txt == "":
+			next_txt = str(pair[1])
+	if next_txt == "":
+		next_txt = "本阶段已完成，可按 K 查看历史后来或进入下一阶段"
+	if meeting_active:
+		hud0.call("set_objective", "苟坝会议 ｜ 听完观点与史料，到 B5 表决提交判断")
+		if note_label != null:
+			note_label.text = "会议中：Esc 返回研究室；判断与史料保留"
+	else:
+		hud0.call("set_objective", "第%d阶段 %s ｜ 下一步：%s" % [
+			int(node.get("order", 0)), str(node.get("title", "")), next_txt])
+		if note_label != null:
+			note_label.text = "空间步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % done
+	if banner != null and not meeting_active:
+		banner.text = "阶段 %d/%d ｜ %s ｜ %s" % [int(node.get("order", 0)), course_nodes.size(),
+			str(node.get("title", "")), str(node.get("date_label", ""))]
 
 # ---------------------------------------------------------------- 学生状态回传
 
@@ -997,6 +1200,95 @@ func _run_coursecheck() -> void:
 			fails.append(k)
 	print("[COURSECHECK] ", checks, " fails=", fails)
 	print("COURSECHECK_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+# ---------------------------------------------------------------- 历史门禁自检
+
+func _run_historycheck() -> void:
+	var checks := {}
+	var fails: Array = []
+	var f := FileAccess.open(NODES_JSON, FileAccess.READ)
+	var doc: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
+	var by := {}
+	if doc is Dictionary:
+		for n in (doc as Dictionary).get("nodes", []):
+			by[str((n as Dictionary).get("id", ""))] = n
+	var forbid := {
+		"N1_zunyi": ["四渡", "南渡乌江"],
+		"N2_tucheng": ["1月29日", "一渡赤水"],
+		"N3_zhaxi": ["2月11日", "2月18日", "二渡赤水"],
+		"N4_gouba": ["3月11日", "3月12日", "三人团", "取消进攻"],
+		"N5_lubanchang": ["3月16日", "茅台", "三渡赤水"],
+		"N6_sandu": ["3月21日", "四渡赤水"],
+	}
+	for sid in forbid:
+		var n: Dictionary = by.get(sid, {})
+		var pre := JSON.stringify({
+			"known": n.get("known", []),
+			"quotes": n.get("source_quotes", []),
+			"background": n.get("background", []),
+		})
+		var hit := []
+		for word in forbid[sid]:
+			if pre.find(str(word)) >= 0:
+				hit.append(word)
+		checks["gate_" + sid] = hit.is_empty()
+		if not hit.is_empty():
+			fails.append(sid + ":" + ",".join(hit))
+	checks["early_military_off"] = (not bool(by["N1_zunyi"].get("show_military", true))) 		and (not bool(by["N2_tucheng"].get("show_military", true))) 		and (not bool(by["N3_zhaxi"].get("show_military", true)))
+	checks["late_military_on"] = bool(by["N4_gouba"].get("show_military", false)) 		and bool(by["N5_lubanchang"].get("show_military", false))
+	checks["later_quotes_present"] = (by["N2_tucheng"].get("later_quotes", []) as Array).size() > 0
+	for k in checks:
+		if not bool(checks[k]):
+			fails.append(k)
+	print("[HISTORYCHECK] ", checks, " fails=", fails)
+	print("HISTORYCHECK_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+# ---------------------------------------------------------------- 空间学习路径自检
+
+func _run_spacecheck() -> void:
+	LearningRecord.reset_session()
+	await get_tree().process_frame
+	started = true
+	course_panel.call("set_current", "N1_zunyi")
+	stage_task.call("open", "N1_zunyi")
+	await get_tree().process_frame
+	var checks := {}
+	var fails: Array = []
+	checks["panel_open"] = bool(stage_task.get("visible"))
+	checks["steps5"] = (stage_task.get("_steps_box") as VBoxContainer).get_child_count() == 5
+	checks["evidence1"] = (stage_task.get("_checks") as Array).size() == 1
+	checks["place1"] = (stage_task.get("_place") as OptionButton).get_item_count() == 1
+	# 空间动作事件 → 步骤
+	LearningRecord.log_event("map_unfold_completed", {})
+	await get_tree().process_frame
+	checks["unfold_step"] = LearningRecord.stage_step_done("N1_zunyi", "unfold")
+	LearningRecord.log_event("locate_place", {"place": "zunyi_site", "name": "遵义"})
+	await get_tree().process_frame
+	checks["place_step"] = LearningRecord.stage_step_done("N1_zunyi", "place")
+	# 依据 + 地点 + 理由
+	var chk: CheckBox = (stage_task.get("_checks") as Array)[0]["check"]
+	chk.button_pressed = true
+	(stage_task.get("_reason") as TextEdit).text = "会议集中解决军事和组织问题，改变了此后的行军领导与原则。"
+	(stage_task.get("_place") as OptionButton).select(0)
+	stage_task.call("_on_submit")
+	await get_tree().process_frame
+	var ans := LearningRecord.stage_answer("N1_zunyi")
+	checks["answer"] = not ans.is_empty()
+	checks["refs_ok"] = bool(ans.get("refs_ok", false))
+	checks["place_ok"] = bool(ans.get("place_ok", false))
+	stage_task.call("_on_reveal")
+	await get_tree().process_frame
+	checks["revealed"] = LearningRecord.stage_revealed("N1_zunyi")
+	checks["later_visible"] = bool((stage_task.get("_later_box") as VBoxContainer).visible)
+	stage_task.call("close")
+	checks["closed"] = not bool(stage_task.get("visible"))
+	for k in checks:
+		if not bool(checks[k]):
+			fails.append(k)
+	print("[SPACECHECK] ", checks, " fails=", fails)
+	print("SPACECHECK_%s" % ("PASS" if fails.is_empty() else "FAIL"))
 	get_tree().quit(0 if fails.is_empty() else 1)
 
 # ---------------------------------------------------------------- XR 课程板自检（桌面模拟，非头显实测）

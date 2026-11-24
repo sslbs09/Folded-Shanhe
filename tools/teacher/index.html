@@ -513,7 +513,12 @@ function drawRivers(bbox) {
   ctx.restore();
 }
 
+function militaryAllowed() {
+  var n = node(preview.chapter_id);
+  return !n || n.show_military !== false;
+}
 function visibleRoutes() {
+  if (!militaryAllowed()) return [];
   var t = Number(preview.time_sort);
   var out = [];
   var rs = data.routes || [];
@@ -521,6 +526,7 @@ function visibleRoutes() {
   return out;
 }
 function visibleActions() {
+  if (!militaryAllowed()) return [];
   var t = Number(preview.time_sort);
   var out = [];
   var as = data.actions || [];
@@ -625,6 +631,7 @@ function drawActions(bbox) {
 }
 
 function drawBattles(bbox) {
+  if (!militaryAllowed()) return;
   if (!layerOn("battle_sites")) return;
   var t = Number(preview.time_sort);
   var sites = [];
@@ -806,7 +813,8 @@ function buildControls() {
       var t = nodeTime(n.id);
       setPreview({
         chapter_id: n.id, time_sort: t, time_key: timeKey(t),
-        focus_location: n.location_id, map_scope: "event"
+        focus_location: n.location_id, map_scope: "event",
+        layers: n.show_military === false ? ["terrain"] : preview.layers
       });
       autoFit = true;
       render();
@@ -919,7 +927,7 @@ function updateUI() {
   if (!preview) return;
   var n = node(preview.chapter_id);
   $("evTitle").textContent = n ? n.title : "—";
-  $("evMeta").textContent = n ? (n.date_label + " ｜ " + (n.mode === "meeting" ? "完整会议" : "历史主线")) : "—";
+  $("evMeta").textContent = n ? (n.date_label + " ｜ " + (n.mode === "meeting" ? "完整会议" : "历史主线") + (n.show_military === false ? " ｜ 地点定位（不显示3月态势）" : "")) : "—";
   $("evSummary").textContent = n ? (n.summary || "") : "";
   $("evQuestion").textContent = n && n.question ? ("本阶段问题：" + n.question) : "";
   $("evUnknown").textContent = n && n.unknown && n.unknown.length ? ("尚未知：" + n.unknown.join("；")) : "";
@@ -961,7 +969,11 @@ function updateUI() {
   $("mapState").textContent = (preview.map_mode === "terrain_3d" ? "桌 B：三维地形" : "桌 A：二维地图") +
     " ｜ " + (preview.scene_mode === "meeting" ? "苟坝会议中" : "研究室");
   var cbs = document.querySelectorAll("[data-layer]");
-  for (var k = 0; k < cbs.length; k++) cbs[k].checked = (preview.layers || []).indexOf(cbs[k].dataset.layer) >= 0;
+  for (var k = 0; k < cbs.length; k++) {
+    var early = n && n.show_military === false;
+    cbs[k].disabled = early;
+    cbs[k].checked = early ? false : (preview.layers || []).indexOf(cbs[k].dataset.layer) >= 0;
+  }
   var dirty = isDirty();
   var ps = $("pubState");
   ps.textContent = dirty ? "预览已修改，尚未发布（学生端仍为上一次状态）" : "当前预览与学生端一致";
