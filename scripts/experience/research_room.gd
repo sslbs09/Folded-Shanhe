@@ -43,6 +43,8 @@ var _last_status := ""
 var _focus_place := ""
 var _focus_started := 0.0
 var _focus_accum: Dictionary = {}
+var audio_bus: AudioBus
+var audio_label: Label
 
 func _ready() -> void:
 	process_priority = 1000
@@ -77,6 +79,7 @@ func _ready() -> void:
 	_build_xr()
 	_build_start()
 	LearningRecord.event_logged.connect(_on_learning_event)
+	_audio_setup()
 	var hud0 = study.get("hud")
 	if hud0 != null:
 		hud0.call("set_course_mode",
@@ -111,6 +114,18 @@ func _ready() -> void:
 			return
 		if a == "--historycheck":
 			_run_historycheck()
+			return
+		if a.begins_with("--audioexport="):
+			var out_path := a.get_slice("=", 1)
+			var d := out_path.get_base_dir()
+			if not DirAccess.dir_exists_absolute(d):
+				DirAccess.make_dir_recursive_absolute(d)
+			SynthBank.export_sample_wav(out_path)
+			print("AUDIO_SAMPLE_WRITTEN ", out_path)
+			get_tree().quit(0)
+			return
+		if a.begins_with("--audioshot="):
+			_run_audioshot(a.get_slice("=", 1))
 			return
 		if a.begins_with("--xrboardshot="):
 			_run_xrboardshot(a.get_slice("=", 1))
@@ -513,6 +528,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif kk == KEY_K and not meeting_active:
 			_toggle_stage_task()
 			get_viewport().set_input_as_handled()
+		elif kk == KEY_N and not meeting_active:
+			if audio_bus != null:
+				audio_bus.toggle()
+			get_viewport().set_input_as_handled()
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
@@ -543,6 +562,10 @@ func _build_ui() -> void:
 	conn_label.text = "本地运行"
 	_style_label(conn_label, 11, Color(0.62, 0.60, 0.54))
 	v.add_child(conn_label)
+	audio_label = Label.new()
+	audio_label.text = "音频：初始化…"
+	_style_label(audio_label, 11, Color(0.62, 0.60, 0.54))
+	v.add_child(audio_label)
 	task_btn = UITheme.button("阶段任务卡（K）", _toggle_stage_task, Color(0.62, 0.48, 0.22))
 	task_btn.custom_minimum_size = Vector2(196, 30)
 	task_btn.add_theme_font_size_override("font_size", 14)
@@ -800,6 +823,8 @@ func _on_stage_task_closed() -> void:
 func _on_stage_task_map(sid: String, mode: String) -> void:
 	stage_task.call("close")
 	_apply_course_state(sid, mode)
+	if audio_bus != null:
+		audio_bus.play_chime()
 
 func _on_stage_task_meeting(sid: String) -> void:
 	stage_task.call("close")
@@ -899,6 +924,11 @@ func _nudge_attention(map_mode: String) -> void:
 
 func _on_learning_event(entry: Dictionary) -> void:
 	var t := str(entry.get("type", ""))
+	if audio_bus != null:
+		if t == "map_unfold_completed":
+			audio_bus.play_map_grow()
+		elif t in ["course_stage_revealed", "stage_workspace_answer", "gouba_judgment", "gouba_reveal"]:
+			audio_bus.play_task_done()
 	if t == "map_unfold_completed" and not meeting_active:
 		_log_stage_step("unfold")
 	elif t == "locate_place" and not meeting_active and course_panel != null:
@@ -916,6 +946,45 @@ func _on_learning_event(entry: Dictionary) -> void:
 		_update_objective()
 		if stage_task != null and bool(stage_task.get("visible")):
 			stage_task.call("refresh_steps")
+
+func _audio_setup() -> void:
+	audio_bus = AudioBus.new()
+	audio_bus.name = "AudioBus"
+	add_child(audio_bus)
+	audio_bus.toggled.connect(_on_audio_toggled)
+	_refresh_audio_label()
+
+func _refresh_audio_label() -> void:
+	if audio_label == null:
+		return
+	audio_label.text = "音频：%s（N 切换）" % ["开" if (audio_bus != null and audio_bus.enabled) else "关"]
+
+func _on_audio_toggled(on: bool) -> void:
+	_refresh_audio_label()
+	var hud0 = study.get("hud") if study != null else null
+	if hud0 != null:
+		hud0.call("flash", "声音已%s" % ["开" if on else "关"], 1.4)
+
+
+func _run_audioshot(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		DirAccess.make_dir_recursive_absolute(dir)
+	await get_tree().create_timer(2.5).timeout
+	if audio_bus != null:
+		audio_bus.set_enabled(true)
+	_refresh_audio_label()
+	await get_tree().create_timer(0.3).timeout
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(dir.path_join("before.png"))
+	print("AUDIO_SHOT_BEFORE ", dir.path_join("before.png"))
+	if audio_bus != null:
+		audio_bus.set_enabled(false)
+	_refresh_audio_label()
+	await get_tree().create_timer(0.4).timeout
+	var img2 := get_viewport().get_texture().get_image()
+	img2.save_png(dir.path_join("after.png"))
+	print("AUDIO_SHOT_AFTER ", dir.path_join("after.png"))
+	get_tree().quit(0)
 
 func _log_stage_step(step: String) -> void:
 	if course_panel == null:
