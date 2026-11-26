@@ -44,3 +44,55 @@
 > "VR 交互流程已完成工程实现并经桌面调试模式验证；VR 实机测试因暂无头显设备尚未执行，XR 代码路径按 OpenXR 标准实现并预留实机验证清单。"
 
 不会出现"已通过 VR 实机验证"类表述。
+
+## 5. V19 补强（2026-11-26，feat/v19-xr）
+
+本机仍无头显/无运行时，以下为代码侧与桌面兜底验收，**实机仍未验证**。
+
+### 5.1 控制器 ↔ 桌面键位映射（此前缺返回/菜单/确认）
+
+| 控制器动作 | 桌面等价 | 作用 |
+| --- | --- | --- |
+| 扳机 trigger_click | E / 左键 | 射线选择·确认（Interactable） |
+| 侧键 grip_click | — | 抓取/放下档案卡 |
+| B/Y 键 by_button | Esc / R | 返回·取消·关面板（新增 `ui_back`） |
+| A/X 键 ax_button | E（第二确认） | 降低换手负担（新增 `ui_confirm`） |
+| 菜单键 menu_button | Tab / K | 开合课程主线板（新增 `ui_menu`） |
+| 左摇杆 | WASD | 行走（绕头显朝向） |
+| 右摇杆左右 | 鼠标 | 45° 快转（绕头显位置，不原地平移） |
+
+action map（`openxr_action_map.tres`）已含 by/ax/menu 三键与 Oculus/Pico4/通用绑定；
+`scripts/interaction/xr_rig.gd` 此前只处理 trigger/grip，现已接通上述三个信号。
+
+### 5.2 舒适度三件套（新增，世界空间、贴相机近平面、双眼均渲染）
+
+1. **快转黑场**：右摇杆 45° 快转瞬间闪黑 ~180ms（FADE_TIME 0.09s×2），打断视网膜流；
+2. **移动晕影**：行走时四周径向压暗到 strength≈0.45，静止松开（周边视觉静止防晕）；
+3. **地平线锁定**：setup_spawn 与快转只绕 Y 轴（`Basis(Vector3.UP, yaw)`），不引入横滚；
+   瞬移/切场景可由外部调 `fade_to_black()` / `release_fade()`。
+
+桌面镜像层（`scripts/xr/xr_room_fallback.gd`）用同款径向晕影代表「头显内边缘」。
+
+### 5.3 课程板可读性（实测，非目测）
+
+- 世界空间板 1.42×0.90 m，SubViewport 1100×700；正文 16px、标题 25px。
+- 站立阅读距离 1.4 m：正文角分辨率 ≈ 0.8°，**可读但偏下限**；近看 0.8 m：正文清晰（见 `deliver/xr/after/03_board_readability.png`）。
+- 对比：暖纸底 + 墨色正文，对比度充足；不反转（夜读不反白，避免眩光）。
+- **待接线（属课程 UI，不在本分支改）**：`scripts/experience/xr_course_board.gd`
+  第 216 行 `_add()` 正文 16px 建议在 XR 模式下提到 18–20px；板内已注明
+  「头显内文字输入待实机验证」。
+
+### 5.4 桌 B 垂直夸大（立体一致性）
+
+- 地形侧固定 V_EXAG=3.0（`scripts/terrain/terrain_generator.gd:14`）并写进图注
+  （「垂直夸大 ×3（已标注）」）。
+- XR 侧 `terrain_scale_requested` 调 `viewer.scale_model(factor)` 为**整体均匀缩放**，
+  X/Y/Z 同比 → 垂直/水平比不变，立体视觉下不改变夸大倍数；**禁止**为好看加 Z 向非均匀缩放。
+- 图注（Label3D/世界空间注记）随沙盘一起渲染，头显内可读，无需另造。
+
+### 5.5 桌面兜底截图（fallback）
+
+无头显时：`tools/xr_launch.ps1 -Mode fallback`，或
+`--xrfallbackshot=<dir>`（`scripts/xr/xr_room_fallback.gd`）。
+复用同一份 `xr_course_board.gd`（不复制课程内容），把板摆到世界讲台 + 叠晕影，自动截图。
+**这是桌面模拟头显视野，不是双眼立体渲染。**
