@@ -40,6 +40,9 @@ var _record_cam := false
 var _record_look := Vector3.ZERO
 var _status_timer := 0.0
 var _last_status := ""
+var _focus_place := ""
+var _focus_started := 0.0
+var _focus_accum: Dictionary = {}
 
 func _ready() -> void:
 	process_priority = 1000
@@ -54,6 +57,8 @@ func _ready() -> void:
 		await get_tree().process_frame
 		guard += 1
 	_viewer = study.get("viewer")
+	if _viewer != null and _viewer.has_signal("place_focused"):
+		_viewer.place_focused.connect(_on_place_focused)
 	study.set("course_mode", true)
 	print("[V17] viewport=", get_viewport().get_visible_rect().size, " window=", DisplayServer.window_get_size())
 	if study.get("desktop") != null:
@@ -164,6 +169,12 @@ func _default_state() -> Dictionary:
 		"map_mode": "paper_2d", "scene_mode": "research_room",
 		"layers": ["terrain"], "revision": 0,
 	}
+
+func _node_by_id(sid: String) -> Dictionary:
+	for n in course_nodes:
+		if str((n as Dictionary).get("id", "")) == sid:
+			return n as Dictionary
+	return {}
 
 func _load_nodes() -> void:
 	var f := FileAccess.open(NODES_JSON, FileAccess.READ)
@@ -423,8 +434,11 @@ func _on_started(resumed: bool) -> void:
 	_update_objective()
 	var hud0 = study.get("hud")
 	if hud0 != null:
-		hud0.call("flash", "当前阶段：遵义会议。
-先去桌 A 打开“阶段任务卡”（K 或 E），或按 M 展开山河。", 5.0)
+		var sid0 := str(course_panel.get("current_id")) if course_panel != null else "N1_zunyi"
+		var node0 := _node_by_id(sid0)
+		hud0.call("flash", "当前阶段：%s（%s）。
+先去桌 A 打开“阶段任务卡”（K 或 E），或按 M 展开山河。" % [
+			str(node0.get("title", sid0)), str(node0.get("date_label", ""))], 5.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed \
@@ -502,7 +516,7 @@ func _on_state(s: Dictionary) -> void:
 
 func _apply_state(s: Dictionary, from_teacher := true) -> void:
 	current_state = s.duplicate(true)
-	var chapter := str(s.get("chapter_id", "N4_gouba"))
+	var chapter := str(s.get("chapter_id", "N1_zunyi"))
 	var tkey := str(s.get("time_key", GeoData.time_key(float(s.get("time_sort", 10.2)))))
 	var focus := str(s.get("focus_location", ""))
 	var map_mode := str(s.get("map_mode", "paper_2d"))
@@ -538,8 +552,13 @@ func _apply_state(s: Dictionary, from_teacher := true) -> void:
 			break
 	pending_focus = focus
 	if banner != null:
+		# P0-B：横幅只显示“当前教学历史日期”（节点 date_label）；
+		# tkey 是沙盘/DEM 内部数据基线，绝不当作当前历史日期。
+		var teach_date := GeoData.node_date_label(chapter)
+		if teach_date == "":
+			teach_date = tkey
 		banner.text = "阶段 ｜ %s（%s）｜ %s" % [
-			GeoData.node_title(chapter), tkey,
+			GeoData.node_title(chapter), teach_date,
 			"桌 B 三维地形" if map_mode == "terrain_3d" else "桌 A 二维地图"]
 	print("[TEACH] state chapter=", chapter, " time=", tkey, " focus=", focus,
 		" scope=", scope, " map=", map_mode, " scene=", scene_mode, " teacher=", from_teacher)
@@ -599,11 +618,14 @@ func _enter_meeting(s: Dictionary) -> void:
 	if meeting.get("sandbox") != null and focus != "":
 		meeting.call("_on_sandbox_location", focus, false)
 	if banner != null:
-		var mtk := str(s.get("time_key", ""))
-		if mtk == "":
-			mtk = GeoData.time_key(float(s.get("time_sort", 10.2)))
+		# P0-B：会议时间用当前教学节点的 date_label（教学历史日期），
+		# 不用 DEM 内部基线 time_key。
+		var mchapter := str(s.get("chapter_id", "N4_gouba"))
+		var mdate := GeoData.node_date_label(mchapter)
+		if mdate == "":
+			mdate = str(s.get("time_key", ""))
 		banner.text = "会议：苟坝会议堂屋 ｜ 时间：%s ｜ 关注：%s" % [
-			mtk, GeoData.focus_name(focus)]
+			mdate, GeoData.focus_name(focus)]
 	if course_btn != null:
 		course_btn.visible = false
 	if task_btn != null:
@@ -829,6 +851,25 @@ func _log_stage_step(step: String) -> void:
 	if stage_task != null and bool(stage_task.get("visible")):
 		stage_task.call("refresh_steps")
 
+
+## 桌 B 真实点击/聚焦：累计停留秒数，并通知阶段任务卡（terrain_click 来源）
+func _on_place_focused(pid: String) -> void:
+	_tick_focus_seconds()
+	_focus_place = pid
+	_focus_started = Time.get_ticks_msec() / 1000.0
+	if stage_task != null and bool(stage_task.get("visible")):
+		stage_task.call("note_terrain_focus", pid)
+
+
+func _tick_focus_seconds() -> void:
+	if _focus_place == "":
+		return
+	var elapsed := Time.get_ticks_msec() / 1000.0 - _focus_started
+	_focus_accum[_focus_place] = float(_focus_accum.get(_focus_place, 0.0)) + elapsed
+	if stage_task != null and stage_task.has_method("note_focus_seconds"):
+		stage_task.call("note_focus_seconds", _focus_place, elapsed)
+	_focus_place = ""
+
 func _update_objective() -> void:
 	var hud0 = study.get("hud")
 	if hud0 == null or course_panel == null:
@@ -874,10 +915,17 @@ func _update_objective() -> void:
 		if note_label != null:
 			note_label.text = "会议中：Esc 返回研究室；判断与史料保留"
 	else:
-		hud0.call("set_objective", "第%d阶段 %s ｜ 下一步：%s" % [
-			int(node.get("order", 0)), str(node.get("title", "")), next_txt])
+		hud0.call("set_objective", "第%d阶段 %s（%s）｜ 下一步：%s" % [
+			int(node.get("order", 0)), str(node.get("title", "")),
+			str(node.get("date_label", "")), next_txt])
 		if note_label != null:
-			note_label.text = "空间步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % done
+			var note_txt := "空间步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % done
+			# P0-B：仅在桌 B（三维沙盘）里，且明确标注为内部数据基线；
+			# 它不是当前教学历史日期（教学历史日期=上方 date_label）。
+			if str(current_state.get("map_mode", "")) == "terrain_3d":
+				var base := GeoData.time_key(float(current_state.get("time_sort", 8.0)))
+				note_txt += "  ｜ 沙盘态势基准（内部数据基线）：%s，非本阶段历史日期" % base
+			note_label.text = note_txt
 	if banner != null and not meeting_active:
 		banner.text = "阶段 %d/%d ｜ %s ｜ %s" % [int(node.get("order", 0)), course_nodes.size(),
 			str(node.get("title", "")), str(node.get("date_label", ""))]
@@ -937,7 +985,8 @@ func _build_status() -> Dictionary:
 		"student_id": "local",
 		"scene": "meeting" if meeting_active else "research_room",
 		"chapter_id": str(current_state.get("chapter_id", "")),
-		"time_key": str(current_state.get("time_key", "")),
+		"teaching_date": GeoData.node_date_label(str(current_state.get("chapter_id", ""))),
+		"dem_baseline_key": str(current_state.get("time_key", "")),
 		"focus_location": str(current_state.get("focus_location", "")),
 		"map_mode": str(current_state.get("map_mode", "paper_2d")),
 		"course_stage": str(course_panel.get("current_id")) if course_panel != null else "",
@@ -1259,25 +1308,39 @@ func _run_spacecheck() -> void:
 	checks["panel_open"] = bool(stage_task.get("visible"))
 	checks["steps5"] = (stage_task.get("_steps_box") as VBoxContainer).get_child_count() == 5
 	checks["evidence1"] = (stage_task.get("_checks") as Array).size() == 1
-	checks["place1"] = (stage_task.get("_place") as OptionButton).get_item_count() == 1
+	# P0-C：place_options 仅 1 个时，自动补邻近干扰项 + 中性首项，选项数 >= 3
+	var place_opt: OptionButton = stage_task.get("_place")
+	checks["place_expanded"] = place_opt.get_item_count() >= 3
+	# 中性首项（占位）元数据为空，且默认选中它
+	checks["place_placeholder"] = str(place_opt.get_item_metadata(0)) == "" and place_opt.selected == 0
 	# 空间动作事件 → 步骤
 	LearningRecord.log_event("map_unfold_completed", {})
 	await get_tree().process_frame
 	checks["unfold_step"] = LearningRecord.stage_step_done("N1_zunyi", "unfold")
-	LearningRecord.log_event("locate_place", {"place": "zunyi_site", "name": "遵义"})
-	await get_tree().process_frame
-	checks["place_step"] = LearningRecord.stage_step_done("N1_zunyi", "place")
-	# 依据 + 地点 + 理由
+	# 依据 + 理由先填好
 	var chk: CheckBox = (stage_task.get("_checks") as Array)[0]["check"]
 	chk.button_pressed = true
 	(stage_task.get("_reason") as TextEdit).text = "会议集中解决军事和组织问题，改变了此后的行军领导与原则。"
-	(stage_task.get("_place") as OptionButton).select(0)
+	# P0-C：默认占位（未真实观察）→ 提交应被拦下，place_ok 必须为 false
+	stage_task.call("_on_submit")
+	await get_tree().process_frame
+	var ans0 := LearningRecord.stage_answer("N1_zunyi")
+	checks["blocked_without_observation"] = ans0.is_empty()
+	# 桌 B 真实点击（terrain_click）→ 再提交应通过，place_ok 为 true
+	stage_task.call("note_terrain_focus", "zunyi_site")
+	stage_task.call("note_focus_seconds", "zunyi_site", 2.5)
+	await get_tree().process_frame
 	stage_task.call("_on_submit")
 	await get_tree().process_frame
 	var ans := LearningRecord.stage_answer("N1_zunyi")
 	checks["answer"] = not ans.is_empty()
 	checks["refs_ok"] = bool(ans.get("refs_ok", false))
 	checks["place_ok"] = bool(ans.get("place_ok", false))
+	checks["place_origin"] = str(ans.get("place_origin", "")) == "terrain_click"
+	checks["focus_seconds_recorded"] = float(ans.get("place_focus_seconds", 0.0)) >= 2.0
+	LearningRecord.log_event("locate_place", {"place": "zunyi_site", "name": "遵义"})
+	await get_tree().process_frame
+	checks["place_step"] = LearningRecord.stage_step_done("N1_zunyi", "place")
 	stage_task.call("_on_reveal")
 	await get_tree().process_frame
 	checks["revealed"] = LearningRecord.stage_revealed("N1_zunyi")

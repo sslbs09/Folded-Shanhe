@@ -31,9 +31,16 @@ var _reveal: Button
 var _meet: Button
 var _later_box: VBoxContainer
 var _scroll: ScrollContainer
-var _checks: Array = []          # [{ref, check, label}]
+var _checks: Array = []          # [{ref, check}]
 var _reason_row: VBoxContainer
 var _place_row: HBoxContainer
+var _place_hint: Label
+var _place_origin := ""           # "" 未真实观察 / "terrain_click" / "dropdown"
+var _focus_seconds: Dictionary = {}   # place_id -> 累计聚焦秒数
+var _sources_read: Dictionary = {}    # ref -> 累计阅读秒数
+var _place_listen := true
+var _panel_open_t := 0.0
+var _rendered_refs: Array = []
 
 
 func _ready() -> void:
@@ -64,6 +71,7 @@ func open(sid: String) -> void:
 	LearningRecord.log_stage_step(sid, "read")
 	_update_steps(n)
 	_update_buttons(n)
+	_panel_open_t = Time.get_ticks_msec() / 1000.0
 
 
 func refresh_steps() -> void:
@@ -78,6 +86,7 @@ func refresh_steps() -> void:
 func close() -> void:
 	if not visible:
 		return
+	_accumulate_reading()
 	visible = false
 	_root.visible = false
 	closed.emit()
@@ -164,9 +173,11 @@ func _build() -> void:
 	_place.add_theme_font_size_override("font_size", 15)
 	if Fonts.get_font() != null:
 		_place.add_theme_font_override("font", Fonts.get_font())
+	_place.item_selected.connect(_on_pick_place)
 	_place_row.add_child(_place)
-	var ph := UITheme.body_label("（桌 B 上点击地名也会记录）", 12, UITheme.INK_SOFT)
+	var ph := UITheme.body_label("（需真实观察才算数：在桌 B 点击地名，或在此主动选择）", 12, UITheme.INK_SOFT)
 	_place_row.add_child(ph)
+	_place_hint = ph
 
 	_reason_row = VBoxContainer.new()
 	_reason_row.add_theme_constant_override("separation", 4)
@@ -176,7 +187,7 @@ func _build() -> void:
 	_reason.custom_minimum_size = Vector2(0, 78)
 	_reason.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_reason.add_theme_font_size_override("font_size", 16)
-	_reason.placeholder_text = "例如：我选择反对进攻，因为 GX-07 显示滇军十二号可到新场，主力尚未集中……"
+	_reason.placeholder_text = ""
 	if Fonts.get_font() != null:
 		_reason.add_theme_font_override("font", Fonts.get_font())
 	_reason_row.add_child(_reason)
@@ -215,11 +226,14 @@ func _render(n: Dictionary) -> void:
 		str(n.get("date_label", "")), _place_name(str(n.get("location_id", "")))]
 	var task: Dictionary = n.get("space_task", {})
 	_question.text = str(task.get("prompt", n.get("question", "")))
+	_reason.placeholder_text = _build_placeholder(n)
 	_build_evidence(n)
 	_build_places(n)
 	var ans := LearningRecord.stage_answer(current_id)
 	if not ans.is_empty():
 		_reason.text = str(ans.get("text", ans.get("reason", "")))
+		# 恢复上次作答时的来源标记，不把它当作“本轮重新观察”
+		_place_origin = str(ans.get("place_origin", ""))
 	_build_later(n)
 	var is_meeting := bool(task.get("meeting", false))
 	_reason_row.visible = not is_meeting
@@ -233,11 +247,13 @@ func _build_evidence(n: Dictionary) -> void:
 	for c in _evidence_box.get_children():
 		c.queue_free()
 	_checks.clear()
+	_rendered_refs.clear()
 	var ans := LearningRecord.stage_answer(current_id)
 	var chosen: Array = ans.get("refs", []) if not ans.is_empty() else []
 	for q in n.get("source_quotes", []):
 		var d := q as Dictionary
 		var ref := str(d.get("ref", ""))
+		_rendered_refs.append(ref)
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 1)
 		var cb := CheckBox.new()
@@ -259,16 +275,115 @@ func _build_evidence(n: Dictionary) -> void:
 
 func _build_places(n: Dictionary) -> void:
 	_place.clear()
+	_place_origin = ""
 	var task: Dictionary = n.get("space_task", {})
-	var opts: Array = task.get("place_options", [n.get("location_id", "")])
+	var opts := _expand_places(n)
 	var ans := LearningRecord.stage_answer(current_id)
-	var chosen := str(ans.get("place", "")) if not ans.is_empty() else str(task.get("target_place", ""))
+	var restored := str(ans.get("place", "")) if not ans.is_empty() else ""
+	# 第 0 项是中性占位，程序选择它不算观察
+	_place_listen = false
+	_place.add_item("选择你观察的地点…", -1)
+	_place.set_item_metadata(0, "")
 	for pid in opts:
 		var id := str(pid)
 		_place.add_item(_place_name(id))
 		_place.set_item_metadata(_place.get_item_count() - 1, id)
-		if id == chosen:
-			_place.select(_place.get_item_count() - 1)
+	if restored != "" and opts.has(restored):
+		for i in _place.get_item_count():
+			if str(_place.get_item_metadata(i)) == restored:
+				_place.select(i)
+				break
+	else:
+		_place.select(0)
+	_place_listen = true
+	_update_place_hint()
+
+
+## 节点 place_options 不足 2 个时，从 GeoData 现有地点中取同视野邻近地点作干扰项；
+## 不新增地理数据。目标地点 + 若干邻近干扰项。
+func _expand_places(n: Dictionary) -> Array:
+	var task: Dictionary = n.get("space_task", {})
+	var opts: Array = []
+	for p in task.get("place_options", []):
+		var id := str(p)
+		if id != "" and not opts.has(id):
+			opts.append(id)
+	var target := str(task.get("target_place", n.get("location_id", "")))
+	if target != "" and not opts.has(target):
+		opts.append(target)
+	if opts.size() >= 2:
+		return opts
+	var bb := GeoData.bbox_for_state({
+		"chapter_id": str(n.get("id", "")), "focus_location": target, "map_scope": "event"})
+	for loc in GeoData.locations_in(bb):
+		if opts.size() >= 3:
+			break
+		var lid := str((loc as Dictionary).get("location_id", ""))
+		if lid != "" and not opts.has(lid):
+			opts.append(lid)
+	return opts
+
+
+## 桌 B 真实点击/聚焦（TerrainViewer.place_focused）：记为 terrain_click 来源
+func note_terrain_focus(pid: String) -> void:
+	if pid == "" or not visible:
+		return
+	_place_origin = "terrain_click"
+	_place_listen = false
+	for i in _place.get_item_count():
+		if str(_place.get_item_metadata(i)) == pid:
+			_place.select(i)
+			break
+	_place_listen = true
+	_update_place_hint()
+
+
+## 桌 B 聚焦停留计时：research_room 累计后调用
+func note_focus_seconds(pid: String, secs: float) -> void:
+	if pid == "":
+		return
+	_focus_seconds[pid] = float(_focus_seconds.get(pid, 0.0)) + secs
+
+
+## 史料阅读计时：累加单条 ref 的阅读秒数
+func note_source_read(ref: String, secs: float) -> void:
+	if ref == "":
+		return
+	_sources_read[ref] = float(_sources_read.get(ref, 0.0)) + secs
+
+
+## 史料阅读计时：把面板本次打开的时长计入当前渲染的每条史料
+func _accumulate_reading() -> void:
+	if _panel_open_t <= 0.0:
+		return
+	var elapsed := Time.get_ticks_msec() / 1000.0 - _panel_open_t
+	_panel_open_t = 0.0
+	if elapsed <= 0.0:
+		return
+	for ref in _rendered_refs:
+		if str(ref) != "":
+			note_source_read(str(ref), elapsed)
+
+
+func _on_pick_place(_idx: int) -> void:
+	if not _place_listen:
+		return
+	# 用户主动在下拉中选择：真实行为
+	if str(_place.get_item_metadata(_idx)) != "":
+		_place_origin = "dropdown"
+		_update_place_hint()
+
+
+func _update_place_hint() -> void:
+	var cur := ""
+	if _place.selected >= 0:
+		cur = str(_place.get_item_metadata(_place.selected))
+	if cur == "":
+		_place_hint.text = "（还没真实观察：在桌 B 点击地名，或在此主动选择一项）"
+	elif _place_origin == "terrain_click":
+		_place_hint.text = "已在桌 B 观察：%s（聚焦 %.1f 秒）" % [_place_name(cur), float(_focus_seconds.get(cur, 0.0))]
+	else:
+		_place_hint.text = "已选择：%s（来自下拉；也可到桌 B 实地点击）" % _place_name(cur)
 
 
 func _build_later(n: Dictionary) -> void:
@@ -342,6 +457,7 @@ func _on_submit() -> void:
 		return
 	var n := _node(current_id)
 	var task: Dictionary = n.get("space_task", {})
+	_accumulate_reading()
 	var want: Array = task.get("answer_refs", [])
 	var refs_ok := false
 	for r in refs:
@@ -351,23 +467,40 @@ func _on_submit() -> void:
 	if _place.selected >= 0:
 		place = str(_place.get_item_metadata(_place.selected))
 	var target := str(task.get("target_place", n.get("location_id", "")))
-	var place_ok := place == target
+	# P0-C：默认选中值不计入完成。place_ok 只在真实行为（桌 B 点击 terrain_click，
+	# 或用户主动下拉选择 dropdown）后才可能为真；且地点须与目标一致。
+	var place_real := _place_origin != ""
+	var place_ok := place_real and (place == target)
+	var focus_secs := float(_focus_seconds.get(place, 0.0))
+	var sources_opened: Array = []
+	for ref in _sources_read:
+		sources_opened.append({"ref": ref, "read_seconds": float(_sources_read[ref])})
 	var cites := _cites(text)
+	# 未真实观察地点时，拦下并提示，不把空默认值记为完成
+	if not place_real:
+		_set_status("还没有真实观察地点：先到桌 B 点击地名，或在上方下拉里主动选择一项，再提交。", UITheme.DANGER)
+		return
 	LearningRecord.log_event("stage_workspace_answer", {
 		"stage": current_id, "refs": refs, "refs_ok": refs_ok,
-		"place": place, "place_ok": place_ok, "text": text, "chars": text.length(),
+		"place": place, "place_ok": place_ok, "place_origin": _place_origin,
+		"place_focus_seconds": focus_secs,
+		"sources_opened": sources_opened,
+		"text": text, "chars": text.length(),
 		"refs_cited": cites,
 	})
 	LearningRecord.log_event("course_stage_answered", {
 		"stage": current_id, "text": text, "chars": text.length(), "refs_cited": cites,
 		"source": "stage_task_panel"})
 	LearningRecord.log_stage_step(current_id, "answer")
-	if place != "":
+	if place_ok:
 		LearningRecord.log_stage_step(current_id, "place")
-	if refs_ok:
-		_set_status("已记录：依据与本阶段问题相关；地点 %s。可以揭示历史后来。" % _place_name(place), UITheme.OK)
+	if refs_ok and place_ok:
+		_set_status("已记录：依据相关、地点 %s 观察到位（%s，聚焦 %.1f 秒）。可以揭示历史后来。" % [
+			_place_name(place), _place_origin, focus_secs], UITheme.OK)
+	elif refs_ok and not place_ok:
+		_set_status("已记录：依据相关；但观察地点不是本阶段目标地点 %s，可再到桌 B 确认。" % _place_name(target), UITheme.ACCENT)
 	else:
-		_set_status("已记录：但你选的史料与本阶段问题不直接相关，建议再看一遍史料；仍可揭示并对照。", UITheme.ACCENT)
+		_set_status("已记录：你选的史料与本阶段问题不直接相关，建议再看一遍史料；仍可揭示并对照。", UITheme.ACCENT)
 	_update_steps(n)
 	_update_buttons(n)
 
@@ -407,6 +540,26 @@ func _cites(text: String) -> Array:
 		if not out.has(s):
 			out.append(s)
 	return out
+
+
+## P0-A：回答输入框提示绝不硬编码其他阶段内容。
+## 优先读 space_task.answer_placeholder（历史内容方向按阶段补充）；
+## 缺失时只用当前节点自身的 question/prompt/source_quotes 编号生成中性提示。
+func _build_placeholder(n: Dictionary) -> String:
+	var task: Dictionary = n.get("space_task", {})
+	var ph := str(task.get("answer_placeholder", ""))
+	if ph != "":
+		return ph
+	var ref_ids: Array = []
+	for q in n.get("source_quotes", []):
+		var r := str((q as Dictionary).get("ref", ""))
+		if r != "" and not ref_ids.has(r):
+			ref_ids.append(r)
+	var ref_txt := ("本阶段史料：" + "、".join(ref_ids)) if not ref_ids.is_empty() else "本阶段史料"
+	var lead := str(n.get("answer_prompt", n.get("question", task.get("prompt", ""))))
+	if lead.length() > 48:
+		lead = lead.left(48) + "…"
+	return "例如：结合%s，用你自己的话写出判断与理由。（%s）" % [ref_txt, lead]
 
 
 func _place_name(lid: String) -> String:

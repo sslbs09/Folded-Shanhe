@@ -158,6 +158,8 @@ func time_key(t: float) -> String:
 	var lab := time_label(t)
 	var parts := lab.split("/")
 	if parts.size() != 2:
+		# 回退值：沙盘/DEM 内部数据基线（3 月上旬），仅用于军事图层时间轴；
+		# 不是当前教学历史日期（教学日期取自节点 date_label，见 research_room._update_objective）。
 		return "1935-03-10"
 	return "1935-%02d-%02d" % [int(parts[0]), int(parts[1])]
 
