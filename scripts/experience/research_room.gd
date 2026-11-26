@@ -161,6 +161,9 @@ func _ready() -> void:
 		if a.begins_with("--room2shots="):
 			_run_room2shots(a.get_slice("=", 1))
 			return
+		if a.begins_with("--taskshot="):
+			_run_taskshot(a.get_slice("=", 1))
+			return
 
 func _default_state() -> Dictionary:
 	return {
@@ -583,6 +586,8 @@ func _apply_state(s: Dictionary, from_teacher := true) -> void:
 func _enter_meeting(s: Dictionary) -> void:
 	if meeting_active:
 		return
+	# P0：进入会议场景前，把桌 B 最后一段停留秒数结算进任务卡
+	_tick_focus_seconds()
 	if stage_task != null and bool(stage_task.get("visible")):
 		stage_task.call("close")
 	if course_panel != null and bool(course_panel.get("visible")):
@@ -712,7 +717,17 @@ func _open_stage_task() -> void:
 		study.get("desktop").enabled = false
 	study.set("ui_blocked", true)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	# P0：先把在桌 B 已停留的秒数结算进任务卡（面板关闭期间的观察不丢失）；
+	# 再把桌 B 当前高亮地点补记为真实观察（terrain_click），并重启停留计时。
+	_tick_focus_seconds()
 	stage_task.call("open", str(course_panel.get("current_id")))
+	var hl := ""
+	if _viewer != null:
+		hl = str(_viewer.get("highlight_id"))
+	if hl != "":
+		stage_task.call("note_terrain_focus", hl)
+		_focus_place = hl
+		_focus_started = Time.get_ticks_msec() / 1000.0
 
 func _on_stage_task_closed() -> void:
 	study.set("ui_blocked", false)
@@ -1613,6 +1628,23 @@ func _process_unfolddemo() -> void:
 		get_tree().quit(0)
 
 # ---------------------------------------------------------------- 多角度截图
+
+func _run_taskshot(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	LearningRecord.reset_session()
+	await get_tree().process_frame
+	started = true
+	course_panel.call("set_current", "N1_zunyi")
+	stage_task.call("open", "N1_zunyi")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _shot(dir + "/task_01_n1_placeholder.png")
+	# P0：模拟桌 B 真实观察（重开卡片时补记），地点提示行应显示累计聚焦秒数
+	stage_task.call("note_focus_seconds", "zunyi_site", 12.0)
+	stage_task.call("note_terrain_focus", "zunyi_site")
+	await get_tree().process_frame
+	await _shot(dir + "/task_02_n1_observed.png")
+	get_tree().quit(0)
 
 func _run_room2shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
