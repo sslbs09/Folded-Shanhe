@@ -92,10 +92,17 @@ static func build(cfg: Dictionary) -> Node3D:
 		_build_seated(root, cfg, coat, trouser)
 	else:
 		_build_standing(root, cfg, coat, trouser)
-	if bulky:
-		# 朱德：宽肩厚实（存世照片通识）——横向加宽，纵向不变
-		var scale := root.scale
-		root.scale = Vector3(scale.x * 1.12, scale.y, scale.z * 1.10)
+	# 六人靠体型区分（非配件）：张闻天清瘦、陈云稍矮、周恩来瘦长、朱德宽厚、王稼祥病弱
+	var w := 1.0
+	match str(cfg.get("person_id", "")):
+		"zhang_wentian": w = 0.90
+		"chen_yun": w = 0.94
+		"zhou_enlai": w = 0.97
+		"zhu_de": w = 1.12
+		"wang_jiaxiang": w = 0.95
+		_: w = 1.0
+	var scale := root.scale
+	root.scale = Vector3(scale.x * w, scale.y, scale.z * w)
 
 	# 足下发言光环（默认隐藏）
 	var ring := _torus(0.26, 0.035, Color(0.92, 0.76, 0.32))
@@ -182,30 +189,18 @@ static func _torus(ring_r: float, tube: float, color: Color) -> MeshInstance3D:
 	mi.material_override = _mat(color)
 	return mi
 
-## 手掌（掌 + 四指块 + 拇指），低模可辨识的手
+## 五指手：掌 + 四根独立指（分节感）+ 侧拇指，合并为一个 Mesh
 static func _hand_mi(color: Color) -> MeshInstance3D:
-	# 用一个合并 ArrayMesh：掌(0.055,0.085,0.034) + 指块 + 拇指
 	var verts := PackedVector3Array()
 	var idx := PackedInt32Array()
-	# 掌
-	var palm := PackedVector3Array([
-		Vector3(-0.028, -0.042, -0.020), Vector3(0.028, -0.042, -0.020), Vector3(0.028, -0.042, 0.020), Vector3(-0.028, -0.042, 0.020),
-		Vector3(-0.028, 0.042, -0.020), Vector3(0.028, 0.042, -0.020), Vector3(0.028, 0.042, 0.020), Vector3(-0.028, 0.042, 0.020)])
-	# 指尖指节（合并成两块：并拢四指）
-	var fingers := PackedVector3Array([
-		Vector3(-0.026, -0.078, -0.018), Vector3(0.026, -0.078, -0.018), Vector3(0.026, -0.078, 0.018), Vector3(-0.026, -0.078, 0.018),
-		Vector3(-0.026, -0.042, -0.020), Vector3(0.026, -0.042, -0.020), Vector3(0.026, -0.042, 0.020), Vector3(-0.026, -0.042, 0.020)])
-	var thumb := PackedVector3Array([
-		Vector3(0.026, -0.030, 0.012), Vector3(0.048, -0.022, 0.020), Vector3(0.048, -0.022, 0.042), Vector3(0.026, -0.030, 0.040),
-		Vector3(0.026, 0.010, 0.012), Vector3(0.048, 0.018, 0.020), Vector3(0.048, 0.018, 0.042), Vector3(0.026, 0.010, 0.040)])
-	var base := 0
-	for block in [palm, fingers, thumb]:
-		verts.append_array(block)
-		# 8 顶点盒体面
-		var faces := [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0]
-		for f in faces:
-			idx.append(base + f)
-		base += 8
+	_append_box(verts, idx, Vector3(0, 0, 0), Vector3(0.058, 0.084, 0.024))          # 掌
+	for i in range(4):
+		var fx := -0.021 + float(i) * 0.014
+		var fl := 0.038
+		if i == 0 or i == 3:
+			fl = 0.032                                  # 食指/小指略短
+		_append_box(verts, idx, Vector3(fx, -0.062, 0.0), Vector3(0.011, fl, 0.017))  # 四指
+	_append_box(verts, idx, Vector3(0.041, -0.012, 0.004), Vector3(0.020, 0.034, 0.017)) # 拇指
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -216,6 +211,17 @@ static func _hand_mi(color: Color) -> MeshInstance3D:
 	mi.mesh = mesh
 	mi.material_override = _mat(color)
 	return mi
+
+## 轴向盒体拼接到 verts/idx（局部原点为盒心）
+static func _append_box(verts: PackedVector3Array, idx: PackedInt32Array, c: Vector3, s: Vector3) -> void:
+	var base := verts.size()
+	for dx in [-0.5, 0.5]:
+		for dy in [-0.5, 0.5]:
+			for dz in [-0.5, 0.5]:
+				verts.append(c + Vector3(dx * s.x, dy * s.y, dz * s.z))
+	var faces := [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3]
+	for f in faces:
+		idx.append(base + f)
 
 # ---------------------------------------------------------------- 站姿
 
@@ -277,6 +283,26 @@ static func _build_standing(root: Node3D, cfg: Dictionary, coat: Color, trouser:
 		tab.position = Vector3(side * 0.048, 1.445, 0.085)
 		tab.rotation_degrees.z = side * -8.0
 		root.add_child(tab)
+	# 立领（军装轮廓）
+	var collar := _lathe_mi([
+		[1.445, 0.092, 0.082],
+		[1.495, 0.086, 0.078],
+	], 10, Transform3D(), coat.darkened(0.10))
+	root.add_child(collar)
+	# 前襟闭合线 + 铜扣（正中线）
+	var placket := _box(Vector3(0.022, 0.42, 0.010), coat.darkened(0.08))
+	placket.position = Vector3(0, 1.24, 0.132)
+	root.add_child(placket)
+	for by in [1.36, 1.24, 1.12]:
+		var btn := _box(Vector3(0.016, 0.016, 0.010), C_BRASS)
+		btn.position = Vector3(0, by, 0.140)
+		root.add_child(btn)
+	# 肩章（双肩）
+	for side in [-1.0, 1.0]:
+		var ep := _box(Vector3(0.10, 0.022, 0.06), coat.darkened(0.05))
+		ep.position = Vector3(side * 0.155, 1.405, 0.0)
+		ep.rotation_degrees.z = side * 4.0
+		root.add_child(ep)
 	# 胸袋（中山装式两贴袋，正面）
 	for side in [-1.0, 1.0]:
 		var pocket := _box(Vector3(0.075, 0.055, 0.012), coat.darkened(0.05))
@@ -445,17 +471,21 @@ static func _build_head(root: Node3D, cfg: Dictionary, head_y: float, coat: Colo
 	], 8, Transform3D(), C_SKIN_DARK)
 	pivot.add_child(neck)
 
-	# 颅骨（车削蛋形：下巴→颊→颅顶；头高≈肩宽的一半，避免“球头”）
+	# 颅骨（额→颞→颊→下颌→下巴分层收窄，非球）
 	var skull := _lathe_mi([
-		[-0.02, 0.058, 0.054],
-		[0.03, 0.076, 0.072],
-		[0.09, 0.088, 0.083],
-		[0.15, 0.089, 0.084],
+		[-0.03, 0.036, 0.034],
+		[0.01, 0.052, 0.049],
+		[0.07, 0.078, 0.073],
+		[0.13, 0.089, 0.084],
 		[0.20, 0.080, 0.077],
 		[0.245, 0.048, 0.046],
 	], 10, Transform3D(), C_SKIN)
 	skull.name = "Skull"
 	pivot.add_child(skull)
+	# 下巴（前突转折）
+	var chin := _box(Vector3(0.046, 0.026, 0.038), C_SKIN)
+	chin.position = Vector3(0.0, -0.018, 0.052)
+	pivot.add_child(chin)
 
 	# 五官（低模表达；随颅骨收口）
 	for side in [-1.0, 1.0]:
@@ -476,28 +506,27 @@ static func _build_head(root: Node3D, cfg: Dictionary, head_y: float, coat: Colo
 
 	# 个体差异：发型 / 眼镜 / 胡须
 	if bool(cfg.get("long_hair", false)):
-		# 毛泽东：长发披脑后（长征期影像通识）
+		# 毛泽东：长发——顶发盖颅、后披发垂颈，**不遮脸**（脸前+Z 留空）
 		var hair := _lathe_mi([
-			[0.06, 0.093, 0.088],
-			[0.16, 0.091, 0.086],
-			[0.22, 0.076, 0.073],
-			[0.25, 0.048, 0.046],
-		], 10, Transform3D(), C_HAIR)
+			[0.13, 0.091, 0.086],
+			[0.18, 0.090, 0.085],
+			[0.23, 0.072, 0.070],
+			[0.255, 0.046, 0.045],
+		], 10, Transform3D(Basis(), Vector3(0, 0, -0.015)), C_HAIR)
 		pivot.add_child(hair)
 		var nape := _lathe_mi([
-			[-0.10, 0.084, 0.080],
-			[-0.02, 0.091, 0.086],
-			[0.06, 0.093, 0.088],
-		], 10, Transform3D(), C_HAIR)
-		nape.position = Vector3(0, -0.02, -0.02)
+			[-0.10, 0.078, 0.074],
+			[0.0, 0.086, 0.082],
+			[0.13, 0.089, 0.084],
+		], 10, Transform3D(Basis(), Vector3(0, -0.02, -0.045)), C_HAIR)
 		pivot.add_child(nape)
 	elif not bool(cfg.get("cap", false)):
-		# 无帽短发（张闻天/陈云）
+		# 无帽短发（张闻天/陈云）：只盖顶，露额
 		var hair := _lathe_mi([
-			[0.12, 0.092, 0.087],
-			[0.20, 0.085, 0.081],
-			[0.24, 0.058, 0.056],
-		], 10, Transform3D(), C_HAIR)
+			[0.13, 0.090, 0.085],
+			[0.20, 0.084, 0.080],
+			[0.245, 0.056, 0.055],
+		], 10, Transform3D(Basis(), Vector3(0, 0, -0.010)), C_HAIR)
 		pivot.add_child(hair)
 
 	if bool(cfg.get("glasses", false)):
@@ -559,16 +588,18 @@ static func set_speaking(root: Node3D, speaking: bool) -> void:
 	var arm := root.get_node_or_null("ArmR") as Node3D
 	if arm == null:
 		return
-	var tw: Tween = root.get_meta("speak_tween", null) as Tween
-	if tw != null and tw.is_valid():
-		tw.kill()
+	if root.has_meta("speak_tween"):
+		var tw := root.get_meta("speak_tween") as Tween
+		if tw != null and tw.is_valid():
+			tw.kill()
 	var elbow := arm.get_node_or_null("Elbow") as Node3D
 	var t := root.create_tween()
 	t.set_parallel(true)
 	if speaking:
-		t.tween_property(arm, "rotation", Vector3(0.45, 0.0, -0.30), 0.45).set_ease(Tween.EASE_OUT)
+		# 明显发言手势：右臂前抬、肘屈至胸前，手近嘴/桌
+		t.tween_property(arm, "rotation", Vector3(0.85, 0.0, -0.25), 0.45).set_ease(Tween.EASE_OUT)
 		if elbow != null:
-			t.tween_property(elbow, "rotation", Vector3(-1.1, 0.0, 0.0), 0.45).set_ease(Tween.EASE_OUT)
+			t.tween_property(elbow, "rotation", Vector3(-1.7, 0.0, 0.0), 0.45).set_ease(Tween.EASE_OUT)
 	else:
 		t.tween_property(arm, "rotation", Vector3.ZERO, 0.35)
 		if elbow != null:
