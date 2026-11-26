@@ -50,6 +50,7 @@ func set_view(p_bbox: Array, p_focus: String, p_time: float, p_chapter: String,
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
 	_draw_paper_texture()
+	# 双线档案边框
 	draw_rect(Rect2(Vector2(13, 13), size - Vector2(26, 26)), INK, false, 2.6)
 	draw_rect(Rect2(Vector2(18, 18), size - Vector2(36, 36)), INK_SOFT, false, 1.0)
 	var title := "%s · %s" % [GeoData.node_title(chapter_id), GeoData.node_date_label(chapter_id)]
@@ -109,7 +110,10 @@ func _draw_relief(mr: Rect2) -> void:
 	var v1 := (float(lb[3]) - float(bbox[1])) / (float(lb[3]) - float(lb[1]))
 	var src := Rect2(u0 * iw, v0 * ih, (u1 - u0) * iw, (v1 - v0) * ih)
 	draw_texture_rect_region(tex, mr, src)
-	draw_rect(mr, Color(0.94, 0.90, 0.80, 0.10))
+	# 暖赭罩染：让山体阴影与三维地形同调，像手工设色的历史地图
+	draw_rect(mr, Color(0.72, 0.58, 0.34, 0.22))
+	# 低地（河谷）略偏橄榄绿，高坡偏暖赭
+	draw_rect(mr, Color(0.40, 0.42, 0.26, 0.10))
 
 func _draw_graticule(mr: Rect2) -> void:
 	var span := float(bbox[2]) - float(bbox[0])
@@ -150,9 +154,10 @@ func _draw_rivers(mr: Rect2) -> void:
 				if GeoData.bbox_contains(bbox, lon, lat, 0.4):
 					poly.append(_p(lon, lat, mr))
 		if poly.size() >= 2:
-			draw_polyline(poly, Color(0.20, 0.32, 0.36, 0.55), 3.4)
-			draw_polyline(poly, RIVER, 2.0)
-			draw_polyline(poly, Color(0.55, 0.72, 0.76, 0.75), 0.8)
+			# 河岸深色双线 + 青绿水面 + 高光，保证河与谷可辨
+			draw_polyline(poly, Color(0.16, 0.28, 0.30, 0.85), 6.0)
+			draw_polyline(poly, RIVER, 3.6)
+			draw_polyline(poly, Color(0.62, 0.80, 0.82, 0.85), 1.1)
 
 func _draw_routes(mr: Rect2) -> void:
 	for r in GeoData.routes_at(time_sort):

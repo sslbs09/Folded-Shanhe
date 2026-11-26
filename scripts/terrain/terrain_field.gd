@@ -25,6 +25,14 @@ var layer_id := "global"
 var m_per_px := 135.0
 var span_km := 200.0
 var valid_count := 0
+var quality := "medium"
+var build_ms := 0
+
+const QUALITY_GRID := {
+	"low": Vector2i(96, 68),
+	"medium": Vector2i(128, 90),
+	"high": Vector2i(192, 135),
+}
 
 func setup(p_geo: Node, p_bbox: Array, gu: int = 128, gv: int = 90) -> void:
 	geo = p_geo
@@ -35,7 +43,33 @@ func setup(p_geo: Node, p_bbox: Array, gu: int = 128, gv: int = 90) -> void:
 	size_u = minf(MAX_W, MAX_D * aspect)
 	size_v = size_u / maxf(0.35, aspect)
 	span_km = float(geo.call("bbox_span_km", bbox))
+	var t0 := Time.get_ticks_usec()
 	_sample()
+	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+## V19：质量档（low/medium/high）只改变渲染网格密度，不改 DEM 真实分辨率与地理范围；
+## 分辨率不足处不伪造细节，仅用更密网格拟合同一 DEM。
+func set_quality(q: String) -> void:
+	if not QUALITY_GRID.has(q):
+		return
+	quality = q
+
+func contour_intervals() -> Vector2:
+	# 真实米等高线间距：按本视野真实高程跨度选择，写入图注
+	var span := maxf(1.0, elev_max - elev_min)
+	if span > 900.0:
+		return Vector2(100.0, 500.0)
+	return Vector2(50.0, 250.0)
+
+func stats() -> Dictionary:
+	return {
+		"grid_u": grid_u, "grid_v": grid_v,
+		"tris": (grid_u - 1) * (grid_v - 1) * 2,
+		"verts": grid_u * grid_v,
+		"build_ms": build_ms,
+		"elev_min_m": elev_min, "elev_max_m": elev_max,
+		"m_per_px": m_per_px, "quality": quality,
+	}
 
 func _sample() -> void:
 	norms.resize(grid_u * grid_v)
@@ -135,7 +169,9 @@ func build_mesh() -> ArrayMesh:
 			var nor := _normal_grid(i, j, du, dv)
 			norms_out[idx] = nor
 			uvs[idx] = Vector2(u, v)
-			colors[idx] = Color(n, _shade(nor), 0)
+			# 顶点色 R = 归一化高程（着色器据此分层设色/画等高线）；不再烘焙明暗，
+			# 明暗由真实法线在着色器内按多方向光重算，保证近看可复算。
+			colors[idx] = Color(n, 0.0, 0.0)
 	var indices := PackedInt32Array()
 	indices.resize((grid_u - 1) * (grid_v - 1) * 6)
 	var k := 0
@@ -229,7 +265,7 @@ func _skirt_quad(st: SurfaceTool, a: Vector2, b: Vector2, bottom: float) -> void
 func build_water_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := 0.0075
+	var half := 0.016
 	var up := Vector3.UP
 	var rivers: Array = geo.get("rivers") as Array
 	for seg in rivers:
@@ -242,7 +278,7 @@ func build_water_mesh() -> ArrayMesh:
 				var lon := float(arr[0])
 				var lat := float(arr[1])
 				if contains_lonlat(lon, lat):
-					world.append(local_for_lonlat(lon, lat) + Vector3(0, 0.006, 0))
+					world.append(local_for_lonlat(lon, lat) + Vector3(0, 0.009, 0))
 		for k in range(world.size() - 1):
 			var a: Vector3 = world[k]
 			var b: Vector3 = world[k + 1]
@@ -264,6 +300,8 @@ func vertical_exaggeration() -> float:
 	return (RELIEF / relief_m) / (1.0 / horizontal)
 
 func note() -> String:
-	return "视野 %.0f×%.0f km · DEM z%d（%.0f m/px）· 高程 %.0f–%.0f m · 垂直夸大 ×%.1f · 3×3 显示级平滑" % [
+	var ci := contour_intervals()
+	return "视野 %.0f×%.0f km · DEM z%d（%.0f m/px）· 高程 %.0f–%.0f m · 等高线 %.0f/%.0f m · 垂直夸大 ×%.1f（展示级，非真实坡度）· 网格 %d×%d" % [
 		span_km, span_km / maxf(0.35, float(geo.call("bbox_aspect", bbox))),
-		12 if layer_id == "zg" else 10, m_per_px, elev_min, elev_max, vertical_exaggeration()]
+		12 if layer_id == "zg" else 10, m_per_px, elev_min, elev_max, ci.x, ci.y,
+		vertical_exaggeration(), grid_u, grid_v]
