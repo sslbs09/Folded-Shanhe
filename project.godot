@@ -22,6 +22,11 @@ LearningRecord="*res://scripts/records/learning_record.gd"
 Fonts="*res://scripts/core/font_provider.gd"
 GeoData="*res://scripts/data/geo_data.gd"
 TeachingSession="*res://scripts/session/teaching_session.gd"
+QualityTier="*res://scripts/core/quality_tier.gd"
+
+[shanhe]
+
+perf/tier="high"
 
 [display]
 
