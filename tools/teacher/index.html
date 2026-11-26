@@ -10,32 +10,33 @@
   body {
     margin: 0; overflow: hidden;
     font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-    color: #e6ddc7; background: #12100d;
+    color: #e6ddc7; background: #14110c;
   }
   header {
-    height: 50px; display: flex; align-items: center; gap: 18px; padding: 0 18px;
-    background: #1a1712; border-bottom: 1px solid #3a3021;
+    height: 50px; display: flex; align-items: center; gap: 14px; padding: 0 18px;
+    background: #191510; border-bottom: 1px solid #3a2f20;
   }
-  .brand { font-size: 18px; font-weight: 600; letter-spacing: .5px; color: #d9b66a; white-space: nowrap; }
-  .brand span { font-size: 12px; font-weight: 400; color: #8f836c; margin-left: 10px; letter-spacing: 0; }
+  .brand { font-size: 17px; font-weight: 600; letter-spacing: 1px; color: #d9b66a; white-space: nowrap; }
+  .brand span { font-size: 11px; font-weight: 400; color: #8f836c; margin-left: 10px; letter-spacing: 0; }
   .chip {
-    font-size: 12px; color: #a89a82; border: 1px solid #3f3526; border-radius: 999px;
+    font-size: 12px; color: #a89a82; border: 1px solid #3f3526; border-radius: 3px;
     padding: 3px 10px; white-space: nowrap; background: #17140f;
   }
   .chip b { color: #e7dcc2; font-weight: 500; }
+  .chip.dirty { color: #e8b36a; border-color: #8a5a2a; background: #241a10; }
   .spacer { flex: 1; }
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #8b3a2e; margin-right: 7px; }
   .dot.on { background: #77a86a; box-shadow: 0 0 6px #77a86a88; }
   main { display: flex; height: calc(100vh - 142px); min-height: 420px; }
   aside { background: #17140f; display: flex; flex-direction: column; overflow: auto; }
-  #left { width: 220px; border-right: 1px solid #332a1e; padding: 10px; gap: 10px; }
-  #right { width: 250px; border-left: 1px solid #332a1e; padding: 10px; gap: 10px; }
-  .card { background: #1d1913; border: 1px solid #352c20; border-radius: 5px; padding: 10px; }
-  .card h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1px; color: #c9a961; font-weight: 600; }
+  #left { width: 218px; border-right: 1px solid #332a1e; padding: 10px; gap: 10px; }
+  #right { width: 248px; border-left: 1px solid #332a1e; padding: 10px; gap: 10px; }
+  .card { background: #1c1812; border: 1px solid #332a1e; border-radius: 3px; padding: 10px; }
+  .card h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 2px; color: #c9a961; font-weight: 600; border-bottom: 1px solid #2e2619; padding-bottom: 6px; }
   .chapters { display: flex; flex-direction: column; gap: 4px; }
   .chapters button {
     text-align: left; background: transparent; color: #b9ac93; border: 1px solid transparent;
-    border-left: 2px solid #3a2f21; border-radius: 3px; padding: 5px 8px; font-size: 12px; cursor: pointer;
+    border-left: 3px solid #3a2f21; border-radius: 2px; padding: 5px 8px; font-size: 12px; cursor: pointer;
   }
   .chapters button:hover { background: #241e16; color: #ece2ca; }
   .chapters button.active { border-left-color: #b2372a; background: #2a2019; color: #f4e7c8; }
@@ -51,23 +52,26 @@
   .refs span { font-size: 10px; color: #c2a875; border: 1px solid #433823; border-radius: 3px; padding: 1px 5px; }
   #center { position: relative; flex: 1; min-width: 300px; background: #0d0c0a; overflow: hidden; }
   canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  canvas.loupe-on { cursor: none; }
   #mapTools {
     position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; align-items: center;
-    background: #17140fe8; border: 1px solid #3a3021; border-radius: 5px; padding: 4px 6px;
-    font-size: 11px; color: #a99c84; z-index: 2;
+    background: #17140fe8; border: 1px solid #3a3021; border-radius: 3px; padding: 4px 6px;
+    font-size: 11px; color: #a99c84; z-index: 3;
   }
   #mapTools button, .btn {
-    background: #241e16; color: #ded1b6; border: 1px solid #4a3d29; border-radius: 3px;
+    background: #241e16; color: #ded1b6; border: 1px solid #4a3d29; border-radius: 2px;
     padding: 4px 9px; font-size: 11px; cursor: pointer;
   }
   #mapTools button:hover, .btn:hover { border-color: #c9a961; color: #fff2d4; }
   #mapTools button.on { background: #4a2b1d; border-color: #a85b3a; color: #ffe9c8; }
-  #mapHint { position: absolute; right: 12px; top: 12px; font-size: 11px; color: #8f836e; background: #17140fcc; padding: 4px 8px; border-radius: 3px; }
+  #mapHint { position: absolute; right: 12px; top: 12px; font-size: 11px; color: #8f836e; background: #17140fcc; padding: 4px 8px; border-radius: 2px; z-index: 3; }
   #mapFoot {
     position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 14px; align-items: center;
-    padding: 6px 12px; font-size: 10px; color: #9a8d76; background: linear-gradient(transparent, #0d0c0ae6 40%);
+    padding: 6px 12px; font-size: 10px; color: #d8cba6; background: linear-gradient(transparent, #0d0c0ae8 45%);
+    z-index: 3;
   }
-  .sw { display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; }
+  .sw { display: inline-block; width: 12px; height: 4px; margin-right: 4px; vertical-align: -2px; }
+  .sw.arr { height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 10px solid; vertical-align: -1px; }
   #right label.layer {
     display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c2b498;
     padding: 4px 0; cursor: pointer;
@@ -80,7 +84,7 @@
   .btn.ghost { background: #1a1712; }
   select {
     width: 100%; background: #12100d; color: #e6ddc7; border: 1px solid #453a28;
-    border-radius: 3px; padding: 4px; font-size: 12px;
+    border-radius: 2px; padding: 4px; font-size: 12px;
   }
   .state { font-size: 11px; color: #b9ac93; white-space: pre-wrap; line-height: 1.6; }
   .pub { border-color: #5a3a24; }
@@ -91,9 +95,9 @@
   #studentState .task.done { color: #7fae70; }
   #studentState .task.wait { color: #8a6b4a; }
   details.debug { font-size: 10px; color: #756a59; }
-  details.debug pre { max-height: 120px; overflow: auto; white-space: pre-wrap; background: #12100d; padding: 6px; border-radius: 3px; }
+  details.debug pre { max-height: 120px; overflow: auto; white-space: pre-wrap; background: #12100d; padding: 6px; border-radius: 2px; }
   footer {
-    height: 92px; background: #1a1712; border-top: 1px solid #3a3021; padding: 8px 18px 6px;
+    height: 92px; background: #191510; border-top: 1px solid #3a2f20; padding: 8px 18px 6px;
     display: flex; flex-direction: column; gap: 4px;
   }
   .timelineTop { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #b7aa90; }
@@ -104,28 +108,13 @@
   #timeTicks span { position: absolute; transform: translateX(-50%); font-size: 10px; color: #7f735f; white-space: nowrap; }
   #timeTicks span b { display: block; text-align: center; color: #a99a7e; font-weight: 500; }
   .nowrap { white-space: nowrap; }
-  #evQuestion { color: #7a4a1e; font-size: 12px; line-height: 1.55; margin: 6px 0 4px; }
-  #evUnknown, #evObserve, #evLater { color: #6f6450; font-size: 11px; line-height: 1.55; margin-top: 5px; }
-  @media (max-width: 900px) {
-    main { padding: 6px; gap: 6px; }
-    #left { width: 120px; padding: 5px; }
-    #right { width: 180px; padding: 5px; }
-    .card { padding: 5px; }
-    .btnrow .btn { font-size: 10px; padding: 3px 4px; }
-    #evSummary, .known, #evRefs, #evRefList { display: none; }
-    .chapters button em { display: none; }
-    .chapters button { font-size: 9px; padding: 3px 3px; }
-    .card h2 { font-size: 11px; }
-    #evMeta { font-size: 10px; }
-    .brand { font-size: 14px; }
-    #mapFoot { gap: 8px; font-size: 9px; }
-    #mapTools button { padding: 2px 5px; font-size: 10px; }
-  }
+  #evQuestion { color: #c98d4e; font-size: 12px; line-height: 1.55; margin: 6px 0 4px; }
+  #evUnknown, #evObserve, #evLater { color: #8a7d64; font-size: 11px; line-height: 1.55; margin-top: 5px; }
   @media (max-width: 1150px) {
     #left { width: 190px; padding: 7px; }
     #right { width: 212px; padding: 7px; }
     .card { padding: 7px; }
-    .brand { font-size: 15px; }
+    .brand { font-size: 14px; }
     .brand span { display: none; }
     #mapTools { left: 6px; top: 6px; padding: 3px 4px; gap: 3px; }
     #mapTools button { padding: 3px 6px; }
@@ -141,10 +130,10 @@
 </head>
 <body>
 <header>
-  <div class="brand">折叠的山河<span>教师战役地图 · 2.5D</span></div>
-  <div class="chip" id="modeChip">全局 / 事件</div>
+  <div class="brand">折叠的山河<span>教师战役地图 · 1935</span></div>
+  <div class="chip" id="modeChip">事件聚焦 · 3/10</div>
   <div class="chip" id="scopeChip">视野：<b>事件</b></div>
-  <div class="chip" id="phaseChip">章节时点</div>
+  <div class="chip" id="phaseChip">当前章节时点</div>
   <div class="spacer"></div>
   <div class="chip" id="studentChip">学生端：<b>等待连接</b></div>
   <div class="chip"><span class="dot" id="dot"></span><span id="conn">连接中…</span></div>
@@ -160,10 +149,10 @@
       <div id="evTitle">—</div>
       <div id="evMeta">—</div>
       <p id="evSummary"></p>
-      <p id="evQuestion" class="q"></p>
-      <div id="evUnknown" class="sub"></div>
-      <div id="evObserve" class="sub"></div>
-      <div id="evLater" class="sub"></div>
+      <p id="evQuestion"></p>
+      <div id="evUnknown"></div>
+      <div id="evObserve"></div>
+      <div id="evLater"></div>
       <div class="kv" id="evFocus"></div>
       <ul class="known" id="evKnown"></ul>
     </div>
@@ -177,6 +166,7 @@
     <div id="mapTools">
       <button id="modeGlobal">全局态势</button>
       <button id="modeEvent" class="on">事件聚焦</button>
+      <button id="loupe">放大镜</button>
       <button id="fit">适配</button>
       <button id="zoomIn">+</button>
       <button id="zoomOut">−</button>
@@ -184,17 +174,19 @@
     <div id="mapHint">滚轮缩放 · 拖动平移 · 点击地点设为关注</div>
     <canvas id="map"></canvas>
     <div id="mapFoot">
-      <span><span class="sw" style="background:#b2372a"></span>红军行动</span>
-      <span><span class="sw" style="background:#2f4d8c"></span>国民党军</span>
-      <span><span class="sw" style="background:#8c6a1e"></span>交战</span>
-      <span><span class="sw" style="background:#2f8fb0"></span>赤水河</span>
+      <span><span class="sw arr" style="border-bottom-color:#b23a2e"></span>红军行动（示意）</span>
+      <span><span class="sw arr" style="border-bottom-color:#2f4d8c"></span>国民党军行动（示意）</span>
+      <span><span class="sw" style="background:#b23a2e;transform:rotate(45deg);width:9px;height:9px"></span>红军部署</span>
+      <span><span class="sw" style="background:#2f4d8c;transform:rotate(45deg);width:9px;height:9px"></span>国民党军部署</span>
+      <span><span class="sw" style="background:#9a6a22;width:10px;height:10px"></span>交战地点</span>
+      <span><span class="sw" style="background:#2b6b8f"></span>赤水河</span>
       <span id="footInfo" style="margin-left:auto"></span>
     </div>
   </section>
   <aside id="right">
     <div class="card">
       <h2>军事图层</h2>
-      <label class="layer"><input type="checkbox" data-layer="terrain" checked> 地形山体阴影</label>
+      <label class="layer"><input type="checkbox" data-layer="terrain" checked> 地形晕渲底图</label>
       <label class="layer"><input type="checkbox" data-layer="red_ops" checked> 红军行动与部署</label>
       <label class="layer"><input type="checkbox" data-layer="kmt_ops" checked> 国民党军行动与部署</label>
       <label class="layer"><input type="checkbox" data-layer="battle_sites" checked> 交战地点</label>
@@ -243,6 +235,11 @@
   <div id="timeTicks"></div>
 </footer>
 <script>
+/* ============================================================
+ * 《折叠的山河》教师战役地图 V19 — E方向品质升级
+ * 只读 server.js；本文件内联全部渲染（服务端不托管独立静态文件）
+ * 协议：预览/发布分离、POST /api/state 的 8 个字段与 V18.1 完全一致
+ * ============================================================ */
 var TOKEN = new URLSearchParams(location.search).get("token") || "";
 var canvas = document.getElementById("map");
 var ctx = canvas.getContext("2d");
@@ -255,8 +252,20 @@ var reliefImages = { global: null, zg: null };
 var view = { clon: 106.1, clat: 27.6, ppd: 300 };
 var autoFit = true;
 var dragging = null;
+var mouse = { x: -1, y: -1 };
+var loupeOn = false;
 var labelBoxes = [];
 var pendingLabels = [];
+
+/* ---------- 配色（历史档案 · 课堂投影可读） ---------- */
+var COL = {
+  paper: "#e2d1a8",
+  red: "#b23a2e", redDark: "#7c2118",
+  blue: "#2f4d8c", blueDark: "#1d3260",
+  ochre: "#9a6a22", ochreDark: "#6e4a14",
+  river: "#2b6b8f", riverEdge: "#143d56",
+  ink: "#2c2216", inkSoft: "#4a3a24"
+};
 
 function $(id) { return document.getElementById(id); }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -267,34 +276,16 @@ function sameState(a, b) {
   return JSON.stringify(a.layers || []) === JSON.stringify(b.layers || []);
 }
 function isDirty() { return preview && serverState && !sameState(preview, serverState); }
-
-function nodeTime(id) {
-  var t = data && data.node_times ? data.node_times[id] : null;
-  return t == null ? 10.0 : Number(t);
-}
+function nodeTime(id) { var t = data && data.node_times ? data.node_times[id] : null; return t == null ? 10.0 : Number(t); }
 function nodeEndTime(id) {
   var m = (data && data.map_view && data.map_view.node_end_time) || {};
   if (m[id] != null) return Number(m[id]);
   return nodeTime(id) + 2.0;
 }
-function isFutureTime() {
-  return preview && Number(preview.time_sort) > nodeEndTime(preview.chapter_id) + 0.05;
-}
-function node(id) {
-  var ns = data ? data.nodes : [];
-  for (var i = 0; i < ns.length; i++) if (ns[i].id === id) return ns[i];
-  return null;
-}
-function source(id) {
-  var ss = data ? (data.sources || []) : [];
-  for (var i = 0; i < ss.length; i++) if (ss[i].id === id) return ss[i];
-  return null;
-}
-function loc(id) {
-  var ls = data ? data.locations : [];
-  for (var i = 0; i < ls.length; i++) if (ls[i].location_id === id) return ls[i];
-  return null;
-}
+function isFutureTime() { return preview && Number(preview.time_sort) > nodeEndTime(preview.chapter_id) + 0.05; }
+function node(id) { var ns = data ? data.nodes : []; for (var i = 0; i < ns.length; i++) if (ns[i].id === id) return ns[i]; return null; }
+function source(id) { var ss = data ? (data.sources || []) : []; for (var i = 0; i < ss.length; i++) if (ss[i].id === id) return ss[i]; return null; }
+function loc(id) { var ls = data ? data.locations : []; for (var i = 0; i < ls.length; i++) if (ls[i].location_id === id) return ls[i]; return null; }
 function timeLabel(t) {
   var labels = (data && data.map_view && data.map_view.time_labels) || [];
   var best = "3/10";
@@ -327,36 +318,22 @@ function bboxFor(s) {
   if (!l) return [105.8, 27.3, 106.7, 27.9];
   var span = spanFor(s.chapter_id);
   var aspect = Number((data.map_view && data.map_view.aspect) || 1.42);
-  var halfW = span / 2;
-  var halfH = halfW / aspect;
+  var halfW = span / 2, halfH = halfW / aspect;
   var kmLon = 111.320 * Math.cos(l.latitude * Math.PI / 180);
-  var dLon = halfW / kmLon;
-  var dLat = halfH / 111.133;
+  var dLon = halfW / kmLon, dLat = halfH / 111.133;
   return [l.longitude - dLon, l.latitude - dLat, l.longitude + dLon, l.latitude + dLat];
 }
-
-/* 把地理 bbox 扩/裁到画布比例，避免只在地图中央出现一块矩形地形、四周米黄空框。
-   只改变取景范围，不改变经纬度与地形高度。 */
 function displayBBox(b, W, H) {
   if (!b || !data) return b;
   var aspectCanvas = W / Math.max(1, H);
   var cLon = (b[0] + b[2]) / 2, cLat = (b[1] + b[3]) / 2;
   var kmLon = 111.320 * Math.cos(cLat * Math.PI / 180);
-  var wKm = (b[2] - b[0]) * kmLon;
-  var hKm = (b[3] - b[1]) * 111.133;
+  var wKm = (b[2] - b[0]) * kmLon, hKm = (b[3] - b[1]) * 111.133;
   var cur = wKm / Math.max(0.0001, hKm);
   var out = b.slice();
-  if (cur < aspectCanvas) {
-    wKm = hKm * aspectCanvas;
-    var dLon = (wKm / kmLon) / 2;
-    out = [cLon - dLon, b[1], cLon + dLon, b[3]];
-  } else if (cur > aspectCanvas) {
-    hKm = wKm / aspectCanvas;
-    var dLat = (hKm / 111.133) / 2;
-    out = [b[0], cLat - dLat, b[2], cLat + dLat];
-  }
+  if (cur < aspectCanvas) { wKm = hKm * aspectCanvas; var dLon = (wKm / kmLon) / 2; out = [cLon - dLon, b[1], cLon + dLon, b[3]]; }
+  else if (cur > aspectCanvas) { hKm = wKm / aspectCanvas; var dLat = (hKm / 111.133) / 2; out = [b[0], cLat - dLat, b[2], cLat + dLat]; }
   var g = (data.map_view && data.map_view.global_bbox) || [104.6, 26.8, 107.3, 29.0];
-  // 取景范围不能越出已有 DEM 全域；越界时整体平移，保持比例但不伪造数据
   var wOut = out[2] - out[0], hOut = out[3] - out[1];
   if (out[0] < g[0]) { out[0] = g[0]; out[2] = g[0] + wOut; }
   if (out[2] > g[2]) { out[2] = g[2]; out[0] = g[2] - wOut; }
@@ -373,9 +350,10 @@ function reliefFor(bbox) {
   }
   return layers[0] || null;
 }
-function log(text) {
-  if (!data) return;
-  console.log("[teacher]", text);
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function hexA(hex, a) {
+  var n = parseInt(hex.slice(1), 16);
+  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
 }
 
 /* ---------------- 视图 ---------------- */
@@ -383,15 +361,14 @@ function canvasSize() {
   var dpr = window.devicePixelRatio || 1;
   var w = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { w: w, h: h };
 }
 function fitBBox(bbox, pad) {
   var s = canvasSize();
-  var p = pad == null ? 34 : pad;
+  var p = pad == null ? 30 : pad;
   var lat0 = (bbox[1] + bbox[3]) / 2;
   var bw = (bbox[2] - bbox[0]) * Math.cos(lat0 * Math.PI / 180);
   var bh = bbox[3] - bbox[1];
@@ -401,102 +378,177 @@ function fitBBox(bbox, pad) {
   view.clat = lat0;
   autoFit = true;
 }
-function project(lon, lat) {
-  var s = canvasSize();
-  var co = Math.cos(view.clat * Math.PI / 180);
-  return {
-    x: s.w / 2 + (lon - view.clon) * view.ppd * co,
-    y: s.h / 2 - (lat - view.clat) * view.ppd
-  };
+function projectV(vg, lon, lat) {
+  var co = Math.cos(vg.clat * Math.PI / 180);
+  return { x: vg.w / 2 + (lon - vg.clon) * vg.ppd * co, y: vg.h / 2 - (lat - vg.clat) * vg.ppd };
 }
 function unproject(x, y) {
   var s = canvasSize();
   var co = Math.cos(view.clat * Math.PI / 180);
-  return {
-    lon: view.clon + (x - s.w / 2) / (view.ppd * co),
-    lat: view.clat - (y - s.h / 2) / view.ppd
-  };
+  return { lon: view.clon + (x - s.w / 2) / (view.ppd * co), lat: view.clat - (y - s.h / 2) / view.ppd };
 }
+function currentView() {
+  var s = canvasSize();
+  return { clon: view.clon, clat: view.clat, ppd: view.ppd, w: s.w, h: s.h };
+}
+
+/* ---------------- 地名分级 ---------------- */
+/* 按史料角色分级（不新增地名，仅按已有地点的重要性分层） */
+var TIER1 = { zunyi_site: 1, gouba: 1, zhaxi: 1, dagu_xinchang: 1 };
+var TIER2 = { tucheng: 1, maotai: 1, erlangtan: 1, taipingdu: 1, lubanchang: 1, wujiang_crossings: 1 };
+function tierOf(l) {
+  if (TIER1[l.location_id]) return 1;
+  if (TIER2[l.location_id]) return 2;
+  return 3;
+}
+function isEst(l) { return String(l.precision || "").indexOf("推定") >= 0; }
+function estMeters(l) { return Number(l.uncertainty_m || 0); }
 
 /* ---------------- 渲染 ---------------- */
 function render() {
   if (!data || !preview) return;
   var s = canvasSize();
-  var W = s.w, H = s.h;
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#d8cdb4";
-  ctx.fillRect(0, 0, W, H);
-  var bbox = displayBBox(bboxFor(preview), W, H);
+  var vg = currentView();
+  var bbox = displayBBox(bboxFor(preview), vg.w, vg.h);
   if (autoFit) fitBBox(bbox, 0);
-  labelBoxes = [];
-  pendingLabels = [];
-  drawRelief(bbox, W, H);
-  drawGraticule(bbox, W, H);
-  drawRivers(bbox);
-  drawRoutes(bbox);
-  drawActions(bbox);
-  drawBattles(bbox);
-  drawCampaign(bbox);
-  drawLocations(bbox);
-  drawFocus(bbox);
-  flushLabels();
-  drawMapOverlay(bbox, W, H);
+  vg = currentView();
+  bbox = displayBBox(bboxFor(preview), vg.w, vg.h);
+  labelBoxes = []; pendingLabels = [];
+  /* 保留区：标题横幅与副标题、左上工具条、右上提示、指北针、概览小窗、比例尺——地名一律避让 */
+  (function () {
+    var tn = node(preview.chapter_id) ? node(preview.chapter_id).title : "";
+    ctx.font = "700 16px 'Microsoft YaHei'";
+    var tw = ctx.measureText(tn).width;
+    labelBoxes.push({ x: vg.w / 2 - 250, y: 6, w: 500, h: 62 });
+    labelBoxes.push({ x: 6, y: 6, w: 330, h: 52 });
+    labelBoxes.push({ x: vg.w - 252, y: 6, w: 246, h: 34 });
+    labelBoxes.push({ x: vg.w - 64, y: 0, w: 64, h: 56 });
+    labelBoxes.push({ x: vg.w - 196, y: vg.h - 190, w: 196, h: 188 });
+    labelBoxes.push({ x: 6, y: vg.h - 62, w: 190, h: 58 });
+  })();
+  drawScene(vg, bbox, null);
+  /* 放大镜局部视窗 */
+  if (loupeOn && mouse.x >= 0 && mouse.x < vg.w && mouse.y >= 0 && mouse.y < vg.h) {
+    var g = unproject(mouse.x, mouse.y);
+    var vg2 = { clon: g.lon, clat: g.lat, ppd: view.ppd * 2.8, w: vg.w, h: vg.h };
+    var R = 96;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R, 0, Math.PI * 2); ctx.clip();
+    drawScene(vg2, bbox, { x: mouse.x, y: mouse.y, r: R });
+    ctx.restore();
+    /* 镜框与手柄 */
+    ctx.save();
+    ctx.strokeStyle = "rgba(20,14,8,0.9)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(240,220,170,0.7)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R - 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "rgba(20,14,8,0.85)";
+    ctx.font = "11px 'Microsoft YaHei'";
+    ctx.fillText("放大局部 ×2.8", mouse.x - 40, mouse.y + R + 16);
+    ctx.restore();
+  }
   $("footInfo").textContent = "视野 " + Math.round(spanFor(preview.chapter_id)) + " km · " +
-    (reliefFor(bbox) ? reliefFor(bbox).note : "") + " · 非卫星影像";
+    (reliefFor(bbox) ? reliefFor(bbox).note : "") + " · 底图为DEM晕渲（非卫星影像）";
   updateDebug();
 }
 
-function drawRelief(bbox, W, H) {
+/* 通用场景绘制：vg 为投影视图，clip 为圆形裁剪（放大镜用） */
+function drawScene(vg, bbox, clip) {
+  /* 纸面 */
+  ctx.fillStyle = COL.paper;
+  ctx.fillRect(0, 0, vg.w, vg.h);
+  drawRelief(vg, bbox, clip);
+  if (!clip) drawGraticule(vg, bbox);
+  drawRivers(vg, bbox, clip);
+  if (militaryAllowed()) {
+    drawRoutes(vg, bbox, clip);
+    drawActions(vg, bbox, clip);
+    drawBattles(vg, bbox, clip);
+    drawCampaign(vg, bbox, clip);
+  }
+  drawLocations(vg, bbox, clip);
+  if (clip) { pendingLabels = []; } else { flushLabels(); }
+  if (!clip) {
+    drawFocus(vg, bbox);
+    drawOverlays(vg, bbox);
+  }
+}
+
+/* 地形晕渲：多方向光照 + 暖色纸感着色（同一 DEM，不新增数据） */
+function drawRelief(vg, bbox, clip) {
+  if (!layerOn("terrain")) return;
   var layer = reliefFor(bbox);
-  if (!layer || !preview.layers || preview.layers.indexOf("terrain") < 0) return;
+  if (!layer) return;
   var img = reliefImages[layer.id];
   if (!img) return;
   var lb = layer.bbox;
-  var u0 = (bbox[0] - lb[0]) / (lb[2] - lb[0]);
-  var u1 = (bbox[2] - lb[0]) / (lb[2] - lb[0]);
-  var v0 = (lb[3] - bbox[3]) / (lb[3] - lb[1]);
-  var v1 = (lb[3] - bbox[1]) / (lb[3] - lb[1]);
-  u0 = Math.max(0, Math.min(1, u0)); u1 = Math.max(0, Math.min(1, u1));
-  v0 = Math.max(0, Math.min(1, v0)); v1 = Math.max(0, Math.min(1, v1));
-  var p0 = project(bbox[0], bbox[3]);
-  var p1 = project(bbox[2], bbox[1]);
+  var u0 = clamp((bbox[0] - lb[0]) / (lb[2] - lb[0]), 0, 1);
+  var u1 = clamp((bbox[2] - lb[0]) / (lb[2] - lb[0]), 0, 1);
+  var v0 = clamp((lb[3] - bbox[3]) / (lb[3] - lb[1]), 0, 1);
+  var v1 = clamp((lb[3] - bbox[1]) / (lb[3] - lb[1]), 0, 1);
+  if (u1 <= u0 || v1 <= v0) return;
+  var p0 = projectV(vg, bbox[0], bbox[3]);
+  var p1 = projectV(vg, bbox[2], bbox[1]);
+  var dw = p1.x - p0.x, dh = p1.y - p0.y;
   ctx.save();
-  ctx.globalAlpha = 0.98;
-  ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height,
-    p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+  if (clip) { ctx.beginPath(); ctx.arc(clip.x, clip.y, clip.r, 0, Math.PI * 2); ctx.clip(); }
+  /* 主光照晕渲（北西向） */
+  ctx.filter = "contrast(1.16) saturate(0.80)";
+  ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, p0.x, p0.y, dw, dh);
+  /* 反向补光（南东向低透明），形成山体体积感 */
+  ctx.save();
+  ctx.beginPath(); ctx.rect(p0.x, p0.y, dw, dh); ctx.clip();
+  ctx.globalAlpha = 0.18;
+  ctx.filter = "contrast(1.08) brightness(1.08)";
+  ctx.translate(p0.x + dw, p0.y);
+  ctx.scale(-1, 1);
+  ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, 0, 0, dw, dh);
   ctx.restore();
-  var g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "rgba(247,240,220,0.10)");
-  g.addColorStop(1, "rgba(28,24,18,0.20)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  ctx.filter = "none";
+  /* 暖色纸感罩层（档案纸） */
+  ctx.fillStyle = "rgba(122,84,36,0.10)";
+  ctx.fillRect(p0.x, p0.y, dw, dh);
+  ctx.restore();
 }
 
-function drawGraticule(bbox, W, H) {
+function drawGraticule(vg, bbox) {
   var span = bbox[2] - bbox[0];
   var step = span < 0.45 ? 0.1 : span < 1.1 ? 0.25 : span < 2.0 ? 0.5 : 1.0;
   ctx.save();
-  ctx.strokeStyle = "rgba(45,38,28,0.16)";
-  ctx.fillStyle = "rgba(45,38,28,0.55)";
+  ctx.strokeStyle = "rgba(70,52,28,0.13)";
+  ctx.fillStyle = "rgba(70,52,28,0.78)";
   ctx.lineWidth = 1;
   ctx.font = "10px 'Microsoft YaHei'";
+  ctx.textBaseline = "alphabetic";
   for (var lon = Math.ceil(bbox[0] / step) * step; lon < bbox[2]; lon += step) {
-    var x = project(lon, bbox[1]).x;
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    ctx.fillText(lon.toFixed(2) + "°E", x + 3, 14);
+    var x = projectV(vg, lon, bbox[1]).x;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, vg.h); ctx.stroke();
+    /* 经度注记放底边（避开顶部标题横幅），纸底描边；概览小窗下不注记 */
+    var ltx = clamp(x - 16, 4, vg.w - 46), lty = vg.h - 32;
+    if (ltx < vg.w - 200) {
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,226,192,0.85)";
+      ctx.strokeText(lon.toFixed(2) + "°E", ltx, lty);
+      ctx.lineWidth = 1; ctx.fillStyle = "rgba(70,52,28,0.78)";
+      ctx.fillText(lon.toFixed(2) + "°E", ltx, lty);
+    }
   }
   for (var lat = Math.ceil(bbox[1] / step) * step; lat < bbox[3]; lat += step) {
-    var y = project(bbox[0], lat).y;
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    ctx.fillText(lat.toFixed(2) + "°N", 4, y - 3);
+    var y = projectV(vg, bbox[0], lat).y;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(vg.w, y); ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,226,192,0.85)";
+    ctx.strokeText(lat.toFixed(2) + "°N", 6, y + 3);
+    ctx.lineWidth = 1; ctx.fillStyle = "rgba(70,52,28,0.78)";
+    ctx.fillText(lat.toFixed(2) + "°N", 6, y + 3);
   }
   ctx.restore();
 }
 
-function drawRivers(bbox) {
+/* 河流：深色水缘 + 主水色 + 高光，增强可读性 */
+function drawRivers(vg, bbox, clip) {
   var segs = data.rivers || [];
   ctx.save();
-  ctx.lineCap = "round";
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
   for (var i = 0; i < segs.length; i++) {
     var pts = segs[i].pts || [];
     var started = false;
@@ -504,11 +556,29 @@ function drawRivers(bbox) {
     for (var k = 0; k < pts.length; k++) {
       var lon = pts[k][0], lat = pts[k][1];
       if (lon < bbox[0] - 0.4 || lon > bbox[2] + 0.4 || lat < bbox[1] - 0.4 || lat > bbox[3] + 0.4) { started = false; continue; }
-      var p = project(lon, lat);
+      var p = projectV(vg, lon, lat);
       if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
     }
-    ctx.strokeStyle = "rgba(20,40,48,0.55)"; ctx.lineWidth = 3.6; ctx.stroke();
-    ctx.strokeStyle = "#2f8fb0"; ctx.lineWidth = 1.8; ctx.stroke();
+    if (!started) continue;
+    ctx.strokeStyle = COL.riverEdge; ctx.lineWidth = 5.2; ctx.stroke();
+    ctx.strokeStyle = COL.river; ctx.lineWidth = 3.0; ctx.stroke();
+    ctx.strokeStyle = "rgba(190,225,240,0.55)"; ctx.lineWidth = 0.9; ctx.stroke();
+  }
+  /* 赤水河标签：沿最长段中点 */
+  var longest = null;
+  for (var j = 0; j < segs.length; j++) {
+    if (!longest || (segs[j].pts || []).length > (longest.pts || []).length) longest = segs[j];
+  }
+  if (longest) {
+    var mid = longest.pts[Math.floor(longest.pts.length / 2)];
+    var mp = projectV(vg, mid[0], mid[1]);
+    if (mp.x > 20 && mp.x < vg.w - 60 && mp.y > 20 && mp.y < vg.h - 30) {
+      ctx.font = "italic 12px 'Microsoft YaHei'";
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(226,209,168,0.9)";
+      ctx.strokeText("赤水河", mp.x, mp.y - 6);
+      ctx.fillStyle = "#1d4e6b";
+      ctx.fillText("赤水河", mp.x, mp.y - 6);
+    }
   }
   ctx.restore();
 }
@@ -543,239 +613,355 @@ function actionLoc(a) {
 }
 function layerOn(key) { return (preview.layers || []).indexOf(key) >= 0; }
 
-function drawRoutes(bbox) {
+/* 军事行动箭头：套管线 + 主色 + 标准箭镞 */
+function drawRoutes(vg, bbox, clip) {
   var rs = visibleRoutes();
-  var labeled = 0;
   ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  var labeled = 0;
   for (var i = 0; i < rs.length; i++) {
     var r = rs[i];
     if (r.side === "red" && !layerOn("red_ops")) continue;
     if (r.side === "kmt" && !layerOn("kmt_ops")) continue;
     var pts = r.points || [];
-    var col = r.side === "red" ? "#b2372a" : "#2f4d8c";
+    if (pts.length < 2) continue;
+    var col = r.side === "red" ? COL.red : COL.blue;
+    var band = String(r.type || "").indexOf("区域带") >= 0;
     var lastA = null, lastB = null;
     ctx.beginPath();
     for (var k = 0; k < pts.length; k++) {
-      var p = project(pts[k][0], pts[k][1]);
+      var p = projectV(vg, pts[k][0], pts[k][1]);
       if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
       lastA = lastB; lastB = p;
     }
-    ctx.strokeStyle = hexA(col, 0.30); ctx.lineWidth = 10; ctx.stroke();
-    ctx.strokeStyle = col; ctx.lineWidth = 4.6; ctx.stroke();
-    if (lastA && lastB) arrowHead(lastB, { x: lastB.x - lastA.x, y: lastB.y - lastA.y }, col);
-    if (lastA && lastB) {
+    if (band) {
+      ctx.strokeStyle = hexA(col, 0.14); ctx.lineWidth = 14; ctx.stroke();
+    }
+    ctx.strokeStyle = hexA("#1a120a", 0.35); ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 3.4; ctx.stroke();
+    if (lastA && lastB) militaryArrowHead(lastB, lastB.x - lastA.x, lastB.y - lastA.y, col, 9);
+    if (lastA && lastB && !clip) {
       var mid = { x: (lastA.x + lastB.x) / 2, y: (lastA.y + lastB.y) / 2 };
       var lab = String(r.label || r.note || "");
-      if (lab.length > 24) lab = lab.slice(0, 24) + "…";
       if (lab && preview.map_scope !== "global" && labeled < 3) {
-        queueLabel(mid.x + 6, mid.y - 8, lab, col, 10, 4);
+        haloLabel(mid.x + 8, mid.y - 8, lab, col, 10, 3, true);
         labeled++;
       }
     }
   }
   ctx.restore();
 }
-function arrowHead(tip, dir, col) {
-  var len = Math.sqrt(dir.x * dir.x + dir.y * dir.y);
+function militaryArrowHead(tip, dx, dy, col, size) {
+  var len = Math.sqrt(dx * dx + dy * dy);
   if (len < 0.1) return;
-  var dx = dir.x / len, dy = dir.y / len;
-  var nx = -dy, ny = dx;
+  var ux = dx / len, uy = dy / len;
+  var nx = -uy, ny = ux;
+  var L = size * 2.2, W = size * 1.1;
   ctx.save();
   ctx.fillStyle = col;
   ctx.beginPath();
-  ctx.moveTo(tip.x + dx * 14, tip.y + dy * 14);
-  ctx.lineTo(tip.x - dx * 2 + nx * 7, tip.y - dy * 2 + ny * 7);
-  ctx.lineTo(tip.x - dx * 2 - nx * 7, tip.y - dy * 2 - ny * 7);
+  ctx.moveTo(tip.x + ux * L, tip.y + uy * L);
+  ctx.lineTo(tip.x - ux * 2 + nx * W, tip.y - uy * 2 + ny * W);
+  ctx.lineTo(tip.x - ux * 4, tip.y - uy * 4);
+  ctx.lineTo(tip.x - ux * 2 - nx * W, tip.y - uy * 2 - ny * W);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
 }
 
-function drawActions(bbox) {
+/* 部队部署标记：菱形（红=朱砂，蓝=普鲁士蓝），旁注番号 */
+function drawActions(vg, bbox, clip) {
   var as = visibleActions();
-  var shown = 0;
-  var labeled = {};
+  var shown = 0, labeled = {};
   ctx.save();
-  ctx.font = "11px 'Microsoft YaHei'";
   for (var i = 0; i < as.length; i++) {
     var a = as[i];
     if (a.side === "red" && !layerOn("red_ops")) continue;
     if (a.side === "kmt" && !layerOn("kmt_ops")) continue;
     var l = actionLoc(a);
     if (!l) continue;
-    if (l.longitude < bbox[0] || l.longitude > bbox[2] || l.latitude < bbox[1] || l.latitude > bbox[3]) continue;
-    var p = project(l.longitude, l.latitude);
-    var col = a.side === "red" ? "#b2372a" : "#2f4d8c";
-    var d = a.side === "red" ? -1 : 1;
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - 12 * d);
-    ctx.lineTo(p.x + 8 * d, p.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.lineTo(p.x - 8 * d, p.y);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "rgba(20,15,10,0.45)"; ctx.lineWidth = 0.8; ctx.stroke();
-    // 同一地点只标一次，避免苟坝 20 余人会议的多条行动文字压在一起
-    if (shown < 6 && !labeled[l.location_id]) {
+    if (l.longitude < bbox[0] - 0.1 || l.longitude > bbox[2] + 0.1 || l.latitude < bbox[1] - 0.1 || l.latitude > bbox[3] + 0.1) continue;
+    var p = projectV(vg, l.longitude, l.latitude);
+    var col = a.side === "red" ? COL.red : COL.blue;
+    drawDiamond(p.x, p.y, 6.5, col);
+    if (shown < 10 && !labeled[l.location_id]) {
       labeled[l.location_id] = true;
       var unit = String(a.unit || "");
-      if (unit.length > 9) unit = unit.slice(0, 9) + "…";
-      if (unit) queueLabel(p.x + 10, p.y - 6, unit, col, 10, 3);
+      if (unit.length > 11) unit = unit.slice(0, 11) + "…";
+      if (unit && !clip) haloLabel(p.x + 11, p.y - 6, unit, col, 10, 4, false);
     }
     shown++;
   }
   ctx.restore();
 }
-
-function drawBattles(bbox) {
-  if (!militaryAllowed()) return;
-  if (!layerOn("battle_sites")) return;
-  var t = Number(preview.time_sort);
-  var sites = [];
-  if (t >= 14.9) sites.push({ id: "lubanchang", text: "3/15 鲁班场战斗" });
-  var ls = data.locations || [];
-  for (var i = 0; i < sites.length; i++) {
-    var l = loc(sites[i].id);
-    if (!l) continue;
-    var p = project(l.longitude, l.latitude);
-    ctx.save();
-    ctx.strokeStyle = "#7d5a16"; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(p.x - 7, p.y - 7); ctx.lineTo(p.x + 7, p.y + 7);
-    ctx.moveTo(p.x + 7, p.y - 7); ctx.lineTo(p.x - 7, p.y + 7); ctx.stroke();
-    label(p.x + 12, p.y + 30, sites[i].text, "#6b4d14", 10, 2);
-    ctx.restore();
-  }
+function drawDiamond(x, y, r, col) {
+  ctx.save();
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.8, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.8, y);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(20,14,8,0.55)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = "rgba(255,246,220,0.9)";
+  ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 
-function drawCampaign(bbox) {
+/* 交战地点：五角星 */
+function drawBattles(vg, bbox, clip) {
+  if (!layerOn("battle_sites")) return;
+  var as = visibleActions();
+  var seen = {};
+  for (var i = 0; i < as.length; i++) {
+    var a = as[i];
+    if (String(a.title || "").indexOf("战斗") < 0) continue;
+    var l = actionLoc(a);
+    if (!l) continue;
+    if (seen[l.location_id]) continue;
+    seen[l.location_id] = true;
+    var p = projectV(vg, l.longitude, l.latitude);
+    drawStar(p.x, p.y, 9, COL.ochre);
+    if (!clip) haloLabel(p.x + 13, p.y + 4, "交战·" + String(a.title).slice(0, 8), COL.ochreDark, 10, 3, false);
+  }
+}
+function drawStar(x, y, r, col) {
+  ctx.save();
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  for (var i = 0; i < 10; i++) {
+    var ang = -Math.PI / 2 + i * Math.PI / 5;
+    var rr = (i % 2 === 0) ? r : r * 0.45;
+    var px = x + Math.cos(ang) * rr, py = y + Math.sin(ang) * rr;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(30,20,8,0.6)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.restore();
+}
+
+/* 四渡事件（全局态势编号圈） */
+function drawCampaign(vg, bbox, clip) {
   if (preview.map_scope !== "global") return;
   var es = data.campaign || [];
   for (var i = 0; i < es.length; i++) {
     var e = es[i];
     var l = loc((e.crossings || [])[0]);
-    if (!l || !inBBox(l, bbox)) continue;
-    var p = project(l.longitude, l.latitude);
+    if (!l || l.longitude < bbox[0] || l.longitude > bbox[2] || l.latitude < bbox[1] || l.latitude > bbox[3]) continue;
+    var p = projectV(vg, l.longitude, l.latitude);
     ctx.save();
     ctx.fillStyle = "rgba(245,238,220,0.95)";
-    ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#8a6a2e"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = COL.ochreDark; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.fillStyle = "#5b3d14";
-    ctx.font = "600 11px 'Microsoft YaHei'";
-    ctx.fillText(String(e.order), p.x - 3, p.y + 4);
+    ctx.font = "700 11px 'Microsoft YaHei'";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(e.order), p.x, p.y + 0.5);
     ctx.restore();
-    queueLabel(p.x + 12, p.y - 5, e.title + " " + e.date_label, "#6b4a18", 10, 2);
+    if (!clip) haloLabel(p.x + 14, p.y - 6, e.title + " " + e.date_label, COL.ochreDark, 10, 2, false);
   }
 }
 
-function drawLocations(bbox) {
+/* 地名分级渲染：T1 区域重镇 / T2 渡口城镇 / T3 推定小点；按视野缩放出现 */
+function drawLocations(vg, bbox, clip) {
   var ls = data.locations || [];
-  ctx.save();
+  var spanKm = (bbox[2] - bbox[0]) * 111.320 * Math.cos((bbox[1] + bbox[3]) / 2 * Math.PI / 180);
   for (var i = 0; i < ls.length; i++) {
     var l = ls[i];
-    if (l.longitude < bbox[0] || l.longitude > bbox[2] || l.latitude < bbox[1] || l.latitude > bbox[3]) continue;
-    var p = project(l.longitude, l.latitude);
-    var est = String(l.precision || "").indexOf("推定") >= 0;
-    ctx.fillStyle = est ? "#7a7264" : "#5a4120";
-    ctx.beginPath(); ctx.arc(p.x, p.y, 3.1, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#f2ead8";
-    ctx.beginPath(); ctx.arc(p.x - 0.6, p.y - 0.6, 1.0, 0, Math.PI * 2); ctx.fill();
-    label(p.x + 7, p.y - 5, l.historical_name, "#33281a", 12, 1);
+    if (l.longitude < bbox[0] - 0.05 || l.longitude > bbox[2] + 0.05 || l.latitude < bbox[1] - 0.05 || l.latitude > bbox[3] + 0.05) continue;
+    var t = tierOf(l);
+    /* 缩放层级：全局看 T1；事件级看 T1+T2；推近后看 T3 */
+    if (spanKm > 150 && t > 1) continue;
+    if (spanKm > 90 && t > 2) continue;
+    var p = projectV(vg, l.longitude, l.latitude);
+    var est = isEst(l);
+    /* 点位标记：推定地点用空心菱形 + 误差圈 */
+    if (est) {
+      ctx.save();
+      ctx.strokeStyle = COL.inkSoft; ctx.lineWidth = 1.2;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = COL.ink;
+      ctx.beginPath(); ctx.arc(p.x, p.y, t === 1 ? 3.4 : 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    /* 字号/字重/颜色分级 */
+    var name = l.historical_name;
+    if (t === 1) { haloLabel(p.x + 8, p.y + 4, name, COL.ink, 15, 1, false, "700"); }
+    else if (t === 2) { haloLabel(p.x + 7, p.y + 3, name, COL.ink, 12, 2, false, "600"); }
+    else { haloLabel(p.x + 6, p.y + 2, name, COL.inkSoft, 10, 5, false, "400 italic"); }
   }
-  ctx.restore();
 }
 
-function drawFocus(bbox) {
+/* 教学焦点：当前关注地点的呼吸环 + 三角旗标 */
+function drawFocus(vg, bbox) {
   var l = loc(preview.focus_location);
   if (!l) return;
-  var p = project(l.longitude, l.latitude);
+  var p = projectV(vg, l.longitude, l.latitude);
+  var t = (performance.now() / 1000) % 2.0;
   ctx.save();
-  ctx.strokeStyle = "rgba(150,32,22,0.95)"; ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = "rgba(150,32,22,0.40)"; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI * 2); ctx.stroke();
-  var text = "关注：" + l.historical_name;
-  var tw = ctx.measureText(text).width + 14;
-  var bx = p.x + 15, by = p.y - 34;
-  ctx.fillStyle = "rgba(247,240,222,0.94)";
-  ctx.fillRect(bx, by, tw, 22);
-  ctx.strokeStyle = "rgba(120,45,28,0.65)"; ctx.lineWidth = 1;
-  ctx.strokeRect(bx, by, tw, 22);
-  ctx.fillStyle = "#6e2116";
-  ctx.font = "12px 'Microsoft YaHei'";
-  ctx.fillText(text, bx + 7, by + 15);
-  labelBoxes.push({ x: bx, y: by, w: tw, h: 22 });
+  /* 呼吸环（不过度） */
+  var rr = 13 + t * 6;
+  ctx.strokeStyle = "rgba(150,32,22," + (0.5 - t * 0.22) + ")";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(150,32,22,0.95)"; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(150,32,22,0.35)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI * 2); ctx.stroke();
+  /* 旗标 */
+  ctx.fillStyle = COL.redDark;
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y - 11); ctx.lineTo(p.x, p.y - 26);
+  ctx.lineTo(p.x + 12, p.y - 22); ctx.lineTo(p.x, p.y - 18);
+  ctx.closePath(); ctx.fill();
   ctx.restore();
 }
 
-function drawMapOverlay(bbox, W, H) {
+/* 图面叠加：标题横幅 / 比例尺 / 指北针 / 早期门禁 / 未发布提示 / 全局概览小窗 */
+function drawOverlays(vg, bbox) {
   var n = node(preview.chapter_id);
   ctx.save();
-  var tx = Math.max(210, W / 2 - 230);
-  ctx.fillStyle = "rgba(247,240,222,0.84)";
-  ctx.fillRect(tx - 10, 10, 470, 44);
-  ctx.fillStyle = "#2c2318";
-  ctx.font = "600 16px 'Microsoft YaHei'";
-  ctx.fillText(n ? n.title : "", tx, 28);
+  /* 标题横幅（档案纸感） */
+  var title = n ? n.title : "";
+  ctx.font = "700 17px 'Microsoft YaHei'";
+  var tw = ctx.measureText(title).width;
+  var bx = vg.w / 2 - tw / 2 - 18, by = 14;
+  ctx.fillStyle = "rgba(238,226,192,0.92)";
+  ctx.strokeStyle = "rgba(90,60,25,0.5)";
+  ctx.beginPath(); ctx.rect(bx, by, tw + 36, 30); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#2c2216";
+  ctx.font = "700 16px 'Microsoft YaHei'";
+  ctx.textBaseline = "middle";
+  ctx.fillText(title, vg.w / 2 - tw / 2, by + 16);
   ctx.font = "11px 'Microsoft YaHei'";
-  ctx.fillStyle = "#5a4a33";
   var future = isFutureTime();
   var phase = future ? (isDirty() ? "后续时点 · 预览未发布" : "后续时点 · 已发布") : "当前章节时点";
-  ctx.fillText((n ? n.date_label : "") + " ｜ t=" + Number(preview.time_sort).toFixed(2) + " ｜ " + timeLabel(preview.time_sort) + " ｜ " + phase, tx, 44);
-  // 比例尺
+  ctx.fillStyle = "#6b4d20";
+  ctx.fillText((n ? n.date_label : "") + " ｜ t=" + Number(preview.time_sort).toFixed(2) + " ｜ " + timeLabel(preview.time_sort) + " ｜ " + phase,
+    vg.w / 2 - tw / 2, by + 44);
+
+  /* 早期章节门禁提示（N1—N3 不显示3月军事图层的现有门禁） */
+  if (n && n.show_military === false) {
+    ctx.fillStyle = "rgba(40,30,16,0.82)";
+    var gw = 420, gx = vg.w / 2 - gw / 2, gy = 70;
+    ctx.fillRect(gx, gy, gw, 30);
+    ctx.strokeStyle = "rgba(140,100,40,0.7)"; ctx.strokeRect(gx, gy, gw, 30);
+    ctx.fillStyle = "#e8d9a8";
+    ctx.font = "12px 'Microsoft YaHei'"; ctx.textBaseline = "middle";
+    ctx.fillText("本阶段仅做地点定位：1—2月态势无逐日史料，不显示3月军事图层", gx + 12, gy + 15);
+  }
+
+  /* 未发布预览提示条 */
+  if (isDirty()) {
+    ctx.fillStyle = "rgba(160,80,20,0.92)";
+    ctx.fillRect(0, vg.h - 34, vg.w, 24);
+    ctx.fillStyle = "#fff3d8";
+    ctx.font = "12px 'Microsoft YaHei'"; ctx.textBaseline = "middle";
+    ctx.fillText("● 预览未发布 — 学生端仍显示上一次发布状态", 14, vg.h - 22);
+  }
+
+  /* 比例尺 */
   var spanKm = (bbox[2] - bbox[0]) * 111.320 * Math.cos((bbox[1] + bbox[3]) / 2 * Math.PI / 180);
   var km = spanKm < 40 ? 10 : spanKm < 90 ? 20 : spanKm < 160 ? 50 : 100;
   var kmPerPx = 111.320 * Math.cos((bbox[1] + bbox[3]) / 2 * Math.PI / 180) / view.ppd;
   var px = km / kmPerPx;
-  var sx = 20, sy = H - 28;
+  var sx = 20, sy = vg.h - 46;
   ctx.strokeStyle = "#3a2f20"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + px, sy);
   ctx.moveTo(sx, sy - 4); ctx.lineTo(sx, sy + 4);
   ctx.moveTo(sx + px, sy - 4); ctx.lineTo(sx + px, sy + 4); ctx.stroke();
-  ctx.fillStyle = "#3a2f20"; ctx.font = "10px 'Microsoft YaHei'";
+  ctx.fillStyle = "#3a2f20"; ctx.font = "10px 'Microsoft YaHei'"; ctx.textBaseline = "alphabetic";
   ctx.fillText(km + " km", sx + px + 6, sy + 4);
-  // 北
-  ctx.fillStyle = "rgba(40,32,22,0.75)";
-  ctx.font = "600 12px 'Microsoft YaHei'";
-  ctx.fillText("N", W - 28, 24);
-  ctx.beginPath(); ctx.moveTo(W - 24, 30); ctx.lineTo(W - 28, 48); ctx.lineTo(W - 20, 48); ctx.closePath(); ctx.fill();
+
+  /* 指北针 */
+  ctx.fillStyle = "rgba(40,32,22,0.8)";
+  ctx.font = "700 12px 'Microsoft YaHei'"; ctx.textAlign = "center";
+  ctx.fillText("N", vg.w - 28, 24);
+  ctx.beginPath(); ctx.moveTo(vg.w - 24, 30); ctx.lineTo(vg.w - 28, 48); ctx.lineTo(vg.w - 20, 48); ctx.closePath(); ctx.fill();
+  ctx.textAlign = "left";
+
+  /* 学生端位置标记 */
+  if (student && student.chapter_id && militaryAllowed()) {
+    var sn = node(student.chapter_id);
+    if (sn && sn.location_id) {
+      var sl = loc(sn.location_id);
+      if (sl) {
+        var sp = projectV(vg, sl.longitude, sl.latitude);
+        ctx.fillStyle = "rgba(120,170,220,0.95)";
+        ctx.font = "700 10px 'Microsoft YaHei'";
+        ctx.fillText("学·" + (sl.historical_name || "").slice(0, 4), sp.x - 10, sp.y - 14);
+      }
+    }
+  }
+  ctx.restore();
+  drawOverview(vg, bbox);
+}
+
+/* 全局概览小窗：局部战场放大时，全局与局部同时可见 */
+function drawOverview(vg, bbox) {
+  var g = (data.map_view && data.map_view.global_bbox) || [104.6, 26.8, 107.3, 29.0];
+  var ow = 176, oh = 128;
+  var ox = vg.w - ow - 14, oy = vg.h - oh - 44;
+  ctx.save();
+  ctx.fillStyle = "rgba(20,16,10,0.88)";
+  ctx.fillRect(ox - 5, oy - 5, ow + 10, oh + 22);
+  ctx.strokeStyle = "rgba(200,170,110,0.5)"; ctx.lineWidth = 1;
+  ctx.strokeRect(ox - 5, oy - 5, ow + 10, oh + 22);
+  /* 缩略晕渲 */
+  var gimg = reliefImages.global;
+  if (gimg && layerOn("terrain")) {
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(gimg, ox, oy, ow, oh);
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = "#d8c49a"; ctx.fillRect(ox, oy, ow, oh);
+  }
+  function ovProj(lon, lat) {
+    return { x: ox + (lon - g[0]) / (g[2] - g[0]) * ow, y: oy + (g[3] - lat) / (g[3] - g[1]) * oh };
+  }
+  /* 四渡编号 */
+  (data.campaign || []).forEach(function (e) {
+    var l = loc((e.crossings || [])[0]);
+    if (!l) return;
+    var p = ovProj(l.longitude, l.latitude);
+    ctx.fillStyle = "rgba(245,238,220,0.95)";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#5b3d14"; ctx.font = "700 8px 'Microsoft YaHei'";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(e.order), p.x, p.y + 0.5);
+  });
+  /* 当前取景框 */
+  var c1 = ovProj(bbox[0], bbox[3]), c2 = ovProj(bbox[2], bbox[1]);
+  ctx.strokeStyle = "#b23a2e"; ctx.lineWidth = 1.6;
+  ctx.strokeRect(c1.x, c1.y, c2.x - c1.x, c2.y - c1.y);
+  ctx.fillStyle = "rgba(220,200,150,0.85)"; ctx.font = "9px 'Microsoft YaHei'";
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  ctx.fillText("全局态势 · 红框=当前视图（点击回全局）", ox, oy + oh + 10);
   ctx.restore();
 }
 
-function queueLabel(x, y, text, color, size, priority) {
-  if (!text) return;
-  pendingLabels.push({ x: x, y: y, text: text, color: color, size: size, priority: priority == null ? 2 : priority });
+/* ---------------- 标签：光晕字 + 避让队列 ---------------- */
+function haloLabel(x, y, text, color, size, priority, italic, weight) {
+  pendingLabels.push({ x: x, y: y, text: text, color: color, size: size, priority: priority == null ? 2 : priority, italic: !!italic, weight: weight || "400" });
 }
 function flushLabels() {
   pendingLabels.sort(function (a, b) { return a.priority - b.priority; });
-  for (var i = 0; i < pendingLabels.length; i++) {
-    var p = pendingLabels[i];
-    putLabel(p.x, p.y, p.text, p.color, p.size, true);
-  }
+  for (var i = 0; i < pendingLabels.length; i++) putLabel(pendingLabels[i]);
 }
-function label(x, y, text, color, size, priority) {
-  var pr = priority == null ? 2 : priority;
-  if (pr > 0) { queueLabel(x, y, text, color, size, pr); return; }
-  putLabel(x, y, text, color, size, false);
-}
-function putLabel(x, y, text, color, size, allowSkip) {
-  if (!text) return false;
-  var sz = size || 11;
+function putLabel(p) {
+  var sz = p.size || 11;
   ctx.save();
-  ctx.font = sz + "px 'Microsoft YaHei'";
-  var w = ctx.measureText(text).width;
-  var h = sz + 4;
+  ctx.font = (p.weight || "400") + " " + sz + "px 'Microsoft YaHei'";
+  var w = ctx.measureText(p.text).width;
+  var h = sz + 3;
   var CW = canvas.clientWidth, CH = canvas.clientHeight;
-  var cands = [
-    [x, y], [x, y - sz - 6], [x, y + sz + 6],
-    [x - w - 10, y], [x - w - 10, y - sz - 6], [x - w - 10, y + sz + 6],
-    [x - w / 2, y - sz - 14], [x - w / 2, y + sz + 14]
-  ];
+  var cands = [[p.x, p.y], [p.x, p.y - sz - 4], [p.x, p.y + sz + 4],
+    [p.x - w - 8, p.y], [p.x - w - 8, p.y - sz - 4], [p.x - w - 8, p.y + sz + 4],
+    [p.x, p.y + sz * 2 + 10], [p.x - w - 8, p.y + sz * 2 + 10]];
   var chosen = null;
   for (var c = 0; c < cands.length; c++) {
-    var box = { x: cands[c][0] - 2, y: cands[c][1] - sz, w: w + 5, h: h };
+    var box = { x: cands[c][0] - 2, y: cands[c][1] - sz, w: w + 4, h: h };
     if (box.x < 2 || box.y < 2 || box.x + box.w > CW - 2 || box.y + box.h > CH - 2) continue;
     var hit = false;
     for (var k = 0; k < labelBoxes.length; k++) {
@@ -784,21 +970,14 @@ function putLabel(x, y, text, color, size, allowSkip) {
     }
     if (!hit) { chosen = box; break; }
   }
-  if (!chosen) {
-    if (allowSkip) { ctx.restore(); return false; }
-    chosen = { x: x - 2, y: y - sz, w: w + 5, h: h };
-  }
-  ctx.fillStyle = "rgba(245,238,220,0.82)";
-  ctx.fillRect(chosen.x, chosen.y, chosen.w, chosen.h);
-  ctx.fillStyle = color;
-  ctx.fillText(text, chosen.x + 2, chosen.y + sz);
+  if (!chosen) { ctx.restore(); return; }
+  /* 光晕描边：档案地图字感，不压军事符号（避让已处理） */
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,226,192,0.92)";
+  ctx.strokeText(p.text, chosen.x + 2, chosen.y + sz);
+  ctx.fillStyle = p.color;
+  ctx.fillText(p.text, chosen.x + 2, chosen.y + sz);
   labelBoxes.push(chosen);
   ctx.restore();
-  return true;
-}
-function hexA(hex, a) {
-  var n = parseInt(hex.slice(1), 16);
-  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
 }
 
 /* ---------------- 控件 ---------------- */
@@ -831,8 +1010,7 @@ function buildControls() {
   });
   f.onchange = function () {
     setPreview({ focus_location: f.value, map_scope: "event" });
-    autoFit = true;
-    render();
+    autoFit = true; render();
   };
   $("time").oninput = function () {
     var t = parseFloat(this.value);
@@ -841,6 +1019,12 @@ function buildControls() {
   };
   $("modeGlobal").onclick = function () { setPreview({ map_scope: "global" }); autoFit = true; render(); };
   $("modeEvent").onclick = function () { setPreview({ map_scope: "event" }); autoFit = true; render(); };
+  $("loupe").onclick = function () {
+    loupeOn = !loupeOn;
+    this.classList.toggle("on", loupeOn);
+    canvas.classList.toggle("loupe-on", loupeOn);
+    render();
+  };
   $("fit").onclick = function () { autoFit = true; render(); };
   $("zoomIn").onclick = function () { zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1.25); };
   $("zoomOut").onclick = function () { zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 0.8); };
@@ -872,40 +1056,49 @@ function buildControls() {
     dragging = { x: ev.clientX, y: ev.clientY, clon: view.clon, clat: view.clat };
     autoFit = false;
   });
-  window.addEventListener("mouseup", function () {
-    dragging = null;
-  });
+  window.addEventListener("mouseup", function () { dragging = null; });
   canvas.addEventListener("mousemove", function (ev) {
-    if (!dragging) return;
-    var dx = ev.clientX - dragging.x;
-    var dy = ev.clientY - dragging.y;
-    var co = Math.cos(view.clat * Math.PI / 180);
-    view.clon = dragging.clon - dx / (view.ppd * co);
-    view.clat = dragging.clat + dy / view.ppd;
+    var r = canvas.getBoundingClientRect();
+    mouse.x = ev.clientX - r.left; mouse.y = ev.clientY - r.top;
+    /* 点击概览小窗 → 回全局 */
+    var vg = currentView();
+    var g = (data.map_view && data.map_view.global_bbox) || [104.6, 26.8, 107.3, 29.0];
+    var ow = 176, oh = 128, ox = vg.w - ow - 14, oy = vg.h - oh - 44;
+    if (dragging) {
+      var dx = mouse.x - dragging.x, dy = mouse.y - dragging.y;
+      var co = Math.cos(view.clat * Math.PI / 180);
+      view.clon = dragging.clon - dx / (view.ppd * co);
+      view.clat = dragging.clat + dy / view.ppd;
+    }
     render();
   });
   canvas.addEventListener("click", function (ev) {
     if (!data) return;
     var r = canvas.getBoundingClientRect();
     var x = ev.clientX - r.left, y = ev.clientY - r.top;
+    var vg = currentView();
+    var g = (data.map_view && data.map_view.global_bbox) || [104.6, 26.8, 107.3, 29.0];
+    var ow = 176, oh = 128, ox = vg.w - ow - 14, oy = vg.h - oh - 44;
+    if (x >= ox - 5 && x <= ox + ow + 5 && y >= oy - 5 && y <= oy + oh + 17) {
+      setPreview({ map_scope: "global" }); autoFit = true; render();
+      return;
+    }
+    var bbox = displayBBox(bboxFor(preview), vg.w, vg.h);
     var best = null, bd = 1e9;
     (data.locations || []).forEach(function (l) {
-      if (!inBBox(l, bboxFor(preview))) return;
-      var p = project(l.longitude, l.latitude);
+      if (!inBBox(l, bbox)) return;
+      var p = projectV(vg, l.longitude, l.latitude);
       var d = Math.sqrt((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y));
       if (d < bd) { bd = d; best = l; }
     });
     if (best && bd < 18) {
       setPreview({ focus_location: best.location_id, map_scope: "event" });
-      autoFit = true;
-      render();
+      autoFit = true; render();
     }
   });
   window.addEventListener("resize", function () { autoFit = true; render(); });
 }
-function inBBox(l, b) {
-  return l.longitude >= b[0] && l.longitude <= b[2] && l.latitude >= b[1] && l.latitude <= b[3];
-}
+function inBBox(l, b) { return l.longitude >= b[0] && l.longitude <= b[2] && l.latitude >= b[1] && l.latitude <= b[3]; }
 function zoomAt(x, y, f) {
   var g = unproject(x, y);
   view.ppd = Math.max(30, Math.min(6000, view.ppd * f));
@@ -951,9 +1144,7 @@ function updateUI() {
     rf.appendChild(sp);
   });
   var chs = document.querySelectorAll("#chapterList button");
-  for (var i = 0; i < chs.length; i++) {
-    chs[i].classList.toggle("active", chs[i].dataset.id === preview.chapter_id);
-  }
+  for (var i = 0; i < chs.length; i++) chs[i].classList.toggle("active", chs[i].dataset.id === preview.chapter_id);
   $("time").value = preview.time_sort;
   $("timeLabel").textContent = timeLabel(preview.time_sort);
   $("stageText").textContent = timeNote(preview.time_sort);
@@ -961,8 +1152,10 @@ function updateUI() {
   $("modeEvent").classList.toggle("on", preview.map_scope !== "global");
   $("scopeChip").innerHTML = "视野：<b>" + (preview.map_scope === "global" ? "全局" : "事件") + "</b>";
   var future = isFutureTime();
-  $("phaseChip").textContent = (future ? "后续时点" : "当前章节时点") + (isDirty() ? " · 未发布" : "");
-  $("phaseChip").style.color = future ? "#e0a35c" : "#a89a82";
+  var dirty = isDirty();
+  $("phaseChip").textContent = (future ? "后续时点" : "当前章节时点") + (dirty ? " · 未发布" : "");
+  $("phaseChip").classList.toggle("dirty", dirty);
+  $("phaseChip").style.color = future ? "#e0a35c" : "";
   $("modeChip").textContent = (preview.map_scope === "global" ? "全局态势" : "事件聚焦") + " · " + timeLabel(preview.time_sort);
   $("focus").value = preview.focus_location || "";
   $("focusMeta").textContent = l ? ("精度：" + l.precision + "\n来源：" + l.source) : "";
@@ -974,7 +1167,6 @@ function updateUI() {
     cbs[k].disabled = early;
     cbs[k].checked = early ? false : (preview.layers || []).indexOf(cbs[k].dataset.layer) >= 0;
   }
-  var dirty = isDirty();
   var ps = $("pubState");
   ps.textContent = dirty ? "预览已修改，尚未发布（学生端仍为上一次状态）" : "当前预览与学生端一致";
   ps.className = dirty ? "dirty" : "ok";
@@ -1012,7 +1204,7 @@ function updateDebug() {
   $("debugText").textContent = JSON.stringify({ preview: preview, server: serverState, bbox: preview ? bboxFor(preview) : null }, null, 1);
 }
 
-/* ---------------- 发布 ---------------- */
+/* ---------------- 发布（字段与 V18.1 完全一致） ---------------- */
 function publish() {
   if (!preview) return;
   var patch = {
@@ -1023,7 +1215,7 @@ function publish() {
     map_scope: preview.map_scope,
     map_mode: preview.map_mode,
     scene_mode: preview.scene_mode,
-    layers: preview.layers,
+    layers: preview.layers
   };
   var ps = $("pubState");
   ps.textContent = "正在发布…";
@@ -1079,6 +1271,12 @@ function connectWS() {
   };
 }
 
+/* ---------------- 动画循环（教学焦点呼吸环） ---------------- */
+function tick() {
+  render();
+  requestAnimationFrame(tick);
+}
+
 /* ---------------- 启动 ---------------- */
 fetch("/api/data").then(function (r) { return r.json(); }).then(function (d) {
   data = d;
@@ -1108,6 +1306,7 @@ fetch("/api/data").then(function (r) { return r.json(); }).then(function (d) {
   updateUI();
   render();
   connectWS();
+  requestAnimationFrame(tick);
 }).catch(function (e) {
   $("conn").textContent = "数据加载失败";
   console.error(e);
