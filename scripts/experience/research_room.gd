@@ -180,6 +180,10 @@ func _ready() -> void:
 		if a.begins_with("--taskshot="):
 			_run_taskshot(a.get_slice("=", 1))
 			return
+		if a.begins_with("--taskshot-stage="):
+			var parts := a.get_slice("=", 1).split(":", false, 1)
+			_run_stage_shot(parts[0], parts[1])
+			return
 
 func _default_state() -> Dictionary:
 	return {
@@ -1785,6 +1789,18 @@ func _run_taskshot(dir: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _shot(dir + "/task_03_spatial.png")
+	get_tree().quit(0)
+
+func _run_stage_shot(sid: String, dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	LearningRecord.reset_session()
+	await get_tree().process_frame
+	started = true
+	course_panel.call("set_current", sid)
+	stage_task.call("open", sid)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _shot(dir + "/placeholder_" + sid + ".png")
 	get_tree().quit(0)
 
 func _run_room2shots(dir: String) -> void:
