@@ -214,6 +214,7 @@ func _build_lights() -> void:
 	spot.light_energy = P["spot_b_energy"]
 	spot.spot_range = 6.0
 	spot.spot_angle = 42.0
+	spot.spot_angle_attenuation = 0.6
 	spot.shadow_enabled = true
 	add_child(spot)
 	var shade_b := MeshInstance3D.new()
@@ -233,6 +234,15 @@ func _build_lights() -> void:
 	fill.light_energy = P["fill_energy"]
 	fill.omni_range = 12.0
 	add_child(fill)
+
+	# 右半区（东墙/地面）弱冷回弹：模拟西窗月光在地面墙面反射，只让档案柜/墙轮廓可读
+	var bounce := OmniLight3D.new()
+	bounce.position = Vector3(3.7, 0.55, -0.4)
+	bounce.light_color = P.get("bounce_color", P["fill_color"])
+	bounce.light_energy = float(P.get("bounce_energy", 0.0))
+	bounce.omni_range = float(P.get("bounce_range", 9.0))
+	bounce.shadow_enabled = false
+	add_child(bounce)
 
 	# 方向 A：桌 A 银行式台灯（黄铜底座 + 绿玻璃罩 + 暖光）
 	if bool(P["lamp_on_desk"]):
@@ -301,7 +311,8 @@ func _build_window() -> void:
 	wl.light_color = P["window_color"]
 	wl.light_energy = P["window_energy"]
 	wl.spot_range = 10.0
-	wl.spot_angle = 52.0
+	wl.spot_angle = 56.0
+	wl.spot_angle_attenuation = 0.6
 	wl.shadow_enabled = true
 	add_child(wl)
 
@@ -449,11 +460,11 @@ func _build_display_table() -> void:
 	tbl.position = Vector3(2.6, 0, -0.6)
 	add_child(tbl)
 	_box(tbl, Vector3(3.8, 0.07, 2.6), Vector3(0, 0.915, 0), _tm(_tex_wood, 0.5, 0.0, Vector2(2.0, 1.4)), "TableTop")
-	_box(tbl, Vector3(3.0, 0.012, 2.1), Vector3(0, 0.956, 0), _mat(P["paper"].darkened(0.55), 0.92), "TableInset")
+	_box(tbl, Vector3(3.0, 0.012, 2.1), Vector3(0, 0.956, 0), _mat(P["paper"].darkened(0.72), 0.7), "TableInset")
 	for off in [Vector3(-1.75, 0, -1.15), Vector3(1.75, 0, -1.15), Vector3(-1.75, 0, 1.15), Vector3(1.75, 0, 1.15)]:
 		_box(tbl, Vector3(0.12, 0.92, 0.12), off + Vector3(0, 0.46, 0), _tm(_tex_wood, 0.65))
-	# 边缘黄铜包角
-	var brass := _tm(_tex_brass, 0.32, 0.8)
+	# 边缘黄铜包角（低粗糙度，折叠态也有微弱高光）
+	var brass := _tm(_tex_brass, 0.22, 0.85)
 	for off in [Vector3(-1.87, 0, -1.27), Vector3(1.87, 0, -1.27), Vector3(-1.87, 0, 1.27), Vector3(1.87, 0, 1.27)]:
 		_box(tbl, Vector3(0.16, 0.03, 0.16), off + Vector3(0, 0.955, 0), brass)
 
@@ -668,6 +679,7 @@ func kiosk_screen_world_pos() -> Vector3:
 # ---------------------------------------------------------------- V19 艺术对比截图（纯本文件内行为）
 
 func _run_artshots(dir: String) -> void:
+	DisplayServer.window_set_size(Vector2i(1600, 900))
 	DirAccess.make_dir_recursive_absolute(dir)
 	# 等待桌面相机就绪
 	var cam: Camera3D = null
@@ -680,33 +692,43 @@ func _run_artshots(dir: String) -> void:
 		return
 	# 隐藏全部 HUD 画布层，只留世界
 	_hide_canvas_layers(get_tree().root)
-	# 尝试展开桌 B 地形（地形节点是房间的兄弟节点，从场景根搜索）
+	cam.fov = 76.0
 	var viewer := _find_node_of_type(get_tree().root, "TerrainViewer")
-	if viewer != null and viewer.has_method("apply_teaching_state"):
-		viewer.call("apply_teaching_state", {
-			"chapter_id": "N4_gouba", "time_sort": 10.2, "focus_location": "dagu_xinchang",
-			"map_scope": "event", "map_mode": "terrain_3d", "scene_mode": "research_room",
-			"fast": true, "layers": ["terrain", "red_ops", "kmt_ops", "battle_sites"]})
-		for i in 900:
-			await get_tree().process_frame
-			if bool(viewer.call("is_interactive")):
-				break
-	# 三机位
-	var shots := [
+
+	# --- 折叠态（纸图未展开）三机位 ---
+	var folded := [
 		{"p": Vector3(-0.25, 1.76, 3.30), "l": Vector3(0.0, 0.90, -0.60), "n": "01_default"},
 		{"p": Vector3(-2.45, 1.32, 1.72), "l": Vector3(-2.9, 0.80, 0.55), "n": "02_deskA"},
-		{"p": Vector3(0.95, 1.50, 2.05), "l": Vector3(2.6, 0.98, -0.60), "n": "03_deskB"},
+		{"p": Vector3(0.95, 1.50, 2.05), "l": Vector3(2.6, 0.98, -0.60), "n": "03_deskB_folded"},
 	]
-	cam.fov = 76.0
-	for s in shots:
+	for s in folded:
 		cam.global_position = s["p"]
 		cam.look_at(s["l"], Vector3.UP)
-		for f in 10:
+		for f in 12:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var path := "%s/%s_%s.png" % [dir, art_direction.to_lower(), s["n"]]
 		get_viewport().get_texture().get_image().save_png(path)
 		print("[ARTSHOT] ", path)
+
+	# --- 展开桌 B 地形后补一张展开态 ---
+	if viewer != null and viewer.has_method("apply_teaching_state"):
+		viewer.call("apply_teaching_state", {
+			"chapter_id": "N4_gouba", "time_sort": 10.2, "focus_location": "dagu_xinchang",
+			"map_scope": "event", "map_mode": "terrain_3d", "scene_mode": "research_room",
+			"fast": true, "layers": ["terrain", "red_ops", "kmt_ops", "battle_sites"]})
+		for i in 2400:
+			await get_tree().process_frame
+			if bool(viewer.call("is_interactive")):
+				break
+		cam.global_position = Vector3(0.95, 1.50, 2.05)
+		cam.look_at(Vector3(2.6, 0.98, -0.60), Vector3.UP)
+		for f in 18:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var upath := "%s/%s_%s.png" % [dir, art_direction.to_lower(), "04_deskB_unfolded"]
+		get_viewport().get_texture().get_image().save_png(upath)
+		print("[ARTSHOT] ", upath)
 	get_tree().quit(0)
 
 func _hide_canvas_layers(n: Node) -> void:
@@ -716,8 +738,13 @@ func _hide_canvas_layers(n: Node) -> void:
 		_hide_canvas_layers(c)
 
 func _find_node_of_type(root: Node, cls: String) -> Node:
-	if root.get_class() == cls or (root.has_method("get_class_name") and root.get_class_name() == cls):
+	if root.get_class() == cls:
 		return root
+	var scr: Variant = root.get_script()
+	if scr is GDScript:
+		var snake := cls.to_snake_case()
+		if String(scr.resource_path).ends_with(snake + ".gd"):
+			return root
 	for c in root.get_children():
 		var r := _find_node_of_type(c, cls)
 		if r != null:
