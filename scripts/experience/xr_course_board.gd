@@ -207,13 +207,13 @@ func _render() -> void:
 
 
 func _add_head(text: String) -> void:
-	var l := UITheme.body_label(text, 18, UITheme.ACCENT)
+	var l := UITheme.body_label(text, 20, UITheme.ACCENT)
 	l.custom_minimum_size = Vector2(1010, 0)
 	_body_box.add_child(l)
 
 
 func _add(text: String, color := UITheme.INK) -> void:
-	var l := UITheme.body_label(text, 16, color, true)
+	var l := UITheme.body_label(text, 19, color, true)
 	l.custom_minimum_size = Vector2(1010, 0)
 	_body_box.add_child(l)
 

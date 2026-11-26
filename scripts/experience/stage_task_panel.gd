@@ -18,6 +18,8 @@ var nodes: Array = []
 var current_id := ""
 
 var _root: Control
+var _shade: ColorRect
+var _paper: PanelContainer
 var _title: Label
 var _meta: Label
 var _question: Label
@@ -31,6 +33,8 @@ var _reveal: Button
 var _meet: Button
 var _later_box: VBoxContainer
 var _scroll: ScrollContainer
+var _extra: ScrollContainer
+var _expand_btn: Button
 var _checks: Array = []          # [{ref, check}]
 var _reason_row: VBoxContainer
 var _place_row: HBoxContainer
@@ -41,6 +45,11 @@ var _sources_read: Dictionary = {}    # ref -> 累计阅读秒数
 var _place_listen := true
 var _panel_open_t := 0.0
 var _rendered_refs: Array = []
+var _expanded := false
+
+
+const COLLAPSED_SIZE := Vector2(600, 320)
+const EXPANDED_SIZE := Vector2(860, 720)
 
 
 func _ready() -> void:
@@ -99,125 +108,152 @@ func _build() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
-	UITheme.fill_canvaslayer_rect(_root)
-	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.02, 0.025, 0.38)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(shade)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(center)
-	var paper := PanelContainer.new()
-	paper.custom_minimum_size = Vector2(860, 700)
-	paper.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
-	center.add_child(paper)
+	# P5：折叠态不压全屏暗罩，桌 B 与阅读区保持可见；展开态轻罩
+	_shade = ColorRect.new()
+	_shade.color = Color(0.02, 0.02, 0.025, 0.0)
+	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_shade)
+	# 右上角侧栏：折叠 480x300（≤屏高 1/3），展开 860x720
+	_paper = PanelContainer.new()
+	_paper.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
+	_paper.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_paper.anchor_left = 1.0
+	_paper.offset_left = -COLLAPSED_SIZE.x - 20.0
+	_paper.offset_top = 20.0
+	_paper.offset_right = -20.0
+	_paper.offset_bottom = 20.0 + COLLAPSED_SIZE.y
+	_root.add_child(_paper)
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 18)
-	margin.add_theme_constant_override("margin_bottom", 14)
-	paper.add_child(margin)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	_paper.add_child(margin)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 7)
+	v.add_theme_constant_override("separation", 5)
 	margin.add_child(v)
 
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
+	head.add_theme_constant_override("separation", 8)
 	v.add_child(head)
-	_title = UITheme.title_label("阶段任务卡", 25, UITheme.INK)
+	_title = UITheme.title_label("阶段任务卡", 20, UITheme.INK)
 	head.add_child(_title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	var close_btn := UITheme.button("收起", close, UITheme.INK_SOFT)
-	close_btn.custom_minimum_size = Vector2(70, 32)
+	_expand_btn = UITheme.button("展开 ▾", _toggle_expanded, UITheme.ACCENT)
+	_expand_btn.custom_minimum_size = Vector2(72, 30)
+	head.add_child(_expand_btn)
+	var close_btn := UITheme.button("K", close, UITheme.INK_SOFT)
+	close_btn.custom_minimum_size = Vector2(40, 30)
 	head.add_child(close_btn)
 
-	_meta = UITheme.body_label("", 13, UITheme.INK_SOFT, true)
+	_meta = UITheme.body_label("", 12, UITheme.INK_SOFT, true)
 	v.add_child(_meta)
-	_question = UITheme.body_label("", 17, UITheme.ACCENT, true)
-	_question.custom_minimum_size = Vector2(800, 0)
+	_question = UITheme.body_label("", 15, UITheme.ACCENT, true)
+	_question.custom_minimum_size = Vector2(560, 0)
 	v.add_child(_question)
 
-	var body := ScrollContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll = body
-	v.add_child(body)
-	var content := VBoxContainer.new()
-	content.custom_minimum_size = Vector2(800, 0)
-	content.add_theme_constant_override("separation", 6)
-	body.add_child(content)
-
-	var st := UITheme.body_label("本阶段空间步骤", 16, UITheme.INK)
-	content.add_child(st)
-	_steps_box = VBoxContainer.new()
-	_steps_box.add_theme_constant_override("separation", 3)
-	content.add_child(_steps_box)
-	var sep := HSeparator.new()
-	content.add_child(sep)
-	var et := UITheme.body_label("可查阅史料（至少选择一条作为依据）", 16, UITheme.INK)
-	content.add_child(et)
-	_evidence_box = VBoxContainer.new()
-	_evidence_box.add_theme_constant_override("separation", 8)
-	content.add_child(_evidence_box)
-
 	_place_row = HBoxContainer.new()
-	_place_row.add_theme_constant_override("separation", 10)
+	_place_row.add_theme_constant_override("separation", 8)
 	v.add_child(_place_row)
-	var pl := UITheme.body_label("你观察的地点：", 15, UITheme.INK)
+	var pl := UITheme.body_label("你观察的地点：", 13, UITheme.INK)
 	_place_row.add_child(pl)
 	_place = OptionButton.new()
-	_place.custom_minimum_size = Vector2(240, 34)
-	_place.add_theme_font_size_override("font_size", 15)
+	_place.custom_minimum_size = Vector2(200, 30)
+	_place.add_theme_font_size_override("font_size", 13)
 	if Fonts.get_font() != null:
 		_place.add_theme_font_override("font", Fonts.get_font())
 	_place.item_selected.connect(_on_pick_place)
 	_place_row.add_child(_place)
-	var ph := UITheme.body_label("（需真实观察才算数：在桌 B 点击地名，或在此主动选择）", 12, UITheme.INK_SOFT)
+	var ph := UITheme.body_label("（需真实观察）", 11, UITheme.INK_SOFT)
 	_place_row.add_child(ph)
 	_place_hint = ph
 
 	_reason_row = VBoxContainer.new()
-	_reason_row.add_theme_constant_override("separation", 4)
+	_reason_row.add_theme_constant_override("separation", 3)
 	v.add_child(_reason_row)
-	_reason_row.add_child(UITheme.body_label("你的判断与理由（至少 12 字，鼓励引用 S/GX/H 编号）", 15, UITheme.INK))
+	_reason_row.add_child(UITheme.body_label("你的判断与理由（至少 12 字，鼓励引用 S/GX/H 编号）", 13, UITheme.INK))
 	_reason = TextEdit.new()
-	_reason.custom_minimum_size = Vector2(0, 78)
+	_reason.custom_minimum_size = Vector2(0, 52)
 	_reason.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_reason.add_theme_font_size_override("font_size", 16)
+	_reason.add_theme_font_size_override("font_size", 14)
 	_reason.placeholder_text = ""
 	if Fonts.get_font() != null:
 		_reason.add_theme_font_override("font", Fonts.get_font())
 	_reason_row.add_child(_reason)
 
-	_later_box = VBoxContainer.new()
-	_later_box.add_theme_constant_override("separation", 4)
-	content.add_child(_later_box)
-
-	_status = UITheme.body_label("", 14, UITheme.INK_SOFT, true)
-	_status.custom_minimum_size = Vector2(800, 0)
+	_status = UITheme.body_label("", 12, UITheme.INK_SOFT, true)
+	_status.custom_minimum_size = Vector2(560, 0)
 	v.add_child(_status)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 6)
 	v.add_child(row)
 	var mapa := UITheme.button("在桌 A 看地图", func() -> void: map_requested.emit(current_id, "paper_2d"), UITheme.ACCENT)
-	mapa.custom_minimum_size = Vector2(126, 36)
+	mapa.custom_minimum_size = Vector2(116, 30)
 	row.add_child(mapa)
 	var mapb := UITheme.button("展开桌 B", func() -> void: map_requested.emit(current_id, "terrain_3d"), UITheme.ACCENT)
-	mapb.custom_minimum_size = Vector2(112, 36)
+	mapb.custom_minimum_size = Vector2(104, 30)
 	row.add_child(mapb)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 6)
+	v.add_child(row2)
 	_submit = UITheme.button("提交依据与判断", _on_submit, UITheme.OK)
-	_submit.custom_minimum_size = Vector2(146, 36)
-	row.add_child(_submit)
+	_submit.custom_minimum_size = Vector2(140, 30)
+	row2.add_child(_submit)
 	_reveal = UITheme.button("揭示历史后来", _on_reveal, UITheme.ACCENT)
-	_reveal.custom_minimum_size = Vector2(130, 36)
-	row.add_child(_reveal)
+	_reveal.custom_minimum_size = Vector2(124, 30)
+	row2.add_child(_reveal)
 	_meet = UITheme.button("进入苟坝会议", func() -> void: meeting_requested.emit(current_id), Color(0.55, 0.30, 0.20))
-	_meet.custom_minimum_size = Vector2(136, 36)
-	row.add_child(_meet)
+	_meet.custom_minimum_size = Vector2(130, 30)
+	row2.add_child(_meet)
+
+	# P5：展开后才显示——步骤清单 / 史料勾选 / 历史后来（面板只留做什么+写答案+状态）
+	_extra = ScrollContainer.new()
+	_extra.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_extra.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(_extra)
+	var content := VBoxContainer.new()
+	content.custom_minimum_size = Vector2(820, 0)
+	content.add_theme_constant_override("separation", 5)
+	_extra.add_child(content)
+	var st := UITheme.body_label("本阶段空间步骤", 14, UITheme.INK)
+	content.add_child(st)
+	_steps_box = VBoxContainer.new()
+	_steps_box.add_theme_constant_override("separation", 2)
+	content.add_child(_steps_box)
+	var sep := HSeparator.new()
+	content.add_child(sep)
+	var et := UITheme.body_label("可查阅史料（至少选择一条作为依据）", 14, UITheme.INK)
+	content.add_child(et)
+	_evidence_box = VBoxContainer.new()
+	_evidence_box.add_theme_constant_override("separation", 6)
+	content.add_child(_evidence_box)
+	_later_box = VBoxContainer.new()
+	_later_box.add_theme_constant_override("separation", 3)
+	content.add_child(_later_box)
+	_scroll = _extra  # 兼容旧引用（_scroll_to_later 用）
+	_set_expanded(false)
+
+
+func _set_expanded(on: bool) -> void:
+	_expanded = on
+	var sz := EXPANDED_SIZE if on else COLLAPSED_SIZE
+	_paper.offset_left = -sz.x - 20.0
+	_paper.offset_right = -20.0
+	_paper.offset_top = 20.0
+	_paper.offset_bottom = 20.0 + sz.y
+	_shade.color.a = 0.25 if on else 0.0
+	_extra.visible = on
+	_expand_btn.text = "收起 ▴" if on else "展开 ▾"
+	_question.custom_minimum_size = Vector2(820 if on else 560, 0)
+	_status.custom_minimum_size = Vector2(820 if on else 560, 0)
+
+
+func _toggle_expanded() -> void:
+	_set_expanded(not _expanded)
 
 
 func _render(n: Dictionary) -> void:

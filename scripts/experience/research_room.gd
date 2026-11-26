@@ -73,6 +73,7 @@ func _ready() -> void:
 	_load_nodes()
 	_build_course()
 	_build_stage_task()
+	_build_obs_billboard()
 	_build_xr()
 	_build_start()
 	LearningRecord.event_logged.connect(_on_learning_event)
@@ -269,6 +270,65 @@ func _build_task_card() -> void:
 	area.add_child(cs)
 	area.on_call = func(_a: Node) -> void: _toggle_stage_task()
 	card.add_child(area)
+
+## P5：桌 B 上方浮动观察反馈——空间承担教学：卡片关闭时，地点与停留秒数写在空间里
+var _obs_billboard: Label3D
+
+func _build_obs_billboard() -> void:
+	var holder := Node3D.new()
+	holder.name = "ObservationBillboard"
+	holder.position = Vector3(0.30, 1.62, 0.30)
+	add_child(holder)
+	var lb := Label3D.new()
+	lb.text = "桌 B：○ 待观察"
+	lb.font_size = 48
+	lb.pixel_size = 0.0018
+	lb.modulate = Color(0.95, 0.88, 0.62)
+	lb.outline_size = 12
+	lb.outline_modulate = Color(0.08, 0.07, 0.05, 0.9)
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.no_depth_test = false
+	holder.add_child(lb)
+	_obs_billboard = lb
+	_obs_billboard.visible = false
+
+
+func _update_obs_billboard() -> void:
+	if _obs_billboard == null:
+		return
+	if stage_task == null or bool(stage_task.get("visible")) or meeting_active:
+		_obs_billboard.visible = false
+		return
+	var sid := str(course_panel.get("current_id")) if course_panel != null else ""
+	var n := {}
+	for nd in course_nodes:
+		if str((nd as Dictionary).get("id", "")) == sid:
+			n = nd as Dictionary
+			break
+	if n.is_empty():
+		_obs_billboard.visible = false
+		return
+	var task: Dictionary = n.get("space_task", {})
+	var target := str(task.get("target_place", n.get("location_id", "")))
+	var target_name := GeoData.focus_name(target)
+	if target_name == "":
+		target_name = target
+	var place := ""
+	var opt: OptionButton = stage_task.get("_place")
+	if opt != null and opt.selected >= 0:
+		place = str(opt.get_item_metadata(opt.selected))
+	var secs := 0.0
+	if place != "":
+		var fd := stage_task.get("_focus_seconds") as Dictionary
+		secs = float(fd.get(place, 0.0))
+	var observed := (place == target) and secs > 0.0
+	if observed:
+		_obs_billboard.text = "桌 B：✓ 已观察 %s · %.1f 秒" % [target_name, secs]
+		_obs_billboard.modulate = Color(0.72, 0.88, 0.55)
+	else:
+		_obs_billboard.text = "桌 B：○ 待观察 %s（到桌 B 点击该地）" % target_name
+		_obs_billboard.modulate = Color(0.95, 0.88, 0.62)
+	_obs_billboard.visible = true
 
 func _box_at(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -728,12 +788,14 @@ func _open_stage_task() -> void:
 		stage_task.call("note_terrain_focus", hl)
 		_focus_place = hl
 		_focus_started = Time.get_ticks_msec() / 1000.0
+	_update_obs_billboard()
 
 func _on_stage_task_closed() -> void:
 	study.set("ui_blocked", false)
 	if study.get("desktop") != null:
 		study.get("desktop").enabled = true
 	_update_objective()
+	_update_obs_billboard()
 
 func _on_stage_task_map(sid: String, mode: String) -> void:
 	stage_task.call("close")
@@ -874,6 +936,7 @@ func _on_place_focused(pid: String) -> void:
 	_focus_started = Time.get_ticks_msec() / 1000.0
 	if stage_task != null and bool(stage_task.get("visible")):
 		stage_task.call("note_terrain_focus", pid)
+	_update_obs_billboard()
 
 
 func _tick_focus_seconds() -> void:
@@ -1638,12 +1701,21 @@ func _run_taskshot(dir: String) -> void:
 	stage_task.call("open", "N1_zunyi")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await _shot(dir + "/task_01_n1_placeholder.png")
-	# P0：模拟桌 B 真实观察（重开卡片时补记），地点提示行应显示累计聚焦秒数
+	# 1) 折叠态侧栏（默认，≤屏高 1/3）
+	await _shot(dir + "/task_01_collapsed.png")
+	# 2) 展开全文态
+	stage_task.call("_toggle_expanded")
+	await get_tree().process_frame
+	await _shot(dir + "/task_02_expanded.png")
+	stage_task.call("_set_expanded", false)
+	# 3) 关卡后：桌 B 上方空间观察反馈（先模拟真实观察与停留秒数）
 	stage_task.call("note_focus_seconds", "zunyi_site", 12.0)
 	stage_task.call("note_terrain_focus", "zunyi_site")
 	await get_tree().process_frame
-	await _shot(dir + "/task_02_n1_observed.png")
+	stage_task.call("close")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _shot(dir + "/task_03_spatial.png")
 	get_tree().quit(0)
 
 func _run_room2shots(dir: String) -> void:
