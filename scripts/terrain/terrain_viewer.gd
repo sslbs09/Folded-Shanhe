@@ -11,6 +11,10 @@ extends Node3D
 signal unfold_started()
 signal unfold_finished()
 signal place_focused(place_id: String)
+## V19：展开分阶段信号，供声音/灯光/主控接线。phase ∈
+## paper_takeoff / paper_in_flight / paper_landed / terrain_growing /
+## rivers_appear / labels_appear / terrain_complete / fold_back
+signal unfold_phase(phase: String)
 
 enum State { FOLDED, UNFOLDING, REVEALING, INTERACTIVE, FOLDING }
 
@@ -45,6 +49,7 @@ var beacons: Dictionary = {}
 var labels: Dictionary = {}
 var highlight_id := ""
 var note_label: Label3D
+var quality_name := "medium"
 
 var map_viewport: SubViewport
 var map_painter: FieldMapPainter
@@ -74,8 +79,12 @@ func build(_map_tex: Texture2D = null) -> void:
 	if _desk_anchor != null:
 		paper_root.global_transform = _desk_anchor.global_transform
 	paper_root.visible = true
+	# V19：不再用整体 y 缩放做假隆起；地形网格始终是同一套顶点，生长由着色器 growth 驱动
 	terrain_root.visible = false
-	terrain_root.scale = Vector3(1, 0.02, 1)
+	terrain_root.scale = Vector3.ONE
+	if terrain_mat != null:
+		terrain_mat.set_shader_parameter("growth", 0.0)
+		terrain_mat.set_shader_parameter("paper_mix", 1.0)
 	_build_note()
 
 # ---------------------------------------------------------------- 桌 A 实时地图
@@ -139,14 +148,18 @@ func _rebuild_field(new_bbox: Array) -> void:
 	bbox = new_bbox.duplicate()
 	var t0 := Time.get_ticks_msec()
 	field = TerrainField.new()
-	field.setup(geo, bbox)
+	var qg: Vector2i = TerrainField.QUALITY_GRID.get(quality_name, TerrainField.QUALITY_GRID["medium"])
+	field.set_quality(quality_name)
+	field.setup(geo, bbox, qg.x, qg.y)
 	if terrain_mesh != null:
 		terrain_mesh.mesh = field.build_mesh()
 		water_mesh.mesh = field.build_water_mesh()
 		skirt_mesh.mesh = field.build_skirt_mesh()
 		_build_tray()
+		_apply_terrain_elevation_uniforms()
 		_rebuild_military()
-	print("[MAP] field rebuilt %d ms bbox=%s" % [Time.get_ticks_msec() - t0, str(bbox)])
+	print("[MAP] field rebuilt %d ms bbox=%s grid=%dx%d" % [
+		Time.get_ticks_msec() - t0, str(bbox), qg.x, qg.y])
 	if note_label != null:
 		note_label.text = field.note()
 	if markers_root != null:
@@ -240,9 +253,12 @@ func _build_terrain() -> void:
 	if _display_anchor != null:
 		terrain_root.global_transform = _display_anchor.global_transform
 	terrain_mat = ShaderMaterial.new()
-	terrain_mat.shader = _terrain_shader()
+	terrain_mat.shader = load("res://scripts/terrain/terrain_overlay.gdshader")
 	terrain_mat.set_shader_parameter("map_tex", map_texture)
 	terrain_mat.set_shader_parameter("paper_mix", 1.0)
+	terrain_mat.set_shader_parameter("growth", 0.0)
+	terrain_mat.set_shader_parameter("flat_y", TerrainField.BASE_Y)
+	_apply_terrain_elevation_uniforms()
 	terrain_mat.set_shader_parameter("highlight_uv", Vector2(-10, -10))
 	terrain_mat.set_shader_parameter("highlight_active", 0.0)
 	terrain_mesh = MeshInstance3D.new()
@@ -251,10 +267,14 @@ func _build_terrain() -> void:
 	terrain_mesh.material_override = terrain_mat
 	terrain_root.add_child(terrain_mesh)
 	water_mat = StandardMaterial3D.new()
-	water_mat.albedo_color = Color(0.25, 0.46, 0.50, 0.0)
+	# 青绿水（与全屋暖赭地形形成冷暖对比），初始透明，生长到中段再显形
+	water_mat.albedo_color = Color(0.10, 0.34, 0.40, 0.0)
 	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_mat.roughness = 0.12
-	water_mat.metallic = 0.1
+	water_mat.roughness = 0.25
+	water_mat.metallic = 0.05
+	water_mat.emission_enabled = true
+	water_mat.emission = Color(0.06, 0.28, 0.32)
+	water_mat.emission_energy_multiplier = 0.55
 	water_mesh = MeshInstance3D.new()
 	water_mesh.name = "WaterMesh"
 	water_mesh.mesh = field.build_water_mesh()
@@ -285,17 +305,29 @@ func _build_tray() -> void:
 	base_mat.albedo_color = Color(0.20, 0.15, 0.11)
 	base_mat.roughness = 0.95
 	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_color = Color(0.44, 0.32, 0.21)
+	wood_mat.albedo_color = Color(0.30, 0.22, 0.15)
 	wood_mat.roughness = 0.75
+	var brass_mat := StandardMaterial3D.new()
+	brass_mat.albedo_color = Color(0.55, 0.42, 0.20)
+	brass_mat.roughness = 0.45
+	brass_mat.metallic = 0.65
 	var w := field.size_u + 0.06
 	var d := field.size_v + 0.06
 	var base := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(w, 0.014, d)
+	bm.size = Vector3(w, 0.020, d)
 	base.mesh = bm
 	base.material_override = base_mat
-	base.position.y = -0.008
+	base.position.y = -0.012
 	tray_root.add_child(base)
+	# 氧化黄铜包边：让沙盘有实体底座而非悬空面片
+	var rim := MeshInstance3D.new()
+	var rm0 := BoxMesh.new()
+	rm0.size = Vector3(w + 0.01, 0.010, d + 0.01)
+	rim.mesh = rm0
+	rim.material_override = brass_mat
+	rim.position.y = 0.002
+	tray_root.add_child(rim)
 	var rail_h := 0.016
 	var rail_t := 0.022
 	for item in [[Vector3(w, rail_h, rail_t), Vector3(0, rail_h * 0.5 - 0.002, -d * 0.5 + rail_t * 0.5)],
@@ -310,45 +342,37 @@ func _build_tray() -> void:
 		rail.position = item[1]
 		tray_root.add_child(rail)
 
-func _terrain_shader() -> Shader:
-	var sh := Shader.new()
-	sh.code = """
-shader_type spatial;
-uniform sampler2D map_tex : source_color, filter_linear_mipmap;
-uniform float paper_mix : hint_range(0.0, 1.0) = 1.0;
-uniform vec2 highlight_uv = vec2(-10.0, -10.0);
-uniform float highlight_active = 0.0;
-uniform vec3 bed_color : source_color = vec3(0.24, 0.33, 0.26);
-uniform vec3 bank_color : source_color = vec3(0.34, 0.40, 0.28);
-uniform vec3 upland_color : source_color = vec3(0.44, 0.43, 0.33);
-uniform vec3 peak_color : source_color = vec3(0.57, 0.55, 0.48);
+## 把本视野真实高程（米）与等高线间距写入着色器；等高线用真实米数，不伪造分辨率外细节
+func _apply_terrain_elevation_uniforms() -> void:
+	if terrain_mat == null or field == null:
+		return
+	terrain_mat.set_shader_parameter("elev_min_m", field.elev_min)
+	terrain_mat.set_shader_parameter("elev_max_m", field.elev_max)
+	var ci := field.contour_intervals()
+	terrain_mat.set_shader_parameter("contour_minor", ci.x)
+	terrain_mat.set_shader_parameter("contour_major", ci.y)
 
-void fragment() {
-	float hn = COLOR.r;
-	float shade = COLOR.g;
-	vec3 terr = mix(bed_color, bank_color, smoothstep(0.10, 0.38, hn));
-	terr = mix(terr, upland_color, smoothstep(0.38, 0.70, hn));
-	terr = mix(terr, peak_color, smoothstep(0.70, 0.98, hn));
-	terr *= mix(0.68, 1.22, shade);
-	// 山体阴影感：按 hn 的横向梯度做轻微明暗（真实法线由网格提供）
-	float c = fract(hn * 26.0);
-	float line = 1.0 - smoothstep(0.0, 0.10, min(c, 1.0 - c) * 2.0);
-	terr = mix(terr, terr * 0.72, line * 0.55 * step(0.12, hn));
-	if (highlight_active > 0.5) {
-		float d = distance(UV, highlight_uv);
-		float ring = exp(-pow((d - 0.055) / 0.011, 2.0));
-		float pulse = 0.75 + 0.25 * sin(TIME * 4.0);
-		terr += vec3(0.98, 0.74, 0.22) * ring * pulse * 1.5;
-	}
-	vec4 paper = texture(map_tex, UV);
-	vec3 col = mix(terr, paper.rgb * 1.02, paper_mix);
-	ALBEDO = col * 0.80;
-	ROUGHNESS = mix(0.90, 1.0, paper_mix);
-	METALLIC = 0.0;
-	SPECULAR = 0.25;
-}
-"""
-	return sh
+## V19 公开：地形质量档（low/medium/high），供画质档位/教师端调用；只改网格密度。
+func set_quality(level: String) -> void:
+	if not TerrainField.QUALITY_GRID.has(level):
+		return
+	quality_name = level
+	if terrain_mesh != null:
+		_rebuild_field(bbox)
+
+## V19 公开：三角形数 / draw call / 生成耗时，供自检与性能测量。
+func terrain_stats() -> Dictionary:
+	var s := field.stats() if field != null else {}
+	var draw_calls := 1
+	if water_mesh != null and not water_mesh.mesh.is_empty():
+		draw_calls += 1
+	if skirt_mesh != null and not skirt_mesh.mesh.is_empty():
+		draw_calls += 1
+	if military_root != null:
+		draw_calls += military_root.get_child_count()
+	s["draw_calls"] = draw_calls
+	s["state"] = State.keys()[state]
+	return s
 
 # ---------------------------------------------------------------- 地点标记
 
@@ -409,13 +433,13 @@ func _build_markers() -> void:
 			label.text = str(p.get("name", pid))
 			if Fonts.get_font() != null:
 				label.font = Fonts.get_font()
-			label.font_size = 32
-			label.pixel_size = 0.0021
-			label.outline_size = 8
-			label.modulate = Color(1.0, 0.96, 0.88)
-			label.outline_modulate = Color(0.1, 0.08, 0.05, 0.9)
+			label.font_size = 48
+			label.pixel_size = 0.0026
+			label.outline_size = 10
+			label.modulate = Color(1.0, 0.95, 0.82)
+			label.outline_modulate = Color(0.08, 0.06, 0.04, 0.92)
 			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			label.position.y = 0.086
+			label.position.y = 0.095
 			holder.add_child(label)
 			labels[pid] = label
 		var area := CallbackInteractable.new()
@@ -586,6 +610,7 @@ func start_unfold(fast: bool = false) -> void:
 	_set_paper_hit(false)
 	LearningRecord.log_event("map_unfold_started", {"fast": fast})
 	unfold_started.emit()
+	unfold_phase.emit("paper_takeoff")
 	var k := 0.18 if fast else 1.0
 	_run_unfold_tween(k)
 
@@ -596,6 +621,7 @@ func _run_unfold_tween(k: float) -> void:
 	tw.tween_property(panel_south, "rotation:x", 0.0, 0.9 * k) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.15 * k)
+	unfold_phase.emit("paper_in_flight")
 	var mid := _display_paper_transform().origin + Vector3(0, 0.38, 0)
 	tw.tween_property(paper_root, "global_position", mid, 0.55 * k) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -604,27 +630,52 @@ func _run_unfold_tween(k: float) -> void:
 	tw.tween_callback(_begin_reveal.bind(k))
 
 func _begin_reveal(k: float) -> void:
+	# 同一张纸（同一网格）落到展示台后开始隆起：顶点从纸面高度连续长到地形高度，
+	# 纸纹/地图线条随生长渐隐；河流、地名、军事态势分层出现。
 	state = State.REVEALING
+	unfold_phase.emit("paper_landed")
 	terrain_root.visible = true
+	terrain_root.scale = Vector3.ONE
+	# 交接：平面地形网格此刻就是那张纸（growth=0, paper_mix=1）
+	terrain_mat.set_shader_parameter("growth", 0.0)
+	terrain_mat.set_shader_parameter("paper_mix", 1.0)
+	paper_root.visible = false
+	paper_mat.albedo_color.a = 0.0
+	water_mat.albedo_color.a = 0.0
+	if military_root != null:
+		military_root.visible = false
+	for pid in markers:
+		(markers[pid] as Node3D).scale = Vector3(0.001, 0.001, 0.001)
+
+	var grow_dur := 1.7 * k
 	var tw := create_tween()
 	_active_tween = tw
 	tw.set_parallel(true)
-	tw.tween_property(terrain_root, "scale:y", 1.0, 1.7 * k) \
+	tw.tween_property(terrain_mat, "shader_parameter/growth", 1.0, grow_dur) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(terrain_mat, "shader_parameter/paper_mix", 0.0, 1.7 * k) \
+	tw.tween_property(terrain_mat, "shader_parameter/paper_mix", 0.0, grow_dur * 0.92) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(paper_mat, "albedo_color:a", 0.0, 0.9 * k)
-	tw.chain().tween_property(water_mat, "albedo_color:a", 0.62, 0.6 * k)
-	tw.chain().tween_callback(_pop_markers.bind(k))
+	# 中段：山河初成后河流先显形
+	tw.chain().tween_interval(grow_dur * 0.45)
+	tw.tween_callback(func() -> void:
+		unfold_phase.emit("rivers_appear")
+		water_mat.albedo_color.a = 0.85)
+	# 后段：地名与军事态势
+	tw.chain().tween_interval(grow_dur * 0.32)
+	tw.tween_callback(_pop_markers.bind(k))
 
 func _pop_markers(k: float) -> void:
+	unfold_phase.emit("labels_appear")
+	if military_root != null:
+		military_root.visible = true
 	var tw := create_tween()
 	_active_tween = tw
+	tw.set_parallel(true)
 	for pid in markers:
 		var m: Node3D = markers[pid]
-		tw.tween_property(m, "scale", Vector3.ONE, 0.28 * k) \
+		tw.tween_property(m, "scale", Vector3.ONE, 0.30 * k) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(_finish_unfold)
+	tw.chain().tween_callback(_finish_unfold)
 
 func _finish_unfold() -> void:
 	state = State.INTERACTIVE
@@ -632,6 +683,7 @@ func _finish_unfold() -> void:
 	_set_paper_hit(false)
 	_apply_final_state()
 	LearningRecord.log_event("map_unfold_completed", {})
+	unfold_phase.emit("terrain_complete")
 	unfold_finished.emit()
 	_apply_focus()
 
@@ -641,9 +693,12 @@ func _apply_final_state() -> void:
 		paper_root.global_transform = _display_paper_transform()
 	terrain_root.visible = true
 	terrain_root.scale = Vector3.ONE
+	terrain_mat.set_shader_parameter("growth", 1.0)
 	terrain_mat.set_shader_parameter("paper_mix", 0.0)
 	paper_mat.albedo_color.a = 0.0
-	water_mat.albedo_color.a = 0.62
+	water_mat.albedo_color.a = 0.85
+	if military_root != null:
+		military_root.visible = true
 	for pid in markers:
 		markers[pid].scale = Vector3.ONE
 	if note_label != null:
@@ -692,10 +747,16 @@ func fold_back(fast: bool = true) -> void:
 	_kill_tween()
 	state = State.FOLDING
 	clear_highlight()
+	unfold_phase.emit("fold_back")
 	terrain_root.visible = false
-	terrain_root.scale = Vector3(1, 0.02, 1)
+	terrain_root.scale = Vector3.ONE
 	if terrain_mat != null:
+		terrain_mat.set_shader_parameter("growth", 0.0)
 		terrain_mat.set_shader_parameter("paper_mix", 1.0)
+	if water_mat != null:
+		water_mat.albedo_color.a = 0.0
+	if military_root != null:
+		military_root.visible = false
 	paper_root.visible = true
 	if _desk_anchor != null:
 		paper_root.global_transform = _desk_anchor.global_transform
