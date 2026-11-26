@@ -24,6 +24,10 @@ signal toggled(is_on: bool)
 
 
 func _ready() -> void:
+	# headless / 无音频设备环境：静默降级，不创建 player、不播放，绝不阻塞 _ready
+	if DisplayServer.get_name() == "headless":
+		enabled = false
+		return
 	_load_settings()
 
 	amb_player = AudioStreamPlayer.new()
