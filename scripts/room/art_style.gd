@@ -45,6 +45,9 @@ static func palette(direction: String) -> Dictionary:
 			"window_energy": 1.6,
 			"fill_color": Color(0.80, 0.82, 0.88),
 			"fill_energy": 0.7,
+			"bounce_color": Color(0.55, 0.62, 0.78),
+			"bounce_energy": 0.0,
+			"bounce_range": 9.0,
 			"shade_material": Color(0.30, 0.32, 0.30),  # 展陈射灯白漆灯罩
 			"ink_color": Color(0.18, 0.14, 0.10),  # 浅色牌匾上的深色字
 			"lamp_on_desk": false,
@@ -83,6 +86,10 @@ static func palette(direction: String) -> Dictionary:
 		"window_energy": 2.0,
 		"fill_color": Color(0.55, 0.62, 0.78),
 		"fill_energy": 0.35,
+		# 右半区弱冷回弹：西窗月光在地面/墙面反射，只抬暗部轮廓，不提亮
+		"bounce_color": Color(0.42, 0.52, 0.72),
+		"bounce_energy": 0.22,
+		"bounce_range": 9.0,
 		"shade_material": Color(0.10, 0.22, 0.15),  # 银行灯绿玻璃灯罩
 		"ink_color": Color(0.92, 0.87, 0.76),  # 深色牌匾上的暖亮字
 		"lamp_on_desk": true,
