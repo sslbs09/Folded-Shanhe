@@ -56,6 +56,19 @@ func _ready() -> void:
 			if a == "--xperf":
 				_run_xperf()
 				return
+	elif get_tree().current_scene == self:
+		# V19 修复：strategic 主场景（gouba_meeting.tscn）被独立启动时，无 world_map 会让
+		# _build_site 直接 return、arg 循环又只在 immersive 分支，导致空转挂起。
+		# 此处构建沉浸场并接自检/出图参数；研究室实例化本节点时 current_scene≠self，不受影响。
+		_enter_immersive_standalone()
+		for a in OS.get_cmdline_user_args():
+			if a == "--v12test":
+				_run_v12test()
+				return
+			if a.begins_with("--v12shots="):
+				_run_v12shots(a.get_slice("=", 1))
+				return
+		get_tree().quit(0)
 
 func enter(wmap: Node3D) -> void:
 	world_map = wmap
@@ -1139,4 +1152,53 @@ func _run_xperf() -> void:
 	if f != null:
 		f.store_string(JSON.stringify(report, " "))
 	print("[XPERF] ", JSON.stringify(report))
+	get_tree().quit(0)
+
+# ---------------------------------------------------------------- V19 独立主场景自检/出图
+
+## V12 自检（独立启动 gouba_meeting.tscn）：沉浸场已建、六人可辨、帽者有红五星、身高正常
+func _run_v12test() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fails: Array = []
+	if imm_site == null:
+		fails.append("imm_site 未构建")
+	if imm_figures.size() < 6:
+		fails.append("沉浸人物不足 6：%d" % imm_figures.size())
+	var fig_cfg: Dictionary = data.get("figures_v10", {})
+	for fid in imm_figures:
+		var fig := imm_figures[fid] as Node3D
+		if bool((fig_cfg.get(fid, {}) as Dictionary).get("cap", false)) and fig.find_child("RedStar", true, false) == null:
+			fails.append("人物 %s 缺红五星" % fid)
+		var h := FigureV10.measured_aabb(fig).size.y
+		if h < 1.2:
+			fails.append("人物 %s 身高异常 %.2f" % [fid, h])
+	print("[V12TEST] imm_site=%s figures=%d fails=%s" % [(imm_site != null), imm_figures.size(), fails])
+	print("V12TEST_PASS" if fails.is_empty() else "V12TEST_FAIL")
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+## V12 出图：毛泽东发言态单人近景 1600x900（右臂前抬）
+func _run_v12shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var mao := imm_figures.get("VP-M") as Node3D
+	if mao != null:
+		FigureV10.set_speaking(mao, true)
+		var head := mao.global_position + Vector3(0, 1.45, 0)
+		for fid in imm_figures:
+			if fid != "VP-M":
+				FigureV10.gaze_at(imm_figures[fid] as Node3D, head)
+	await get_tree().create_timer(0.8).timeout
+	if imm_cam != null:
+		imm_cam.position = Vector3(1.15, 1.55, 0.05)
+		imm_cam.fov = 38.0
+		imm_cam.near = 0.05
+		imm_cam.look_at(Vector3(2.52, 1.25, -1.3), Vector3.UP)
+	get_window().size = Vector2i(1600, 900)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir + "/figure_closeup_1600x900.png")
+	print("[V12SHOTS] saved " + dir + "/figure_closeup_1600x900.png")
 	get_tree().quit(0)
