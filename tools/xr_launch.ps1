@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet("desktop", "auto", "on")]
+    [ValidateSet("desktop", "auto", "on", "fallback")]
     [string]$Mode = "auto",
     [switch]$DryRun
 )
@@ -82,6 +82,13 @@ switch ($Mode) {
         }
         $sceneArgs += @("--xr-mode", "on")
         $desc = "xr-on：强制 OpenXR；初始化失败退出码=3"
+    }
+    "fallback" {
+        # 无头显时验收「头显里会看到什么」：把世界空间课程板+舒适度晕影摆进研究室，
+        # 自动截图到 E:\ZCODE\work\V19\deliver\xr\after\（脚本内建，非真实立体渲染）。
+        $shotDir = "E:\ZCODE\work\V19\deliver\xr\after"
+        $sceneArgs = @("--scene", "res://scenes/xr/research_room_xr.tscn", "--", "--xrfallbackshot=$shotDir")
+        $desc = "fallback：桌面模拟头显视野，自动截图（非双眼立体、非手柄追踪）"
     }
 }
 
