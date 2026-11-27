@@ -48,6 +48,9 @@ var audio_label: Label
 
 func _ready() -> void:
 	process_priority = 1000
+	# 窗口若在 200% 缩放的笔记本屏上创建，Godot 会把整层 UI 放大 2 倍再移到副屏；
+	# 教学现场要求两屏一致，这里锁死为 1.0，尺寸只由视口分辨率决定。
+	get_window().content_scale_factor = 1.0
 	_build_ui()
 	var ps: PackedScene = load(MAIN_SCENE)
 	study = ps.instantiate()
