@@ -189,6 +189,9 @@ func _ready() -> void:
 		if a.begins_with("--room2shots="):
 			_run_room2shots(a.get_slice("=", 1))
 			return
+		if a.begins_with("--paperlook="):
+			_run_paperlook(a.get_slice("=", 1))
+			return
 		if a.begins_with("--taskshot="):
 			_run_taskshot(a.get_slice("=", 1))
 			return
@@ -1632,6 +1635,9 @@ func _run_mapshot(path: String) -> void:
 			var img := vp.get_texture().get_image()
 			img.save_png(path)
 			print("[MAPSHOT] ", path, " ", img.get_size())
+			viewer.call("open_map_inspect")
+			await get_tree().create_timer(0.6).timeout
+			await _shot(path.get_basename() + "_inspect.png")
 	get_tree().quit(0)
 
 
@@ -1928,6 +1934,26 @@ func _run_stage_shot(sid: String, dir: String) -> void:
 	await _shot(dir + "/placeholder_" + sid + ".png")
 	get_tree().quit(0)
 
+func _run_paperlook(path: String) -> void:
+	# 独立相机俯视桌 A 纸图：排查图面朝向/文字方向，不受桌面控制器回正影响
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = false
+	var card := get_node_or_null("StageTaskCard")
+	if card != null:
+		card.visible = false
+	await get_tree().process_frame
+	var cam := Camera3D.new()
+	cam.fov = 75.0
+	add_child(cam)
+	cam.global_position = Vector3(-2.90, 2.10, 0.50)
+	cam.look_at(Vector3(-2.90, 0.78, 0.50), Vector3(0, 0, -1))
+	cam.current = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(path)
+	print("[PAPERLOOK] ", path)
+	get_tree().quit(0)
+
 func _run_room2shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	if study.get("desktop") != null:
@@ -1936,12 +1962,16 @@ func _run_room2shots(dir: String) -> void:
 	var cam: Camera3D = study.get("desktop").camera
 	var keep := cam.global_transform
 	await _shot(dir + "/study_01_default.png")
-	cam.global_position = Vector3(-1.9, 1.25, 1.9)
-	cam.look_at(Vector3(-2.8, 0.8, 0.6), Vector3.UP)
+	cam.global_position = Vector3(-2.9, 1.52, 1.85)
+	cam.look_at(Vector3(-2.9, 0.78, 0.42), Vector3.UP)
 	await _shot(dir + "/study_02_deskA.png")
 	cam.global_position = Vector3(0.9, 1.3, 2.2)
 	cam.look_at(Vector3(0.6, 0.9, -0.6), Vector3.UP)
 	await _shot(dir + "/study_03_deskB.png")
+	# 俯视桌 A 纸图：核对图面朝向与文字方向
+	cam.global_position = Vector3(-3.85, 1.58, 1.78)
+	cam.look_at(Vector3(-2.72, 0.78, 0.42), Vector3.UP)
+	await _shot(dir + "/study_04_deskA_top.png")
 	cam.global_transform = keep
 	get_tree().quit(0)
 

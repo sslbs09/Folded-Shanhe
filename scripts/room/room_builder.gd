@@ -274,8 +274,8 @@ func _build_lights() -> void:
 		var ll := OmniLight3D.new()
 		ll.position = Vector3(0.24, 0.22, 0)
 		ll.light_color = P["lamp_a_color"]
-		ll.light_energy = P["lamp_a_energy"]
-		ll.omni_range = 3.2
+		ll.light_energy = P["lamp_a_energy"] * 0.34  # 台灯离纸面仅 0.2m，原能量把纸图洗成白板
+		ll.omni_range = 2.8
 		ll.shadow_enabled = true
 		lamp.add_child(ll)
 

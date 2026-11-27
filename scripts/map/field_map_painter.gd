@@ -123,7 +123,7 @@ func _draw_relief(mr: Rect2) -> void:
 		var dx1 := mr.position.x + (ix1 - float(bbox[0])) / (float(bbox[2]) - float(bbox[0])) * mr.size.x
 		var dy0 := mr.position.y + (float(bbox[3]) - iy1) / (float(bbox[3]) - float(bbox[1])) * mr.size.y
 		var dy1 := mr.position.y + (float(bbox[3]) - iy0) / (float(bbox[3]) - float(bbox[1])) * mr.size.y
-		draw_texture_rect_region(tex, Rect2(dx0, dy0, dx1 - dx0, dy1 - dy0), src)
+		draw_texture_rect_region(tex, Rect2(dx0, dy0, dx1 - dx0, dy1 - dy0), src, Color(1, 1, 1, 1) if drew == false else Color(1, 0.99, 0.95, 0.86))
 		drew = true
 	if not drew:
 		draw_rect(mr, Color(0.80, 0.77, 0.68))

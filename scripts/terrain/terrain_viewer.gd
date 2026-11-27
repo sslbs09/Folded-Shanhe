@@ -24,6 +24,7 @@ const MAP_RENDER_SIZE := Vector2i(1400, 972)
 const DEFAULT_LAYERS := ["terrain", "red_ops", "kmt_ops", "battle_sites"]
 const FOLD_LIFT_DEG := 6.0
 const LABEL_IDS := ["gouba", "dagu_xinchang", "lubanchang", "maotai", "tucheng", "zunyi_site", "zhaxi"]
+const DESK_PAPER_SCALE := 0.72   # 桌 A 纸图缩到桌面内，避免铺出桌沿
 
 var state: int = State.FOLDED
 var geo: Node
@@ -62,6 +63,8 @@ var _current_state: Dictionary = {}
 var _pending_focus := ""
 var _label_layer: CanvasLayer
 var _place_labels: Control
+var _inspect_layer: CanvasLayer
+var _inspect_panel: Control
 
 func _ready() -> void:
 	_label_layer = CanvasLayer.new()
@@ -71,6 +74,27 @@ func _ready() -> void:
 	_place_labels = preload("res://scripts/terrain/place_label_layer.gd").new()
 	_place_labels.name = "PlaceLabels"
 	_label_layer.add_child(_place_labels)
+	_inspect_layer = CanvasLayer.new()
+	_inspect_layer.name = "MapInspectLayer"
+	_inspect_layer.layer = 100
+	add_child(_inspect_layer)
+	_inspect_panel = preload("res://scripts/terrain/map_inspect_panel.gd").new()
+	_inspect_panel.name = "MapInspect"
+	_inspect_layer.add_child(_inspect_panel)
+	set_process_unhandled_input(true)
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if _inspect_panel == null or not _inspect_panel.visible:
+		return
+	if ev is InputEventKey and (ev as InputEventKey).pressed:
+		var kc := (ev as InputEventKey).keycode
+		if kc == KEY_ESCAPE or kc == KEY_E:
+			_inspect_panel.call("close")
+			get_viewport().set_input_as_handled()
+
+func open_map_inspect() -> void:
+	if _inspect_panel != null and map_texture != null:
+		_inspect_panel.call("open", map_texture)
 
 func _process(_dt: float) -> void:
 	_update_place_labels()
@@ -124,6 +148,7 @@ func build(_map_tex: Texture2D = null) -> void:
 	_build_markers()
 	if _desk_anchor != null:
 		paper_root.global_transform = _desk_anchor.global_transform
+	paper_root.scale = Vector3(DESK_PAPER_SCALE, 1.0, DESK_PAPER_SCALE)
 	paper_root.visible = true
 	# V19：不再用整体 y 缩放做假隆起；地形网格始终是同一套顶点，生长由着色器 growth 驱动
 	terrain_root.visible = false
@@ -149,6 +174,7 @@ func _build_map_viewport() -> void:
 	map_painter.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_viewport.add_child(map_painter)
 	map_painter.set_view(bbox, "", 10.2, "N4_gouba", DEFAULT_LAYERS, "global")
+	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	map_texture = map_viewport.get_texture()
 
 ## 教师/学生状态 → 同一视野、同一时间门控
@@ -167,6 +193,7 @@ func apply_teaching_state(s: Dictionary) -> void:
 		_rebuild_field(new_bbox)
 	if map_painter != null:
 		map_painter.set_view(bbox, focus, t, chapter, layers, scope)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_rebuild_military()
 	var mode := str(s.get("map_mode", "paper_2d"))
 	if mode == "terrain_3d":
@@ -256,11 +283,14 @@ func _build_paper() -> void:
 	add_child(paper_root)
 	paper_mat = StandardMaterial3D.new()
 	paper_mat.albedo_texture = map_texture
-	paper_mat.albedo_color = Color(0.84, 0.84, 0.84, 1)
+	paper_mat.albedo_color = Color(0.72, 0.71, 0.68, 1)
 	paper_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	paper_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	paper_mat.roughness = 1.0
 	paper_mat.metallic = 0.0
+	# SubViewport 纹理贴到 3D 面片上时 v 轴上下颠倒：图题会跑到南侧、图例文字倒着长
+	paper_mat.uv1_scale = Vector3(1, -1, 1)
+	paper_mat.uv1_offset = Vector3(0, 1, 0)
 	panel_north = MeshInstance3D.new()
 	panel_north.name = "PanelNorth"
 	panel_north.mesh = _paper_half_mesh(0.0, 1.0, 0.0, 0.5)
@@ -276,7 +306,7 @@ func _build_paper() -> void:
 	paper_area = CallbackInteractable.new()
 	paper_area.name = "PaperMapArea"
 	paper_area.display_name = "历史战役地图"
-	paper_area.prompt = "展开地图"
+	paper_area.prompt = "查阅地图"
 	paper_area.grabbable = true
 	paper_area.collision_layer = 2
 	paper_area.collision_mask = 0
@@ -287,7 +317,7 @@ func _build_paper() -> void:
 	cs.position = Vector3(0, 0.05, 0.0)
 	paper_area.add_child(cs)
 	paper_area.on_call = func(_actor: Node) -> void:
-		start_unfold(false)
+		open_map_inspect()
 	paper_root.add_child(paper_area)
 
 # ---------------------------------------------------------------- 三维地形
@@ -663,6 +693,8 @@ func start_unfold(fast: bool = false) -> void:
 	state = State.UNFOLDING
 	paper_area.enabled = false
 	_set_paper_hit(false)
+	# 桌面纸图是缩小的；起飞瞬间恢复到 1:1，飞到桌 B 时正好铺满展示台
+	paper_root.scale = Vector3.ONE
 	LearningRecord.log_event("map_unfold_started", {"fast": fast})
 	unfold_started.emit()
 	unfold_phase.emit("paper_takeoff")
@@ -815,6 +847,7 @@ func fold_back(fast: bool = true) -> void:
 	paper_root.visible = true
 	if _desk_anchor != null:
 		paper_root.global_transform = _desk_anchor.global_transform
+	paper_root.scale = Vector3(DESK_PAPER_SCALE, 1.0, DESK_PAPER_SCALE)
 	panel_south.rotation.x = deg_to_rad(FOLD_LIFT_DEG)
 	paper_mat.albedo_color.a = 1.0
 	for pid in markers:
@@ -886,4 +919,5 @@ func clear_highlight() -> void:
 
 func view_note() -> String:
 	return field.note() if field != null else ""
+
 
