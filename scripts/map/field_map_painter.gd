@@ -96,20 +96,38 @@ func _draw_relief(mr: Rect2) -> void:
 	if not layers.has("terrain"):
 		draw_rect(mr, Color(0.80, 0.77, 0.68))
 		return
-	var layer := _relief_layer()
-	var tex := GeoData.relief_texture(bbox)
-	if tex == null or layer.is_empty():
+	# 分层铺底：global 粗底图铺满视野，zg 细底图只画与视野相交的那一块。
+	# 旧写法把“相交子区域”拉伸到整幅图，一旦视野跨出图层范围就会错位或留白。
+	var drew := false
+	for layer in GeoData.relief_layers:
+		var d: Dictionary = layer
+		var lb: Array = d.get("bbox", [])
+		if lb.size() < 4:
+			continue
+		var tex := GeoData.relief_texture_by_id(str(d.get("id", "global")))
+		if tex == null:
+			continue
+		var ix0 := maxf(float(bbox[0]), float(lb[0]))
+		var ix1 := minf(float(bbox[2]), float(lb[2]))
+		var iy0 := maxf(float(bbox[1]), float(lb[1]))
+		var iy1 := minf(float(bbox[3]), float(lb[3]))
+		if ix1 <= ix0 or iy1 <= iy0:
+			continue
+		var iw := float(d.get("width", 1))
+		var ih := float(d.get("height", 1))
+		var su := iw / maxf(0.0001, float(lb[2]) - float(lb[0]))
+		var sv := ih / maxf(0.0001, float(lb[3]) - float(lb[1]))
+		var src := Rect2((ix0 - float(lb[0])) * su, (float(lb[3]) - iy1) * sv,
+			(ix1 - ix0) * su, (iy1 - iy0) * sv)
+		var dx0 := mr.position.x + (ix0 - float(bbox[0])) / (float(bbox[2]) - float(bbox[0])) * mr.size.x
+		var dx1 := mr.position.x + (ix1 - float(bbox[0])) / (float(bbox[2]) - float(bbox[0])) * mr.size.x
+		var dy0 := mr.position.y + (float(bbox[3]) - iy1) / (float(bbox[3]) - float(bbox[1])) * mr.size.y
+		var dy1 := mr.position.y + (float(bbox[3]) - iy0) / (float(bbox[3]) - float(bbox[1])) * mr.size.y
+		draw_texture_rect_region(tex, Rect2(dx0, dy0, dx1 - dx0, dy1 - dy0), src)
+		drew = true
+	if not drew:
 		draw_rect(mr, Color(0.80, 0.77, 0.68))
 		return
-	var lb: Array = layer.get("bbox", [])
-	var iw := float(layer.get("width", 1))
-	var ih := float(layer.get("height", 1))
-	var u0 := (float(bbox[0]) - float(lb[0])) / (float(lb[2]) - float(lb[0]))
-	var u1 := (float(bbox[2]) - float(lb[0])) / (float(lb[2]) - float(lb[0]))
-	var v0 := (float(lb[3]) - float(bbox[3])) / (float(lb[3]) - float(lb[1]))
-	var v1 := (float(lb[3]) - float(bbox[1])) / (float(lb[3]) - float(lb[1]))
-	var src := Rect2(u0 * iw, v0 * ih, (u1 - u0) * iw, (v1 - v0) * ih)
-	draw_texture_rect_region(tex, mr, src)
 	# 暖赭罩染：让山体阴影与三维地形同调，像手工设色的历史地图
 	draw_rect(mr, Color(0.72, 0.58, 0.34, 0.22))
 	# 低地（河谷）略偏橄榄绿，高坡偏暖赭

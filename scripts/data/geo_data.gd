@@ -328,7 +328,9 @@ func relief_for(bbox: Array) -> Dictionary:
 
 func relief_texture(bbox: Array) -> Texture2D:
 	var layer := relief_for(bbox)
-	var lid := str(layer.get("id", "global"))
+	return relief_texture_by_id(str(layer.get("id", "global")))
+
+func relief_texture_by_id(lid: String) -> Texture2D:
 	if _relief_tex.has(lid) and _relief_tex[lid] != null:
 		return _relief_tex[lid] as Texture2D
 	var path := "res://data/terrain_real/hillshade/%s_relief.jpg" % lid

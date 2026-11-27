@@ -60,6 +60,52 @@ var _display_anchor: Node3D
 var _active_tween: Tween
 var _current_state: Dictionary = {}
 var _pending_focus := ""
+var _label_layer: CanvasLayer
+var _place_labels: Control
+
+func _ready() -> void:
+	_label_layer = CanvasLayer.new()
+	_label_layer.name = "PlaceLabelLayer"
+	_label_layer.layer = 6
+	add_child(_label_layer)
+	_place_labels = preload("res://scripts/terrain/place_label_layer.gd").new()
+	_place_labels.name = "PlaceLabels"
+	_label_layer.add_child(_place_labels)
+
+func _process(_dt: float) -> void:
+	_update_place_labels()
+
+func _is_xr() -> bool:
+	## 注意：桌面端也可能注册了 OpenXR 接口（primary_interface != null），
+	## 真正判断“正在用 XR 渲染”要看 Viewport.use_xr。
+	return get_viewport() != null and get_viewport().use_xr
+
+func _update_place_labels() -> void:
+	if _place_labels == null:
+		return
+	if _is_xr():
+		_place_labels.call("set_items", [])
+		return
+	var cam := get_viewport().get_camera_3d()
+	var items: Array = []
+	if cam != null and is_interactive() and terrain_root != null and terrain_root.is_visible_in_tree() \
+			and cam.global_position.distance_to(terrain_root.global_position) < 3.4:
+		for pid in markers:
+			if not labels.has(pid):
+				continue
+			var holder: Node3D = markers[pid]
+			var text := (labels[pid] as Label3D).text
+			if text == "":
+				text = pid
+			var wp: Vector3 = holder.global_position + Vector3(0, 0.055, 0)
+			if cam.is_position_behind(wp):
+				continue
+			var sp := cam.unproject_position(wp)
+			var vs := get_viewport().get_visible_rect().size
+			if sp.x < -40 or sp.y < -40 or sp.x > vs.x + 40 or sp.y > vs.y + 40:
+				continue
+			items.append({"anchor": sp, "text": text, "focused": pid == highlight_id})
+	_place_labels.call("set_items", items)
 
 func setup(desk_anchor: Node3D, display_anchor: Node3D) -> void:
 	_desk_anchor = desk_anchor
@@ -433,13 +479,22 @@ func _build_markers() -> void:
 			label.text = str(p.get("name", pid))
 			if Fonts.get_font() != null:
 				label.font = Fonts.get_font()
-			label.font_size = 48
-			label.pixel_size = 0.0026
-			label.outline_size = 10
-			label.modulate = Color(1.0, 0.95, 0.82)
-			label.outline_modulate = Color(0.08, 0.06, 0.04, 0.92)
+			# 沙盘地名：固定屏幕字号（不随镜头远近缩小），不参与深度测试，
+			# 保证近景俯视时也始终能读出地名，不会被山脊挡住。
+			label.font_size = 30
+			label.pixel_size = 0.001
+			label.fixed_size = true
+			label.no_depth_test = true
+			label.render_priority = 3
+			label.outline_size = 16
+			label.modulate = Color(1.0, 0.965, 0.88)
+			label.outline_modulate = Color(0.06, 0.045, 0.03, 0.96)
 			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			label.position.y = 0.095
+			# 相邻地名在屏幕上容易叠字：按经度顺序交错抬高，错开基线
+			var idx := LABEL_IDS.find(pid)
+			label.position.y = 0.145 + 0.055 * float(idx % 2)
+			# 桌面端由屏幕图注层统一排版（可自动避让）；XR 里才直接显示三维字
+			label.visible = _is_xr()
 			holder.add_child(label)
 			labels[pid] = label
 		var area := CallbackInteractable.new()
@@ -787,7 +842,17 @@ func focus_place(place_id: String) -> Dictionary:
 	for pid in beacons:
 		beacons[pid].visible = (pid == place_id)
 	for pid in labels:
-		(labels[pid] as Label3D).visible = (pid != place_id)
+		var lab := labels[pid] as Label3D
+		lab.visible = _is_xr()
+		# 当前关注地点保留地名，改为朱砂色，避免“点进去反而看不到地名”
+		if pid == place_id:
+			lab.modulate = Color(1.0, 0.88, 0.72)
+			lab.outline_modulate = Color(0.36, 0.055, 0.035, 0.98)
+			lab.font_size = 34
+		else:
+			lab.modulate = Color(1.0, 0.965, 0.88)
+			lab.outline_modulate = Color(0.06, 0.045, 0.03, 0.96)
+			lab.font_size = 30
 	LearningRecord.log_event("locate_place", {"place": place_id, "name": str(p.get("name", ""))})
 	place_focused.emit(place_id)
 	return p
@@ -813,7 +878,11 @@ func clear_highlight() -> void:
 	for pid in beacons:
 		beacons[pid].visible = false
 	for pid in labels:
-		(labels[pid] as Label3D).visible = true
+		var lab := labels[pid] as Label3D
+		lab.visible = _is_xr()
+		lab.modulate = Color(1.0, 0.965, 0.88)
+		lab.outline_modulate = Color(0.06, 0.045, 0.03, 0.96)
+		lab.font_size = 30
 
 func view_note() -> String:
 	return field.note() if field != null else ""

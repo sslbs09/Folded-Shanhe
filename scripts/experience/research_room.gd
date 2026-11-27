@@ -136,8 +136,14 @@ func _ready() -> void:
 		if a.begins_with("--stageshot="):
 			_run_stageshot(a.get_slice("=", 1))
 			return
+		if a.begins_with("--mapshot="):
+			_run_mapshot(a.get_slice("=", 1))
+			return
 		if a.begins_with("--startshot="):
 			_run_startshot(a.get_slice("=", 1))
+			return
+		if a.begins_with("--sandshot="):
+			_run_sandshot(a.get_slice("=", 1))
 			return
 		if a == "--v17check":
 			_run_v17check()
@@ -1608,6 +1614,51 @@ func _run_startshot(dir: String) -> void:
 		" final_scale=", get_viewport().get_final_transform().get_scale(),
 		" screen_scale=", DisplayServer.screen_get_scale())
 	await _shot(dir + "/start_01.png")
+	get_tree().quit(0)
+
+
+func _run_mapshot(path: String) -> void:
+	## 直接导出桌 A 纸图的绘制结果（SubViewport 纹理），用于核对山体阴影是否铺满
+	started = true
+	_apply_state({"chapter_id": "N4_gouba", "time_sort": 10.2, "focus_location": "dagu_xinchang",
+		"map_scope": "event", "map_mode": "paper_2d", "scene_mode": "research_room", "fast": true,
+		"layers": DEFAULT_LAYERS})
+	for i in 20:
+		await get_tree().process_frame
+	var viewer := get_tree().root.find_child("TerrainViewer", true, false)
+	if viewer != null:
+		var vp: SubViewport = viewer.get("map_viewport")
+		if vp != null:
+			var img := vp.get_texture().get_image()
+			img.save_png(path)
+			print("[MAPSHOT] ", path, " ", img.get_size())
+	get_tree().quit(0)
+
+
+func _run_sandshot(dir: String) -> void:
+	## 桌 B 三维地形（展开态）核对：看地名标签、山体、河道是否齐全
+	DirAccess.make_dir_recursive_absolute(dir)
+	started = true
+	_apply_state({"chapter_id": "N4_gouba", "time_sort": 10.2, "focus_location": "dagu_xinchang",
+		"map_scope": "event", "map_mode": "terrain_3d", "scene_mode": "research_room", "fast": true,
+		"layers": DEFAULT_LAYERS})
+	var viewer := get_tree().root.find_child("TerrainViewer", true, false)
+	if viewer != null:
+		viewer.call("start_unfold", true)
+	_nudge_attention("terrain_3d")
+	for i in 40:
+		await get_tree().process_frame
+	await get_tree().create_timer(3.0).timeout
+	if viewer != null:
+		print("[SAND] bbox=", viewer.get("bbox"), " labels=", (viewer.get("labels") as Dictionary).keys(), " markers=", (viewer.get("markers") as Dictionary).keys())
+	await _shot(dir + "/sand_01.png")
+	var desk = study.get("desktop")
+	if desk != null and desk.get("camera") != null:
+		var cam: Camera3D = desk.get("camera")
+		cam.global_position = Vector3(0.9, 1.35, 1.2)
+		cam.look_at(Vector3(2.6, 0.95, -0.6), Vector3.UP)
+		await get_tree().create_timer(1.2).timeout
+		await _shot(dir + "/sand_02_close.png")
 	get_tree().quit(0)
 
 
