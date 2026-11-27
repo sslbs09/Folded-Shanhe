@@ -474,42 +474,79 @@ function drawScene(vg, bbox, clip) {
   }
 }
 
-/* 地形晕渲：多方向光照 + 暖色纸感着色（同一 DEM，不新增数据） */
-function drawRelief(vg, bbox, clip) {
-  if (!layerOn("terrain")) return;
-  var layer = reliefFor(bbox);
+/* 地形晕渲：多方向光照 + 暖色纸感着色（同一 DEM，不新增数据）
+   覆盖策略：全域 z10 粗底图铺满整个视野，z12 局部块只在自身范围内叠加细节。
+   即“相关区域详细、其他区域大概”，不会因为某一层 bbox 不足而露出空白纸面。 */
+function reliefLayerById(id) {
+  var layers = (data && data.relief && data.relief.layers) || [];
+  for (var i = 0; i < layers.length; i++) if (layers[i].id === id) return layers[i];
+  return null;
+}
+function reliefIntersects(lb, b) {
+  return !(lb[2] <= b[0] || lb[0] >= b[2] || lb[3] <= b[1] || lb[1] >= b[3]);
+}
+function detailReliefLayer(bbox) {
+  var layers = (data && data.relief && data.relief.layers) || [];
+  var best = null;
+  for (var i = 0; i < layers.length; i++) {
+    var l = layers[i];
+    if (!l || !l.bbox) continue;
+    if (!reliefIntersects(l.bbox, bbox)) continue;
+    if (!best || Number(l.zoom || 0) > Number(best.zoom || 0)) best = l;
+  }
+  return best || reliefLayerById("global") || layers[0] || null;
+}
+/* 只画 bbox 与图层范围的交集：避免“裁剪源图 + 整视野目的框”造成的拉伸 */
+function drawReliefLayer(vg, bbox, layer, clip, isBase) {
   if (!layer) return;
   var img = reliefImages[layer.id];
   if (!img) return;
   var lb = layer.bbox;
-  var u0 = clamp((bbox[0] - lb[0]) / (lb[2] - lb[0]), 0, 1);
-  var u1 = clamp((bbox[2] - lb[0]) / (lb[2] - lb[0]), 0, 1);
-  var v0 = clamp((lb[3] - bbox[3]) / (lb[3] - lb[1]), 0, 1);
-  var v1 = clamp((lb[3] - bbox[1]) / (lb[3] - lb[1]), 0, 1);
-  if (u1 <= u0 || v1 <= v0) return;
-  var p0 = projectV(vg, bbox[0], bbox[3]);
-  var p1 = projectV(vg, bbox[2], bbox[1]);
+  var a0 = Math.max(bbox[0], lb[0]), a1 = Math.min(bbox[2], lb[2]);
+  var b0 = Math.max(bbox[1], lb[1]), b1 = Math.min(bbox[3], lb[3]);
+  if (a1 <= a0 || b1 <= b0) return;
+  var u0 = (a0 - lb[0]) / (lb[2] - lb[0]);
+  var u1 = (a1 - lb[0]) / (lb[2] - lb[0]);
+  var v0 = (lb[3] - b1) / (lb[3] - lb[1]);
+  var v1 = (lb[3] - b0) / (lb[3] - lb[1]);
+  var p0 = projectV(vg, a0, b1);
+  var p1 = projectV(vg, a1, b0);
   var dw = p1.x - p0.x, dh = p1.y - p0.y;
+  if (dw <= 0.5 || dh <= 0.5) return;
   ctx.save();
   if (clip) { ctx.beginPath(); ctx.arc(clip.x, clip.y, clip.r, 0, Math.PI * 2); ctx.clip(); }
-  /* 主光照晕渲（北西向） */
-  ctx.filter = "contrast(1.16) saturate(0.80)";
+  /* 底图压平一点，细节层保留对比；两者色阶接近，避免拼块边缘突兀 */
+  ctx.filter = isBase ? "contrast(1.02) saturate(0.66) brightness(1.05)" : "contrast(1.09) saturate(0.78) brightness(0.965)";
   ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, p0.x, p0.y, dw, dh);
-  /* 反向补光（南东向低透明），形成山体体积感 */
-  ctx.save();
-  ctx.beginPath(); ctx.rect(p0.x, p0.y, dw, dh); ctx.clip();
-  ctx.globalAlpha = 0.18;
-  ctx.filter = "contrast(1.08) brightness(1.08)";
-  ctx.translate(p0.x + dw, p0.y);
-  ctx.scale(-1, 1);
-  ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, 0, 0, dw, dh);
-  ctx.restore();
+  if (!isBase && dw * dh < 2400000) {
+    /* 反向补光（南东向低透明），形成山体体积感；大视野时省略以省 GPU */
+    ctx.save();
+    ctx.beginPath(); ctx.rect(p0.x, p0.y, dw, dh); ctx.clip();
+    ctx.globalAlpha = 0.18;
+    ctx.filter = "contrast(1.08) brightness(1.08)";
+    ctx.translate(p0.x + dw, p0.y);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, 0, 0, dw, dh);
+    ctx.restore();
+  }
   ctx.globalAlpha = 1;
   ctx.filter = "none";
   /* 暖色纸感罩层（档案纸） */
-  ctx.fillStyle = "rgba(122,84,36,0.10)";
+  ctx.fillStyle = isBase ? "rgba(122,84,36,0.10)" : "rgba(122,84,36,0.11)";
   ctx.fillRect(p0.x, p0.y, dw, dh);
   ctx.restore();
+}
+function drawRelief(vg, bbox, clip) {
+  if (!layerOn("terrain")) return;
+  var detail = detailReliefLayer(bbox);
+  if (!detail) return;
+  var base = reliefLayerById("global");
+  if (base && detail.id !== "global") {
+    drawReliefLayer(vg, bbox, base, clip, true);
+    drawReliefLayer(vg, bbox, detail, clip, false);
+  } else {
+    drawReliefLayer(vg, bbox, detail, clip, detail.id === "global");
+  }
 }
 
 function drawGraticule(vg, bbox) {
@@ -837,9 +874,16 @@ function drawOverlays(vg, bbox) {
   ctx.font = "11px 'Microsoft YaHei'";
   var future = isFutureTime();
   var phase = future ? (isDirty() ? "后续时点 · 预览未发布" : "后续时点 · 已发布") : "当前章节时点";
+  var subTxt = (n ? n.date_label : "") + " ｜ t=" + Number(preview.time_sort).toFixed(2) + " ｜ " + timeLabel(preview.time_sort) + " ｜ " + phase;
+  var subW = ctx.measureText(subTxt).width;
+  /* 副标题单独纸牌：不再左对齐溢出标题框，避免压在等高线上 */
+  ctx.fillStyle = "rgba(238,226,192,0.88)";
+  ctx.strokeStyle = "rgba(90,60,25,0.32)";
+  ctx.beginPath(); ctx.rect(vg.w / 2 - subW / 2 - 9, by + 33, subW + 18, 19); ctx.fill(); ctx.stroke();
   ctx.fillStyle = "#6b4d20";
-  ctx.fillText((n ? n.date_label : "") + " ｜ t=" + Number(preview.time_sort).toFixed(2) + " ｜ " + timeLabel(preview.time_sort) + " ｜ " + phase,
-    vg.w / 2 - tw / 2, by + 44);
+  ctx.textAlign = "center";
+  ctx.fillText(subTxt, vg.w / 2, by + 43);
+  ctx.textAlign = "left";
 
   /* 早期章节门禁提示（N1—N3 不显示3月军事图层的现有门禁） */
   if (n && n.show_military === false) {
@@ -881,16 +925,28 @@ function drawOverlays(vg, bbox) {
   ctx.beginPath(); ctx.moveTo(vg.w - 24, 30); ctx.lineTo(vg.w - 28, 48); ctx.lineTo(vg.w - 20, 48); ctx.closePath(); ctx.fill();
   ctx.textAlign = "left";
 
-  /* 学生端位置标记 */
+  /* 学生端位置标记：蓝牌置于点上方，避免与地名标签重叠 */
   if (student && student.chapter_id && militaryAllowed()) {
     var sn = node(student.chapter_id);
     if (sn && sn.location_id) {
       var sl = loc(sn.location_id);
       if (sl) {
         var sp = projectV(vg, sl.longitude, sl.latitude);
-        ctx.fillStyle = "rgba(120,170,220,0.95)";
+        var st = "学·" + String(sl.historical_name || "").split("（")[0].slice(0, 6);
         ctx.font = "700 10px 'Microsoft YaHei'";
-        ctx.fillText("学·" + (sl.historical_name || "").slice(0, 4), sp.x - 10, sp.y - 14);
+        var swd = ctx.measureText(st).width;
+        var sbx = sp.x - swd / 2 - 4, sby = sp.y - 34;
+        ctx.fillStyle = "rgba(28,46,86,0.88)";
+        ctx.fillRect(sbx, sby, swd + 8, 16);
+        ctx.strokeStyle = "rgba(150,190,240,0.8)"; ctx.lineWidth = 1;
+        ctx.strokeRect(sbx, sby, swd + 8, 16);
+        ctx.fillStyle = "rgba(205,228,255,0.98)";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(st, sp.x, sby + 8.5);
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        /* 指向点位的细引线 */
+        ctx.strokeStyle = "rgba(120,170,220,0.75)";
+        ctx.beginPath(); ctx.moveTo(sp.x, sby + 16); ctx.lineTo(sp.x, sp.y - 5); ctx.stroke();
       }
     }
   }
