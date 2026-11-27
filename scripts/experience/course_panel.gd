@@ -166,6 +166,7 @@ func _build() -> void:
 	paper.custom_minimum_size = Vector2(1320, 710)
 	paper.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
 	center.add_child(paper)
+	UITheme.apply_frame(paper)
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 22)
@@ -233,7 +234,8 @@ func _build() -> void:
 	_body.add_theme_color_override("normal_font_color", UITheme.INK)
 	if Fonts.get_font() != null:
 		_body.add_theme_font_override("normal_font", Fonts.get_font())
-		_body.add_theme_font_override("bold_font", Fonts.get_font())
+		_body.add_theme_font_override("bold_font", Fonts.get_serif(700) if Fonts.get_serif(700) != null else Fonts.get_font())
+	_body.add_theme_constant_override("line_separation", 5)
 	_scroll.add_child(_body)
 	UITheme.fix_scroll_width(_scroll, _body, 30.0)
 

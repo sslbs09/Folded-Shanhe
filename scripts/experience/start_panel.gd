@@ -40,6 +40,7 @@ func _build() -> void:
 	paper.custom_minimum_size = Vector2(920, 620)
 	paper.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
 	center.add_child(paper)
+	UITheme.apply_frame(paper)
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 46)
@@ -52,6 +53,9 @@ func _build() -> void:
 	v.add_theme_constant_override("separation", 12)
 	margin.add_child(v)
 
+	var kick := UITheme.section_label("档 案 室 · 第 一 单 元", 12, UITheme.INK_SOFT)
+	kick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(kick)
 	var t := UITheme.title_label("折叠的山河", 46, UITheme.INK)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)

@@ -9,7 +9,7 @@
   html, body { height: 100%; }
   body {
     margin: 0; overflow: hidden;
-    font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    font: 14px/1.55 "Noto Serif SC","SimSun",serif, "PingFang SC", system-ui, sans-serif;
     color: #e6ddc7; background: #14110c;
   }
   header {
@@ -417,7 +417,7 @@ function render() {
   /* 保留区：标题横幅与副标题、左上工具条、右上提示、指北针、概览小窗、比例尺——地名一律避让 */
   (function () {
     var tn = node(preview.chapter_id) ? node(preview.chapter_id).title : "";
-    ctx.font = "700 16px 'Microsoft YaHei'";
+    ctx.font = "700 16px 'Noto Serif SC','SimSun',serif";
     var tw = ctx.measureText(tn).width;
     labelBoxes.push({ x: vg.w / 2 - 250, y: 6, w: 500, h: 62 });
     labelBoxes.push({ x: 6, y: 6, w: 330, h: 52 });
@@ -443,7 +443,7 @@ function render() {
     ctx.strokeStyle = "rgba(240,220,170,0.7)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(mouse.x, mouse.y, R - 2, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = "rgba(20,14,8,0.85)";
-    ctx.font = "11px 'Microsoft YaHei'";
+    ctx.font = "11px 'Noto Serif SC','SimSun',serif";
     ctx.fillText("放大局部 ×2.8", mouse.x - 40, mouse.y + R + 16);
     ctx.restore();
   }
@@ -556,7 +556,7 @@ function drawGraticule(vg, bbox) {
   ctx.strokeStyle = "rgba(70,52,28,0.13)";
   ctx.fillStyle = "rgba(70,52,28,0.78)";
   ctx.lineWidth = 1;
-  ctx.font = "10px 'Microsoft YaHei'";
+  ctx.font = "10px 'Noto Serif SC','SimSun',serif";
   ctx.textBaseline = "alphabetic";
   for (var lon = Math.ceil(bbox[0] / step) * step; lon < bbox[2]; lon += step) {
     var x = projectV(vg, lon, bbox[1]).x;
@@ -610,7 +610,7 @@ function drawRivers(vg, bbox, clip) {
     var mid = longest.pts[Math.floor(longest.pts.length / 2)];
     var mp = projectV(vg, mid[0], mid[1]);
     if (mp.x > 20 && mp.x < vg.w - 60 && mp.y > 20 && mp.y < vg.h - 30) {
-      ctx.font = "italic 12px 'Microsoft YaHei'";
+      ctx.font = "italic 12px 'Noto Serif SC','SimSun',serif";
       ctx.lineWidth = 3; ctx.strokeStyle = "rgba(226,209,168,0.9)";
       ctx.strokeText("赤水河", mp.x, mp.y - 6);
       ctx.fillStyle = "#1d4e6b";
@@ -789,7 +789,7 @@ function drawCampaign(vg, bbox, clip) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = COL.ochreDark; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.fillStyle = "#5b3d14";
-    ctx.font = "700 11px 'Microsoft YaHei'";
+    ctx.font = "700 11px 'Noto Serif SC','SimSun',serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(String(e.order), p.x, p.y + 0.5);
     ctx.restore();
@@ -861,17 +861,17 @@ function drawOverlays(vg, bbox) {
   ctx.save();
   /* 标题横幅（档案纸感） */
   var title = n ? n.title : "";
-  ctx.font = "700 17px 'Microsoft YaHei'";
+  ctx.font = "700 17px 'Noto Serif SC','SimSun',serif";
   var tw = ctx.measureText(title).width;
   var bx = vg.w / 2 - tw / 2 - 18, by = 14;
   ctx.fillStyle = "rgba(238,226,192,0.92)";
   ctx.strokeStyle = "rgba(90,60,25,0.5)";
   ctx.beginPath(); ctx.rect(bx, by, tw + 36, 30); ctx.fill(); ctx.stroke();
   ctx.fillStyle = "#2c2216";
-  ctx.font = "700 16px 'Microsoft YaHei'";
+  ctx.font = "700 16px 'Noto Serif SC','SimSun',serif";
   ctx.textBaseline = "middle";
   ctx.fillText(title, vg.w / 2 - tw / 2, by + 16);
-  ctx.font = "11px 'Microsoft YaHei'";
+  ctx.font = "11px 'Noto Serif SC','SimSun',serif";
   var future = isFutureTime();
   var phase = future ? (isDirty() ? "后续时点 · 预览未发布" : "后续时点 · 已发布") : "当前章节时点";
   var subTxt = (n ? n.date_label : "") + " ｜ t=" + Number(preview.time_sort).toFixed(2) + " ｜ " + timeLabel(preview.time_sort) + " ｜ " + phase;
@@ -892,7 +892,7 @@ function drawOverlays(vg, bbox) {
     ctx.fillRect(gx, gy, gw, 30);
     ctx.strokeStyle = "rgba(140,100,40,0.7)"; ctx.strokeRect(gx, gy, gw, 30);
     ctx.fillStyle = "#e8d9a8";
-    ctx.font = "12px 'Microsoft YaHei'"; ctx.textBaseline = "middle";
+    ctx.font = "12px 'Noto Serif SC','SimSun',serif"; ctx.textBaseline = "middle";
     ctx.fillText("本阶段仅做地点定位：1—2月态势无逐日史料，不显示3月军事图层", gx + 12, gy + 15);
   }
 
@@ -901,7 +901,7 @@ function drawOverlays(vg, bbox) {
     ctx.fillStyle = "rgba(160,80,20,0.92)";
     ctx.fillRect(0, vg.h - 34, vg.w, 24);
     ctx.fillStyle = "#fff3d8";
-    ctx.font = "12px 'Microsoft YaHei'"; ctx.textBaseline = "middle";
+    ctx.font = "12px 'Noto Serif SC','SimSun',serif"; ctx.textBaseline = "middle";
     ctx.fillText("● 预览未发布 — 学生端仍显示上一次发布状态", 14, vg.h - 22);
   }
 
@@ -915,12 +915,12 @@ function drawOverlays(vg, bbox) {
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + px, sy);
   ctx.moveTo(sx, sy - 4); ctx.lineTo(sx, sy + 4);
   ctx.moveTo(sx + px, sy - 4); ctx.lineTo(sx + px, sy + 4); ctx.stroke();
-  ctx.fillStyle = "#3a2f20"; ctx.font = "10px 'Microsoft YaHei'"; ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#3a2f20"; ctx.font = "10px 'Noto Serif SC','SimSun',serif"; ctx.textBaseline = "alphabetic";
   ctx.fillText(km + " km", sx + px + 6, sy + 4);
 
   /* 指北针 */
   ctx.fillStyle = "rgba(40,32,22,0.8)";
-  ctx.font = "700 12px 'Microsoft YaHei'"; ctx.textAlign = "center";
+  ctx.font = "700 12px 'Noto Serif SC','SimSun',serif"; ctx.textAlign = "center";
   ctx.fillText("N", vg.w - 28, 24);
   ctx.beginPath(); ctx.moveTo(vg.w - 24, 30); ctx.lineTo(vg.w - 28, 48); ctx.lineTo(vg.w - 20, 48); ctx.closePath(); ctx.fill();
   ctx.textAlign = "left";
@@ -933,7 +933,7 @@ function drawOverlays(vg, bbox) {
       if (sl) {
         var sp = projectV(vg, sl.longitude, sl.latitude);
         var st = "学·" + String(sl.historical_name || "").split("（")[0].slice(0, 6);
-        ctx.font = "700 10px 'Microsoft YaHei'";
+        ctx.font = "700 10px 'Noto Serif SC','SimSun',serif";
         var swd = ctx.measureText(st).width;
         var sbx = sp.x - swd / 2 - 4, sby = sp.y - 34;
         ctx.fillStyle = "rgba(28,46,86,0.88)";
@@ -983,7 +983,7 @@ function drawOverview(vg, bbox) {
     var p = ovProj(l.longitude, l.latitude);
     ctx.fillStyle = "rgba(245,238,220,0.95)";
     ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#5b3d14"; ctx.font = "700 8px 'Microsoft YaHei'";
+    ctx.fillStyle = "#5b3d14"; ctx.font = "700 8px 'Noto Serif SC','SimSun',serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(String(e.order), p.x, p.y + 0.5);
   });
@@ -991,7 +991,7 @@ function drawOverview(vg, bbox) {
   var c1 = ovProj(bbox[0], bbox[3]), c2 = ovProj(bbox[2], bbox[1]);
   ctx.strokeStyle = "#b23a2e"; ctx.lineWidth = 1.6;
   ctx.strokeRect(c1.x, c1.y, c2.x - c1.x, c2.y - c1.y);
-  ctx.fillStyle = "rgba(220,200,150,0.85)"; ctx.font = "9px 'Microsoft YaHei'";
+  ctx.fillStyle = "rgba(220,200,150,0.85)"; ctx.font = "9px 'Noto Serif SC','SimSun',serif";
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
   ctx.fillText("全局态势 · 红框=当前视图（点击回全局）", ox, oy + oh + 10);
   ctx.restore();
@@ -1008,7 +1008,7 @@ function flushLabels() {
 function putLabel(p) {
   var sz = p.size || 11;
   ctx.save();
-  ctx.font = (p.weight || "400") + " " + sz + "px 'Microsoft YaHei'";
+  ctx.font = (p.weight || "400") + " " + sz + "px 'Noto Serif SC','SimSun',serif";
   var w = ctx.measureText(p.text).width;
   var h = sz + 3;
   var CW = canvas.clientWidth, CH = canvas.clientHeight;

@@ -46,6 +46,7 @@ var _place_listen := true
 var _panel_open_t := 0.0
 var _rendered_refs: Array = []
 var _expanded := false
+var _inner_w := 564.0
 
 
 const COLLAPSED_SIZE := Vector2(600, 320)
@@ -117,6 +118,7 @@ func _build() -> void:
 	# 右上角侧栏：折叠 480x300（≤屏高 1/3），展开 860x720
 	_paper = PanelContainer.new()
 	_paper.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
+	_paper.clip_contents = true
 	_paper.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_paper.anchor_left = 1.0
 	_paper.offset_left = -COLLAPSED_SIZE.x - 20.0
@@ -130,6 +132,7 @@ func _build() -> void:
 	margin.add_theme_constant_override("margin_top", 12)
 	margin.add_theme_constant_override("margin_bottom", 10)
 	_paper.add_child(margin)
+	UITheme.apply_frame(_paper)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
 	margin.add_child(v)
@@ -137,7 +140,7 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	v.add_child(head)
-	_title = UITheme.title_label("阶段任务卡", 20, UITheme.INK)
+	_title = UITheme.title_label("阶段任务卡", 23, UITheme.INK)
 	head.add_child(_title)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -151,7 +154,8 @@ func _build() -> void:
 
 	_meta = UITheme.body_label("", 12, UITheme.INK_SOFT, true)
 	v.add_child(_meta)
-	_question = UITheme.body_label("", 15, UITheme.ACCENT, true)
+	v.add_child(UITheme.section_label("本阶段问题", 12, UITheme.INK_SOFT))
+	_question = UITheme.body_label("", 16, UITheme.ACCENT, true)
 	_question.custom_minimum_size = Vector2(560, 0)
 	v.add_child(_question)
 
@@ -167,9 +171,10 @@ func _build() -> void:
 		_place.add_theme_font_override("font", Fonts.get_font())
 	_place.item_selected.connect(_on_pick_place)
 	_place_row.add_child(_place)
-	var ph := UITheme.body_label("（需真实观察）", 11, UITheme.INK_SOFT)
-	_place_row.add_child(ph)
-	_place_hint = ph
+	# 观察提示独立成行并自动换行：留在同一 HBox 里会把整张卡的最小宽度顶到屏幕外
+	_place_hint = UITheme.body_label("（需真实观察）", 11, UITheme.INK_SOFT, true)
+	_place_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_place_hint)
 
 	_reason_row = VBoxContainer.new()
 	_reason_row.add_theme_constant_override("separation", 3)
@@ -184,7 +189,7 @@ func _build() -> void:
 		_reason.add_theme_font_override("font", Fonts.get_font())
 	_reason_row.add_child(_reason)
 
-	_status = UITheme.body_label("", 12, UITheme.INK_SOFT, true)
+	_status = UITheme.body_label("", 13, UITheme.INK_SOFT, true)
 	_status.custom_minimum_size = Vector2(560, 0)
 	v.add_child(_status)
 
@@ -219,15 +224,16 @@ func _build() -> void:
 	content.custom_minimum_size = Vector2(820, 0)
 	content.add_theme_constant_override("separation", 5)
 	_extra.add_child(content)
-	var st := UITheme.body_label("本阶段空间步骤", 14, UITheme.INK)
+	var st := UITheme.section_label("本阶段空间步骤", 12, UITheme.INK_SOFT)
 	content.add_child(st)
 	_steps_box = VBoxContainer.new()
 	_steps_box.add_theme_constant_override("separation", 2)
 	content.add_child(_steps_box)
 	var sep := HSeparator.new()
 	content.add_child(sep)
-	var et := UITheme.body_label("可查阅史料（至少选择一条作为依据）", 14, UITheme.INK)
+	var et := UITheme.section_label("可查阅史料", 12, UITheme.INK_SOFT)
 	content.add_child(et)
+	content.add_child(UITheme.body_label("至少选择一条作为依据；引文为楷体，与叙述分开。", 11, UITheme.INK_SOFT, true))
 	_evidence_box = VBoxContainer.new()
 	_evidence_box.add_theme_constant_override("separation", 6)
 	content.add_child(_evidence_box)
@@ -240,16 +246,55 @@ func _build() -> void:
 
 func _set_expanded(on: bool) -> void:
 	_expanded = on
-	var sz := EXPANDED_SIZE if on else COLLAPSED_SIZE
-	_paper.offset_left = -sz.x - 20.0
-	_paper.offset_right = -20.0
-	_paper.offset_top = 20.0
-	_paper.offset_bottom = 20.0 + sz.y
 	_shade.color.a = 0.25 if on else 0.0
 	_extra.visible = on
 	_expand_btn.text = "收起 ▴" if on else "展开 ▾"
-	_question.custom_minimum_size = Vector2(820 if on else 560, 0)
-	_status.custom_minimum_size = Vector2(820 if on else 560, 0)
+	_relayout_deferred()
+
+
+## 卡片宽高随窗口与内容收敛：不再用固定 600×320 硬压。
+## 内容比面板高时会逐行叠字，长提示会把面板最小宽度顶出屏幕——都由这里兜住。
+func _fit_label(lb: Label, width: float) -> void:
+	if lb == null:
+		return
+	var f: Font = lb.get_theme_font("font")
+	var fs: int = int(lb.get_theme_font_size("font_size"))
+	var h := 0.0
+	if lb.text != "":
+		if f != null:
+			h = f.get_multiline_string_size(lb.text, HORIZONTAL_ALIGNMENT_LEFT, maxf(80.0, width), fs).y
+		else:
+			h = fs * 1.4
+	lb.custom_minimum_size = Vector2(0, h + 2.0)
+
+
+func _relayout() -> void:
+	if _paper == null or _root == null:
+		return
+	var vw: float = maxf(_root.size.x, 480.0)
+	var vh: float = maxf(_root.size.y, 320.0)
+	var want_w: float = EXPANDED_SIZE.x if _expanded else COLLAPSED_SIZE.x
+	var w: float = minf(want_w, vw - 40.0)
+	_inner_w = maxf(240.0, w - 36.0)
+	_fit_label(_meta, _inner_w)
+	_fit_label(_question, _inner_w)
+	_fit_label(_status, _inner_w)
+	_fit_label(_place_hint, _inner_w)
+	_paper.offset_left = -w - 20.0
+	_paper.offset_right = -20.0
+	_paper.offset_top = 20.0
+	var need: float = _paper.get_combined_minimum_size().y
+	var h: float = need
+	if _expanded:
+		h = maxf(need, EXPANDED_SIZE.y)
+	h = minf(h, vh - 40.0)
+	_paper.offset_bottom = 20.0 + h
+
+
+func _relayout_deferred() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_relayout()
 
 
 func _toggle_expanded() -> void:
@@ -277,6 +322,7 @@ func _render(n: Dictionary) -> void:
 	_meet.visible = is_meeting
 	_update_steps(n)
 	_update_buttons(n)
+	_relayout_deferred()
 
 
 func _build_evidence(n: Dictionary) -> void:
@@ -302,7 +348,7 @@ func _build_evidence(n: Dictionary) -> void:
 			cb.add_theme_font_override("font", Fonts.get_font())
 		cb.button_pressed = chosen.has(ref)
 		row.add_child(cb)
-		var lb := UITheme.body_label("“%s”" % str(d.get("text", "")), 13, UITheme.INK_SOFT, true)
+		var lb := UITheme.quote_label("“%s”" % str(d.get("text", "")), 14, UITheme.INK_SOFT, true)
 		lb.custom_minimum_size = Vector2(770, 58)
 		row.add_child(lb)
 		_evidence_box.add_child(row)
@@ -420,6 +466,8 @@ func _update_place_hint() -> void:
 		_place_hint.text = "已在桌 B 观察：%s（聚焦 %.1f 秒）" % [_place_name(cur), float(_focus_seconds.get(cur, 0.0))]
 	else:
 		_place_hint.text = "已选择：%s（来自下拉；也可到桌 B 实地点击）" % _place_name(cur)
+	_fit_label(_place_hint, _inner_w)
+	_relayout_deferred()
 
 
 func _build_later(n: Dictionary) -> void:
@@ -565,6 +613,8 @@ func _scroll_to_later() -> void:
 func _set_status(text: String, col: Color) -> void:
 	_status.text = text
 	_status.add_theme_color_override("font_color", col)
+	_fit_label(_status, _inner_w)
+	_relayout_deferred()
 
 
 func _cites(text: String) -> Array:

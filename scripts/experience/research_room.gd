@@ -133,6 +133,12 @@ func _ready() -> void:
 		if a.begins_with("--courseshot="):
 			_run_courseshot(a.get_slice("=", 1))
 			return
+		if a.begins_with("--stageshot="):
+			_run_stageshot(a.get_slice("=", 1))
+			return
+		if a.begins_with("--startshot="):
+			_run_startshot(a.get_slice("=", 1))
+			return
 		if a == "--v17check":
 			_run_v17check()
 			return
@@ -265,17 +271,40 @@ func _build_task_card() -> void:
 	var back := _box_at(card, Vector3(0.52, 0.30, 0.012), Vector3(0, 0.15, -0.12),
 		_flat_mat(Color(0.91, 0.88, 0.79), 0.9))
 	back.rotation.x = deg_to_rad(-18.0)
-	var tag := Label3D.new()
-	tag.text = "阶段任务卡
-按 K / E"
-	if Fonts.get_font() != null:
-		tag.font = Fonts.get_font()
-	tag.font_size = 40
-	tag.pixel_size = 0.0019
-	tag.modulate = Color(0.20, 0.16, 0.12)
-	tag.position = Vector3(0, 0.18, -0.10)
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	card.add_child(tag)
+	# 卡面文字：SubViewport 烘成贴图，贴在立板正面。
+	# 原先用 Label3D + billboard，字面与斜插纸板相交，右侧总被裁掉半行。
+	var sign_vp := SubViewport.new()
+	sign_vp.size = Vector2i(512, 256)
+	sign_vp.transparent_bg = true
+	sign_vp.disable_3d = true
+	sign_vp.gui_disable_input = true
+	sign_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var sign_label := Label.new()
+	sign_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sign_label.text = "阶段任务卡\n按 K / E"
+	if Fonts.get_serif(700) != null:
+		sign_label.add_theme_font_override("font", Fonts.get_serif(700))
+	sign_label.add_theme_font_size_override("font_size", 64)
+	sign_label.add_theme_constant_override("line_spacing", 8)
+	sign_label.add_theme_color_override("font_color", Color(0.11, 0.085, 0.065))
+	sign_vp.add_child(sign_label)
+	card.add_child(sign_vp)
+	var sign_quad := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.46, 0.23)
+	sign_quad.mesh = qm
+	var qmat := StandardMaterial3D.new()
+	qmat.albedo_texture = sign_vp.get_texture()
+	qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qmat.no_depth_test = true
+	qmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sign_quad.material_override = qmat
+	sign_quad.position = Vector3(0, 0.15, -0.108)
+	sign_quad.rotation.x = deg_to_rad(-18.0)
+	card.add_child(sign_quad)
 	var area := CallbackInteractable.new()
 	area.display_name = "阶段任务卡"
 	area.prompt = "打开本阶段任务"
@@ -485,7 +514,7 @@ func _on_xr_hover(from: Vector3, dir: Vector3) -> void:
 
 func _visual_test_mode() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--teacher-") or a.begins_with("--shot-dir"):
+		if a.begins_with("--teacher-") or a.begins_with("--shot-dir") or a.begins_with("--startshot"):
 			continue
 		if a.begins_with("--"):
 			return true
@@ -552,8 +581,12 @@ func _build_ui() -> void:
 	panel.add_child(v)
 	var t := Label.new()
 	t.text = "《折叠的山河》 ｜ 历史研究室"
-	_style_label(t, 17, Color(0.90, 0.80, 0.55))
+	_style_label(t, 19, Color(0.90, 0.80, 0.55))
 	v.add_child(t)
+	var rule := ColorRect.new()
+	rule.color = Color(0.90, 0.80, 0.55, 0.45)
+	rule.custom_minimum_size = Vector2(196, 1)
+	v.add_child(rule)
 	banner = Label.new()
 	banner.text = "正在载入课程…"
 	_style_label(banner, 13, Color(0.86, 0.82, 0.72))
@@ -1070,12 +1103,12 @@ func _update_objective() -> void:
 			int(node.get("order", 0)), str(node.get("title", "")),
 			str(node.get("date_label", "")), next_txt])
 		if note_label != null:
-			var note_txt := "空间步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % done
+			var note_txt := "下一步：%s\n空间步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % [next_txt, done]
 			# P0-B：仅在桌 B（三维沙盘）里，且明确标注为内部数据基线；
 			# 它不是当前教学历史日期（教学历史日期=上方 date_label）。
 			if str(current_state.get("map_mode", "")) == "terrain_3d":
 				var base := GeoData.time_key(float(current_state.get("time_sort", 8.0)))
-				note_txt += "  ｜ 沙盘态势基准（内部数据基线）：%s，非本阶段历史日期" % base
+				note_txt += "\n沙盘态势基准（内部数据基线）：%s，非本阶段历史日期" % base
 			note_label.text = note_txt
 	if banner != null and not meeting_active:
 		banner.text = "阶段 %d/%d ｜ %s ｜ %s" % [int(node.get("order", 0)), course_nodes.size(),
@@ -1536,6 +1569,47 @@ func _run_xrboardcheck() -> void:
 	print("[XRBOARDCHECK] ", checks, " fails=", fails)
 	print("XRBOARDCHECK_%s" % ("PASS" if fails.is_empty() else "FAIL"))
 	get_tree().quit(0 if fails.is_empty() else 1)
+
+func _run_stageshot(dir: String) -> void:
+	## 任务卡版式核对：折叠/展开/长状态三态，按当前窗口尺寸出图
+	DirAccess.make_dir_recursive_absolute(dir)
+	started = true
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = false
+	_apply_state({"chapter_id": "N4_gouba", "time_sort": 10.2, "focus_location": "dagu_xinchang",
+		"map_scope": "event", "map_mode": "paper_2d", "scene_mode": "research_room", "fast": true,
+		"layers": DEFAULT_LAYERS})
+	await get_tree().process_frame
+	stage_task.call("open", "N4_gouba")
+	for i in 3:
+		await get_tree().process_frame
+	await _shot(dir + "/stage_01_collapsed.png")
+	stage_task.call("_set_expanded", true)
+	for i in 3:
+		await get_tree().process_frame
+	await _shot(dir + "/stage_02_expanded.png")
+	stage_task.call("_set_expanded", false)
+	await get_tree().process_frame
+	stage_task.call("_set_status", "还没有真实观察地点：先到桌 B 点击地名，或在上方下拉里主动选择一项，再提交。", UITheme.DANGER)
+	for i in 3:
+		await get_tree().process_frame
+	await _shot(dir + "/stage_03_status.png")
+	get_tree().quit(0)
+
+
+func _run_startshot(dir: String) -> void:
+	## 开场面板版式核对：保留 StartPanel，按当前窗口尺寸出图
+	DirAccess.make_dir_recursive_absolute(dir)
+	for i in 10:
+		await get_tree().process_frame
+	print("[UI] win=", DisplayServer.window_get_size(),
+		" vp=", get_viewport().get_visible_rect().size,
+		" content_scale=", get_window().content_scale_factor,
+		" final_scale=", get_viewport().get_final_transform().get_scale(),
+		" screen_scale=", DisplayServer.screen_get_scale())
+	await _shot(dir + "/start_01.png")
+	get_tree().quit(0)
+
 
 func _run_courseshot(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)

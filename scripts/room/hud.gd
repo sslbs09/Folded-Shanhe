@@ -146,8 +146,10 @@ func set_presentation(on: bool) -> void:
 func set_course_mode(help_text: String) -> void:
 	if mode_label != null:
 		mode_label.visible = false
+	# 目标行让位给研究室左上信息板：两者同处左上，叠在一起只会露出半句尾巴。
+	# 下一步文案由 research_room 写进信息板的 note 行。
 	if objective_label != null:
-		objective_label.visible = true
+		objective_label.visible = false
 	if task_panel != null:
 		task_panel.visible = false
 	if help_label != null:
