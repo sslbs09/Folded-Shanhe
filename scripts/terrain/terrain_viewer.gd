@@ -89,7 +89,7 @@ func _update_place_labels() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var items: Array = []
 	if cam != null and is_interactive() and terrain_root != null and terrain_root.is_visible_in_tree() \
-			and cam.global_position.distance_to(terrain_root.global_position) < 3.4:
+			and cam.global_position.distance_to(terrain_root.global_position) < 5.2:
 		for pid in markers:
 			if not labels.has(pid):
 				continue
@@ -886,3 +886,4 @@ func clear_highlight() -> void:
 
 func view_note() -> String:
 	return field.note() if field != null else ""
+
