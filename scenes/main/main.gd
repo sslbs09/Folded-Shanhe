@@ -44,6 +44,7 @@ var _screenshots := false
 var _hovercheck := false
 var _shot_dir := ""
 var _autoquit := 0.0
+var _maponly := ""
 
 func _ready() -> void:
 	_parse_args()
@@ -62,6 +63,8 @@ func _parse_args() -> void:
 			_shot_dir = a.substr("--shot-dir=".length())
 		elif a.begins_with("--autoquit="):
 			_autoquit = float(a.substr("--autoquit=".length()))
+		elif a.begins_with("--maponly="):
+			_maponly = a.substr("--maponly=".length())
 
 func _detect_mode() -> void:
 	# 运行时初始化 OpenXR（xr/openxr/enabled=false）：
@@ -99,6 +102,8 @@ func _build_everything() -> void:
 	viewer.build()
 	viewer.unfold_finished.connect(_on_unfold_finished)
 	viewer.place_focused.connect(_on_place_focused)
+	if _maponly != "":
+		_render_map_only()
 
 	# 4. 档案卡
 	print("[BOOT] 4/6 生成档案卡…")
@@ -443,6 +448,17 @@ func _log_terrain_once() -> void:
 		return
 	_terrain_logged = true
 	LearningRecord.log_event("terrain_manipulated", {})
+
+func _render_map_only() -> void:
+	# 开发用：把桌 A 的 SubViewport 地图纹理直接出 PNG，绕开启动面板与桌面相机
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if viewer != null and viewer.map_viewport != null:
+		var img := viewer.map_viewport.get_texture().get_image()
+		var err := img.save_png(_maponly)
+		print("[MAPONLY] ", _maponly, " err=", err, " size=", img.get_size())
+	get_tree().quit(0)
 
 func _on_unfold_finished() -> void:
 	if course_mode:

@@ -25,6 +25,8 @@ const DEFAULT_LAYERS := ["terrain", "red_ops", "kmt_ops", "battle_sites"]
 const FOLD_LIFT_DEG := 6.0
 const LABEL_IDS := ["gouba", "dagu_xinchang", "lubanchang", "maotai", "tucheng", "zunyi_site", "zhaxi"]
 const DESK_PAPER_SCALE := 0.72   # 桌 A 纸图缩到桌面内，避免铺出桌沿
+const PAPER_W := 2.35            # 与 1400×972 纹理同比例（约 1.44），避免纸面拉伸
+const PAPER_H := 1.63
 
 var state: int = State.FOLDED
 var geo: Node
@@ -173,7 +175,8 @@ func _build_map_viewport() -> void:
 	map_painter.name = "TableAMap"
 	map_painter.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_viewport.add_child(map_painter)
-	map_painter.set_view(bbox, "", 10.2, "N4_gouba", DEFAULT_LAYERS, "global")
+	map_painter.set_overview(true)
+	map_painter.set_view(geo.global_bbox if geo != null else bbox, "", 99.0, "N4_gouba", DEFAULT_LAYERS, "global")
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	map_texture = map_viewport.get_texture()
 
@@ -192,7 +195,11 @@ func apply_teaching_state(s: Dictionary) -> void:
 	if not _same_bbox(new_bbox):
 		_rebuild_field(new_bbox)
 	if map_painter != null:
-		map_painter.set_view(bbox, focus, t, chapter, layers, scope)
+		# 桌 A 的纸图始终是“四渡赤水全局态势图”，不随事件视野缩到局部；
+		# 桌 B 的三维地形仍按事件视野展开，保证沙盘细节。
+		var paper_bbox: Array = geo.global_bbox
+		map_painter.set_overview(true)
+		map_painter.set_view(paper_bbox, focus, 99.0, chapter, layers, "global")
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_rebuild_military()
 	var mode := str(s.get("map_mode", "paper_2d"))
@@ -257,10 +264,10 @@ func _build_note() -> void:
 func _paper_half_mesh(u_min: float, u_max: float, v_min: float, v_max: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var x0 := (u_min - 0.5) * field.size_u
-	var x1 := (u_max - 0.5) * field.size_u
-	var z0 := (v_min - 0.5) * field.size_v
-	var z1 := (v_max - 0.5) * field.size_v
+	var x0 := (u_min - 0.5) * PAPER_W
+	var x1 := (u_max - 0.5) * PAPER_W
+	var z0 := (v_min - 0.5) * PAPER_H
+	var z1 := (v_max - 0.5) * PAPER_H
 	var up := Vector3.UP
 	var pts := [
 		[Vector3(x0, 0, z0), Vector2(u_min, v_min)],
@@ -288,20 +295,19 @@ func _build_paper() -> void:
 	paper_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	paper_mat.roughness = 1.0
 	paper_mat.metallic = 0.0
-	# SubViewport 纹理贴到 3D 面片上时 v 轴上下颠倒：图题会跑到南侧、图例文字倒着长
-	paper_mat.uv1_scale = Vector3(1, -1, 1)
-	paper_mat.uv1_offset = Vector3(0, 1, 0)
+	# V19.1：纸图改为单张完整网格（UV 0—1），不再需要为双半页做 v 轴翻转
+	paper_mat.uv1_scale = Vector3(1, 1, 1)
+	paper_mat.uv1_offset = Vector3(0, 0, 0)
 	panel_north = MeshInstance3D.new()
 	panel_north.name = "PanelNorth"
-	panel_north.mesh = _paper_half_mesh(0.0, 1.0, 0.0, 0.5)
-	panel_north.material_override = paper_mat
+	panel_north.visible = false   # V19.1：纸图改为单张完整图面，避免双半页各取一半 UV 导致半张空白
 	paper_root.add_child(panel_north)
 	panel_south = MeshInstance3D.new()
 	panel_south.name = "PanelSouth"
-	panel_south.mesh = _paper_half_mesh(0.0, 1.0, 0.5, 1.0)
+	panel_south.mesh = _paper_half_mesh(0.0, 1.0, 0.0, 1.0)
 	panel_south.material_override = paper_mat
-	panel_south.position.y = 0.002
-	panel_south.rotation.x = deg_to_rad(FOLD_LIFT_DEG)
+	# 单张纸平铺在桌面；旧版双页各取一半 UV 会让半张图空白，且 6° 抬角会把纸压进桌面
+	panel_south.rotation.x = 0.0
 	paper_root.add_child(panel_south)
 	paper_area = CallbackInteractable.new()
 	paper_area.name = "PaperMapArea"
@@ -312,7 +318,7 @@ func _build_paper() -> void:
 	paper_area.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(field.size_u + 0.1, 0.16, field.size_v + 0.08)
+	box.size = Vector3(PAPER_W + 0.1, 0.16, PAPER_H + 0.08)
 	cs.shape = box
 	cs.position = Vector3(0, 0.05, 0.0)
 	paper_area.add_child(cs)
@@ -705,9 +711,8 @@ func _run_unfold_tween(k: float) -> void:
 	_kill_tween()
 	var tw := create_tween()
 	_active_tween = tw
-	tw.tween_property(panel_south, "rotation:x", 0.0, 0.9 * k) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.15 * k)
+	# V19.1：纸图改为单张完整图面，起飞前不再绕折缝旋转；先短暂停顿，再抬升飞向桌 B
+	tw.tween_interval(0.25 * k)
 	unfold_phase.emit("paper_in_flight")
 	var mid := _display_paper_transform().origin + Vector3(0, 0.38, 0)
 	tw.tween_property(paper_root, "global_position", mid, 0.55 * k) \

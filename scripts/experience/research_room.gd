@@ -940,10 +940,12 @@ func _apply_course_state(sid: String, mode: String) -> void:
 	else:
 		s["time_key"] = GeoData.time_key(float(node.get("sandbox_time", 8.0)))
 	s["focus_location"] = str(node.get("location_id", ""))
-	s["map_scope"] = "event"
+	s["map_scope"] = "global"
 	s["map_mode"] = mode
 	s["scene_mode"] = "research_room"
-	s["layers"] = ["terrain"] if str(node.get("show_military", true)) == "false" else DEFAULT_LAYERS.duplicate()
+	# V19.1：全局态势图始终显示四渡路线与敌我态势；不再因“未到该阶段”把军事图层整层关掉，
+	# 否则桌 A 只剩河道和零星地名，学生看不到任何战役信息。
+	s["layers"] = DEFAULT_LAYERS.duplicate()
 	if mode == "terrain_3d" and str(current_state.get("map_mode", "paper_2d")) != "terrain_3d":
 		var hud0 = study.get("hud")
 		if hud0 != null:

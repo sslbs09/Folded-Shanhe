@@ -215,14 +215,14 @@ static func build(data: Dictionary) -> Node3D:
 	light.position = Vector3(0, 2.1, 0)
 	hall.add_child(light)
 	# 人物（复用 FigureV10 原型；自校准缩放至数据身高）
-	# V15：围桌站位避开桌体与长凳（桌体 x±0.9 / z -1.8..-0.8；长凳移到后墙）
+	# V19.1：围桌站位收紧到桌沿 0.3—0.5 m，避免旧版人物贴到侧墙、远离会议桌的“站岗”感
 	var seats := [
-		{"vp": "VP-M", "x": 2.52, "z": 0.0, "ry": -90.0},
-		{"vp": "VP-E", "x": -2.52, "z": 0.0, "ry": 90.0},
-		{"vp": "VP-Z", "x": -1.60, "z": -0.85, "ry": 0.0},
-		{"vp": "VP-N1", "x": 0.55, "z": -0.90, "ry": 0.0},
-		{"vp": "VP-N3", "x": -2.35, "z": 0.90, "ry": 180.0},
-		{"vp": "VP-N2", "x": 1.85, "z": -0.85, "ry": 0.0},
+		{"vp": "VP-M", "x": 1.35, "z": 0.00, "ry": -90.0},
+		{"vp": "VP-E", "x": -1.35, "z": 0.00, "ry": 90.0},
+		{"vp": "VP-Z", "x": -0.62, "z": -0.55, "ry": 0.0},
+		{"vp": "VP-N1", "x": 0.18, "z": -0.58, "ry": 0.0},
+		{"vp": "VP-N3", "x": -1.28, "z": 0.82, "ry": 180.0},
+		{"vp": "VP-N2", "x": 1.02, "z": 0.82, "ry": 180.0},
 	]
 	var figs: Dictionary = data.get("figures_v10", {})
 	var seat_i := 0
@@ -235,6 +235,8 @@ static func build(data: Dictionary) -> Node3D:
 		fig.name = "Fig_" + vp
 		var proc_h: float = maxf(0.4, FigureV10.measured_aabb(fig).size.y)   # 实测程序化身高（自校准，无 magic 常数）
 		var target_h: float = float(cfg.get("height_m", 1.7))
+		if bool(cfg.get("seated", false)):
+			target_h *= 0.78   # 坐姿头高约为站高 78%，修正旧版坐姿人物被拉到 1.7 m
 		var k: float = target_h / proc_h
 		fig.scale = fig.scale * k          # 保留 bulky 体型（同 V10.1 策略）；缩放后实测身高=目标身高（X6 断言）
 		fig.position = Vector3(float(s["x"]), 0.0, float(s["z"]) + hcz)

@@ -316,8 +316,12 @@ func _build_site() -> void:
 		fig.position = Vector3(base.x + float(s2["dx"]), pt + 0.03, base.z + float(s2["dz"]))
 		fig.rotation_degrees.y = float(s2["ry"])
 		# 按程序化身高自校准到战略沙盘 0.48 单位（V14 人物重建后仍保持 km 尺度站高）
+		# V19.1：坐姿人物按站高 0.78 折算，避免“坐着和站着一样高”的比例错误
+		var target_h := 0.48
+		if bool(cfg.get("seated", false)):
+			target_h *= 0.78
 		var proc_h: float = maxf(0.4, FigureV10.measured_aabb(fig).size.y)
-		var k: float = 0.48 / proc_h
+		var k: float = target_h / proc_h
 		fig.scale = fig.scale * k   # 保留 bulky 的非均匀体型（V10 §四）
 		root.add_child(fig)
 		for c in fig.get_children():

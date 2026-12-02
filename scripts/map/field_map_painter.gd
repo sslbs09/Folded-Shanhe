@@ -20,9 +20,12 @@ var time_sort := 10.0
 var chapter_id := "N4_gouba"
 var layers: Array = ["terrain", "red_ops", "kmt_ops", "battle_sites"]
 var scope := "global"
+var overview := false
 var show_debug := false
 var compact := false
 var _font: Font
+var _placed: Array = []
+var _label_bounds := Rect2()
 
 func _ready() -> void:
 	_font = Fonts.get_font()
@@ -33,6 +36,10 @@ func _ready() -> void:
 
 func set_compact(v: bool) -> void:
 	compact = v
+	queue_redraw()
+
+func set_overview(v: bool) -> void:
+	overview = v
 	queue_redraw()
 
 func set_view(p_bbox: Array, p_focus: String, p_time: float, p_chapter: String,
@@ -54,19 +61,32 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(13, 13), size - Vector2(26, 26)), INK, false, 2.6)
 	draw_rect(Rect2(Vector2(18, 18), size - Vector2(36, 36)), INK_SOFT, false, 1.0)
 	var title := "%s · %s" % [GeoData.node_title(chapter_id), GeoData.node_date_label(chapter_id)]
-	_txt(Vector2(30 if not compact else 24, 42 if not compact else 34), title, 25 if not compact else 19, INK)
 	var sub := "历史战役地图（教学用）· %s ｜ 当前 t=%.2f ｜ %s" % [
 		"全局" if scope == "global" else "事件", time_sort, GeoData.time_key(time_sort)]
+	if overview:
+		title = "中央红军四渡赤水 · 1935年1—3月"
+		sub = "历史战役地图（教学示意）｜全局态势 ｜ 当前阶段：%s %s" % [
+			GeoData.node_title(chapter_id), GeoData.node_date_label(chapter_id)]
+	_txt(Vector2(30 if not compact else 24, 42 if not compact else 34), title, 25 if not compact else 19, INK)
 	_txt(Vector2(30 if not compact else 24, 67 if not compact else 54), sub, 13 if not compact else 10, INK_SOFT)
 	var mr := map_rect()
+	_placed.clear()
+	_label_bounds = mr.grow(-2.0)
 	_draw_relief(mr)
 	_draw_graticule(mr)
 	_draw_rivers(mr)
-	_draw_routes(mr)
-	_draw_actions(mr)
-	_draw_battles(mr)
-	_draw_campaign(mr)
-	_draw_locations(mr)
+	if overview:
+		_draw_campaign_routes(mr)
+		_draw_campaign_waypoints(mr)
+		_draw_campaign_battles(mr)
+		_draw_campaign_places(mr)
+		_draw_campaign(mr)
+	else:
+		_draw_routes(mr)
+		_draw_actions(mr)
+		_draw_battles(mr)
+		_draw_campaign(mr)
+		_draw_locations(mr)
 	_draw_focus(mr)
 	_draw_map_frame(mr)
 	_draw_legend(mr)
@@ -216,6 +236,120 @@ func _draw_routes(mr: Rect2) -> void:
 			if lab != "" and not compact:
 				_label(mid + Vector2(6, -8), lab, col.darkened(0.15), 10)
 
+# ---------------------------------------------------------------- 全局态势（四渡赤水）
+
+func _draw_campaign_routes(mr: Rect2) -> void:
+	for r in GeoData.campaign_routes:
+		var d: Dictionary = r
+		var pts: Array = d.get("points", [])
+		if pts.size() < 2:
+			continue
+		var col := Color(str(d.get("color", "#9E2B22")))
+		var width := float(d.get("width", 4.0))
+		var poly := PackedVector2Array()
+		for p in pts:
+			var arr: Array = p
+			poly.append(_p(float(arr[0]), float(arr[1]), mr))
+		draw_polyline(poly, Color(0.98, 0.93, 0.80, 0.82), width + 5.0)
+		draw_polyline(poly, col, width)
+		draw_polyline(poly, col.lightened(0.22), 1.2)
+		if poly.size() >= 2:
+			_arrowhead(poly[poly.size() - 1], poly[poly.size() - 1] - poly[poly.size() - 2], col)
+		# 路线名称与日期统一放到四渡序号标记和图例里，避免四条线在土城—古蔺一带叠字
+	for r in GeoData.campaign_kmt_routes:
+		var d: Dictionary = r
+		var pts: Array = d.get("points", [])
+		if pts.size() < 2:
+			continue
+		for i in range(pts.size() - 1):
+			var a: Array = pts[i]
+			var b: Array = pts[i + 1]
+			var pa := _p(float(a[0]), float(a[1]), mr)
+			var pb := _p(float(b[0]), float(b[1]), mr)
+			var clipped := _clip(pa, pb, mr.grow(-1.0))
+			if clipped.is_empty():
+				continue
+			_dashed(clipped[0], clipped[1], Color(0.16, 0.30, 0.55, 0.78), 3.0, 9.0, 6.0)
+		# 敌军追堵方向只画蓝色虚线，说明放图例；避免文字压住茅台/三渡标签
+
+func _dashed(a: Vector2, b: Vector2, col: Color, width: float, dash: float, gap: float) -> void:
+	var length := a.distance_to(b)
+	if length < 1.0:
+		return
+	var dir := (b - a) / length
+	var t := 0.0
+	while t < length:
+		var t1 := minf(t + dash, length)
+		draw_line(a + dir * t, a + dir * t1, col, width)
+		t += dash + gap
+
+func _draw_campaign_waypoints(mr: Rect2) -> void:
+	for w in GeoData.campaign_waypoints:
+		var d: Dictionary = w
+		var nm := str(d.get("name", ""))
+		if nm == "乌江渡口" or nm == "娄山关":
+			continue   # 这两个点分别由关键地点标签和战斗标签负责，避免重字
+		var p := _p(float(d.get("lon", 0.0)), float(d.get("lat", 0.0)), mr)
+		var kind := str(d.get("kind", ""))
+		if kind == "渡口":
+			draw_circle(p, 4.2, Color(0.20, 0.38, 0.50))
+			draw_circle(p, 1.6, Color(0.94, 0.90, 0.78))
+		else:
+			draw_rect(Rect2(p - Vector2(2.6, 2.6), Vector2(5.2, 5.2)), Color(0.30, 0.25, 0.18))
+			draw_rect(Rect2(p - Vector2(3.6, 3.6), Vector2(7.2, 7.2)), Color(0.30, 0.25, 0.18), false, 0.8)
+		_label_place(p, str(d.get("name", "")), INK, 11)
+
+func _draw_campaign_battles(mr: Rect2) -> void:
+	for b in GeoData.campaign_battles:
+		var d: Dictionary = b
+		var p := _p(float(d.get("lon", 0.0)), float(d.get("lat", 0.0)), mr)
+		draw_line(p + Vector2(-7, -7), p + Vector2(7, 7), GOLD.darkened(0.30), 2.6)
+		draw_line(p + Vector2(7, -7), p + Vector2(-7, 7), GOLD.darkened(0.30), 2.6)
+		_label_place(p, str(d.get("label", "")), GOLD.darkened(0.38), 10)
+
+func _draw_campaign_places(mr: Rect2) -> void:
+	## 全局图上只标 4 个不会被渡口序号覆盖的关键节点；其余交给序号、渡口和战斗标记
+	var ids := ["zunyi_site", "zhaxi", "gouba", "wujiang_crossings"]
+	var aliases := {"zunyi_site": "遵义", "zhaxi": "扎西（威信）", "gouba": "苟坝", "wujiang_crossings": "乌江渡口"}
+	for lid in ids:
+		if str(lid) == focus_id:
+			continue   # 当前关注点由红色双环标签单独标出，避免同一地名出现两次
+		var l := GeoData.location(str(lid))
+		if l.is_empty():
+			continue
+		var p := _p(float(l.get("lon", 0.0)), float(l.get("lat", 0.0)), mr)
+		draw_circle(p, 3.6, Color(0.34, 0.26, 0.15))
+		draw_circle(p, 1.4, Color(0.96, 0.93, 0.84))
+		_label_place(p, str(aliases.get(lid, l.get("name", ""))), INK, 12)
+
+func _label_place(pos: Vector2, text: String, color: Color, size_px: int) -> void:
+	if text == "":
+		return
+	var w := _text_width(text, size_px) + 6.0
+	var h := float(size_px) + 5.0
+	var candidates := [
+		Vector2(8, -size_px - 2), Vector2(-w - 8, -size_px - 2),
+		Vector2(8, 6), Vector2(-w - 8, 6),
+		Vector2(8, -h * 0.5), Vector2(-w - 8, -h * 0.5),
+		Vector2(8, -h - 8), Vector2(-w - 8, -h - 8),
+	]
+	for off in candidates:
+		var r := Rect2(pos + off, Vector2(w, h))
+		if not _label_bounds.encloses(r):
+			continue
+		var clash := false
+		for other in _placed:
+			if (other as Rect2).grow(1.0).intersects(r):
+				clash = true
+				break
+		if clash:
+			continue
+		draw_rect(r, Color(0.965, 0.935, 0.855, 0.94))
+		draw_rect(r, Color(0.42, 0.34, 0.22, 0.38), false, 0.7)
+		_txt(r.position + Vector2(3, float(size_px) - 1), text, size_px, color)
+		_placed.append(r)
+		return
+
 func _arrowhead(tip: Vector2, dir: Vector2, col: Color) -> void:
 	if dir.length() < 0.5:
 		return
@@ -280,11 +414,19 @@ func _draw_campaign(mr: Rect2) -> void:
 			continue
 		var first: Dictionary = pts[0]
 		var p := _p(float(first.get("lon", 0.0)), float(first.get("lat", 0.0)), mr)
-		draw_circle(p, 9.0, Color(0.95, 0.91, 0.80, 0.95))
-		draw_arc(p, 9.0, 0, TAU, 28, Color(0.52, 0.34, 0.16, 0.95), 1.4)
-		_txt(p + Vector2(-3, 4), str(e.get("order", "")), 11, Color(0.42, 0.24, 0.10))
-		var label := "%s %s" % [str(e.get("title", "")), str(e.get("date", ""))]
-		_label(p + Vector2(12, -5), label, Color(0.42, 0.26, 0.12), 10)
+		var order := int(e.get("order", 0))
+		draw_circle(p, 12.0, Color(0.96, 0.92, 0.82, 0.98))
+		draw_arc(p, 12.0, 0, TAU, 36, Color(0.52, 0.16, 0.10, 0.96), 2.0)
+		_txt(p + Vector2(-3.5 if order < 10 else -7, 5), str(order), 14, Color(0.48, 0.14, 0.09))
+		var shorts := ["一渡 1/29", "二渡 2/18—21", "三渡 3/16—17", "四渡 3/21—22"]
+		var lab: String = shorts[order - 1] if order >= 1 and order <= 4 else str(e.get("title", ""))
+		# ②④ 渡口相距很近：②标签向左上、④标签向右下，避免两枚圆章和长标签叠在一起
+		var lab_pos := p
+		match order:
+			2: lab_pos = p + Vector2(-96, -30)
+			4: lab_pos = p + Vector2(18, 18)
+			3: lab_pos = p + Vector2(16, -16)
+		_label_place(lab_pos, lab, Color(0.42, 0.14, 0.09), 11)
 
 func _draw_locations(mr: Rect2) -> void:
 	for l in GeoData.locations_in(bbox):
@@ -342,13 +484,43 @@ func _draw_legend(mr: Rect2) -> void:
 	var lw := 228.0 if compact else 278.0
 	var x := size.x - (250.0 if compact else 292.0)
 	var y := 70.0 if compact else 92.0
-	var col := Color(0.94, 0.91, 0.83, 0.82)
-	var box := Rect2(x - 10, y - 24, lw, 380 if compact else 408)
+	var col := Color(0.955, 0.925, 0.845, 0.96)
+	var box_h := 380.0 if compact else 470.0
+	var box := Rect2(x - 10, y - 24, lw, box_h)
 	draw_rect(box, col)
-	draw_rect(box, Color(0.35, 0.30, 0.22, 0.55), false, 1.0)
+	draw_rect(box, Color(0.32, 0.26, 0.18, 0.72), false, 1.2)
 	_txt(Vector2(x, y), "图 例", 15 if compact else 17, INK)
 	y += 22 if compact else 26
 	var step := 21.0 if compact else 24.0
+	if overview:
+		_legend_line(x, y, RED, "━→", "红军行军 / 渡河方向（示意）"); y += step
+		_legend_line(x, y, BLUE, "┅→", "国民党军追堵方向（示意）"); y += step
+		_legend_line(x, y, GOLD.darkened(0.3), "✕", "交战地点（青杠坡 / 娄山关 / 鲁班场）"); y += step
+		_legend_line(x, y, Color(0.20, 0.38, 0.50), "●", "渡口"); y += step
+		_legend_line(x, y, Color(0.30, 0.25, 0.18), "■", "城镇 / 关隘"); y += step
+		_legend_line(x, y, Color(0.72, 0.16, 0.10), "◎", "当前关注地点"); y += step
+		_legend_line(x, y, RIVER, "〜", "赤水河（OSM 河道层）"); y += 26
+		_txt(Vector2(x, y), "四渡顺序", 13, INK)
+		y += 19
+		_txt(Vector2(x, y), "① 1/29 土城·元厚  ② 2/18—21 太平渡·二郎滩", 9, INK_SOFT); y += 14
+		_txt(Vector2(x, y), "③ 3/16—17 茅台      ④ 3/21—22 二郎滩·太平渡", 9, INK_SOFT); y += 20
+		_txt(Vector2(x, y), "本图数据", 12 if compact else 13, INK)
+		y += 17
+		_txt(Vector2(x, y), "四渡路线 %d · 敌军追堵 %d · 关键点位 %d" % [
+			GeoData.campaign_routes.size(), GeoData.campaign_kmt_routes.size(),
+			GeoData.campaign_waypoints.size() + 4], 9, INK_SOFT)
+		y += 15
+		_txt(Vector2(x, y), "河道段 %d · 比例尺见左下" % GeoData.rivers.size(), 9, INK_SOFT)
+		y += 18
+		var note0 := GeoData.relief_source_note(bbox)
+		if note0.length() > 34:
+			note0 = note0.substr(0, 34) + "…"
+		_txt(Vector2(x, y), note0, 9, INK_SOFT)
+		y += 17
+		_txt(Vector2(x, y), "路线为教学示意，不作逐点行军轨迹。", 9, INK_SOFT); y += 13
+		_txt(Vector2(x, y), "渡口/时间据中央党史和文献研究院等权威资料。", 9, INK_SOFT); y += 13
+		_txt(Vector2(x, y), "底图非审图成果，不作为边界依据。", 9, INK_SOFT)
+		return
 	_legend_line(x, y, RED, "→", "红军行动 / 部署"); y += step
 	_legend_line(x, y, BLUE, "→", "国民党军行动 / 部署"); y += step
 	_legend_line(x, y, GOLD.darkened(0.3), "✕", "交战地点"); y += step
