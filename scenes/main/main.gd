@@ -969,6 +969,10 @@ func _run_autotest() -> void:
 	if total_ms >= 10000:
 		b12_ok = false
 		b12_detail += " 冷启动%dms" % total_ms
+	# 回归门禁：地形遮挡必须走高度场，不得再构建整张 ConcavePolygonShape3D。
+	if int(map_load.get("terrain_collision", -1)) != 0:
+		b12_ok = false
+		b12_detail += " 碰撞体构建回退%dms" % int(map_load.get("terrain_collision", -1))
 	var mcross: Dictionary = map_scene.get("crossings")
 	var mcam: Camera3D = map_scene.get("cam")
 	if mcross.size() < 4:
