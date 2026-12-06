@@ -57,9 +57,12 @@ func set_view(p_bbox: Array, p_focus: String, p_time: float, p_chapter: String,
 	queue_redraw()
 
 func _valid_bbox(b: Array) -> bool:
-	if b.size() < 4:
+	if b.size() != 4:
 		return false
 	for v in b:
+		var t := typeof(v)
+		if t != TYPE_FLOAT and t != TYPE_INT:
+			return false
 		if not is_finite(float(v)):
 			return false
 	return float(b[2]) > float(b[0]) and float(b[3]) > float(b[1])

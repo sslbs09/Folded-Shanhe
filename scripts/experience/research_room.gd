@@ -91,6 +91,8 @@ func _ready() -> void:
 			_viewer.map_inspect_closed.connect(_on_reader_closed)
 	else:
 		push_error("[V17] TerrainViewer 未就绪，地图查阅/定位功能不可用")
+		_show_boot_failure("历史研究室初始化超时：地形查看器未就绪。\n请重启；若仍失败，查看日志中的 [BOOT] 阶段。")
+		return
 	print("[V17] viewport=", get_viewport().get_visible_rect().size, " window=", DisplayServer.window_get_size())
 	if study.get("desktop") != null:
 		var cam: Camera3D = study.get("desktop").camera
@@ -837,6 +839,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			if audio_bus != null:
 				audio_bus.toggle()
 			get_viewport().set_input_as_handled()
+
+func _show_boot_failure(msg: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "BootFailure"
+	layer.layer = 100
+	var label := Label.new()
+	label.text = msg
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 28)
+	label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.72))
+	layer.add_child(label)
+	add_child(layer)
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()

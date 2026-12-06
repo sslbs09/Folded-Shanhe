@@ -987,10 +987,20 @@ func _run_autotest() -> void:
 	if riv == null or not riv.visible:
 		b12_ok = false
 		b12_detail += " 河流层不可见"
+	# 遮挡判定是地图交互的热路径；记录单次耗时，防止以后又把物理碰撞体加回来。
+	if mcross.size() > 0:
+		var sample_node := mcross.values()[0] as Node3D
+		var occ_target := sample_node.global_position + Vector3(0, 0.35, 0)
+		var occ_t0 := Time.get_ticks_usec()
+		for i in range(100):
+			map_scene.call("_occluded", occ_target)
+		var occ_us := float(Time.get_ticks_usec() - occ_t0) / 100.0
+		print("[B12-OCCLUSION] %.3f ms/call (100 calls)" % (occ_us / 1000.0))
 	map_scene.queue_free()
 	await get_tree().process_frame
 	if b12_ok:
 		print("[PASS] B12 V08 战役地图：缓存冷启动 %d ms（<10s）+ 真实地理指向一致（%d 渡口）+ 河流层可见" % [total_ms, mcross.size()])
+		print("[B12-PROFILE] ", str(map_load))
 	else:
 		fails.append("B12 V08 地图校验失败：" + b12_detail)
 

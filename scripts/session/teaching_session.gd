@@ -97,12 +97,49 @@ func _handle(txt: String) -> void:
 	if not (s is Dictionary):
 		return
 	var sd := s as Dictionary
+	if not _valid_state(sd):
+		push_warning("[TEACH] 忽略非法 state 包（字段类型/范围不合法）")
+		return
 	var rev := int(sd.get("revision", -1))
 	if rev == last_revision:
 		return
 	last_revision = rev
 	state = sd
 	state_changed.emit(state)
+
+## 教师端是外部输入：只做结构校验，不做业务裁剪。
+## 缺字段允许（下游有默认值），但已出现的字段必须类型正确，避免
+## 一个字符串/NaN 把 float()/str() 链路带偏，或把地图 bbox 画崩。
+func _valid_state(sd: Dictionary) -> bool:
+	var rev: Variant = sd.get("revision", -1)
+	if typeof(rev) != TYPE_INT and typeof(rev) != TYPE_FLOAT:
+		return false
+	if typeof(rev) == TYPE_FLOAT and not is_finite(float(rev)):
+		return false
+	if int(rev) < -1:
+		return false
+	for key in ["chapter_id", "time_key", "focus_location", "map_scope", "map_mode", "scene_mode"]:
+		if sd.has(key) and typeof(sd[key]) != TYPE_STRING:
+			return false
+	if sd.has("time_sort"):
+		var t: Variant = sd["time_sort"]
+		if typeof(t) != TYPE_INT and typeof(t) != TYPE_FLOAT:
+			return false
+		if not is_finite(float(t)):
+			return false
+	if sd.has("layers"):
+		if typeof(sd["layers"]) != TYPE_ARRAY:
+			return false
+		for layer in sd["layers"]:
+			if typeof(layer) != TYPE_STRING:
+				return false
+	if sd.has("map_mode") and str(sd["map_mode"]) not in ["paper_2d", "terrain_3d"]:
+		return false
+	if sd.has("scene_mode") and str(sd["scene_mode"]) not in ["research_room", "meeting"]:
+		return false
+	if sd.has("map_scope") and str(sd["map_scope"]) not in ["global", "event"]:
+		return false
+	return true
 
 func is_connected_to_teacher() -> bool:
 	return connected

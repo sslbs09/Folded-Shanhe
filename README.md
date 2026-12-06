@@ -120,7 +120,8 @@ Godot_v4.7.2-stable_win64_console.exe --xr-mode off --path E:\PROJECTS\FOLDED-SH
 
 性能基线、依赖可达性、边界修复与架构重审见
 [`docs/ENGINEERING_AUDIT_2026-12-07.md`](docs/ENGINEERING_AUDIT_2026-12-07.md)。
-当前 headless 自动验收 **24/24 PASS**（`AUTOTEST_PASS`，退出码 0）。
+当前 headless 自动验收 **24/24 PASS**（`AUTOTEST_PASS`，退出码 0）；
+V08 战役地图冷启动由 2.9–3.7 s 降到 **0.35–0.57 s**（地形遮挡改为 DEM 高度场采样，见报告）。
 
 ## 3. 目录结构
 

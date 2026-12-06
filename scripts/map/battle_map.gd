@@ -147,19 +147,10 @@ func _build_terrain() -> void:
 	add_child(terrain_mi)
 	layers["terrain"] = terrain_mi
 	load_ms["terrain_resource"] = Time.get_ticks_msec() - t
-	# 地形碰撞（遮挡判定 + 未来点击地形取经纬度）：三角面碰撞，仅正面（与渲染绕序一致）
-	var t2 := Time.get_ticks_msec()
-	var body := StaticBody3D.new()
-	body.name = "TerrainBody"
-	body.collision_layer = 1
-	var cs := CollisionShape3D.new()
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(mesh.get_faces())
-	shape.backface_collision = false
-	cs.shape = shape
-	body.add_child(cs)
-	add_child(body)
-	load_ms["terrain_collision"] = Time.get_ticks_msec() - t2
+	# 不再为整张地形构建 ConcavePolygonShape3D。原实现 set_faces(mesh.get_faces())
+	# 在 2.6 s 冷启动里占 2.26 s；而地图只需要“相机到地点是否被山体挡住”，
+	# 用 DEM 高度场沿视线采样即可，精度足够且没有物理体常驻开销。
+	load_ms["terrain_collision"] = 0
 
 func _load_tex(path: String) -> ImageTexture:
 	var img := Image.new()
@@ -298,16 +289,23 @@ func _ray_pick(screen_pos: Vector2) -> String:
 	return ""
 
 func _occluded(target: Vector3) -> bool:
+	# 高度场遮挡：沿相机→目标的 XZ 视线采样，比较“射线高度”与 DEM 地形高度。
+	# 旧实现用 ConcavePolygonShape3D + PhysicsRayQuery，构建一次要 2.26 s；
+	# 这里 64 次 get_pixel 在毫秒级完成，且不再需要地形碰撞体。
 	var from := cam.global_position
-	var dir := target - from
-	var dist := dir.length()
-	var prm := PhysicsRayQueryParameters3D.create(from, target, 1)
-	prm.collide_with_bodies = true
-	prm.collide_with_areas = false
-	var h := get_world_3d().direct_space_state.intersect_ray(prm)
-	if h.has("collider"):
-		var hd := from.distance_to(h["position"])
-		return hd < dist - 0.25
+	var d := target - from
+	var dist := d.length()
+	if dist <= 0.001:
+		return false
+	var steps := 64
+	var margin_km := 0.02   # 20 m，避免把贴地标记自身判成遮挡
+	for i in range(2, steps - 1):
+		var f := float(i) / float(steps)
+		var p := from + d * f
+		var ll := geo.local_to_lonlat(p)
+		var terrain_y := geo.elev_at(ll.x, ll.y) * V_EXAG * M_TO_KM
+		if terrain_y > p.y + margin_km:
+			return true
 	return false
 
 func _unhandled_input(event: InputEvent) -> void:

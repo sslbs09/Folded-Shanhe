@@ -67,14 +67,21 @@ func lonlat_to_pxpy(lon: float, lat: float) -> Vector2:
 	return Vector2(gx - float(tile_x0) * 256.0, gy - float(tile_y0) * 256.0)
 
 ## 高程查询（米）。dem 未载入时返回 0 并保持假阴性可检测（0 米=河谷下限之下不存在）
+## bbox 外返回 -9999（哨兵），不把 DEM 边缘像素当成真实地形；
+## 否则相机轨道/路线越界时会把“假边缘山体”当成遮挡。
 func elev_at(lon: float, lat: float) -> float:
 	if dem == null:
 		return 0.0
+	if not contains_lonlat(lon, lat):
+		return -9999.0
 	var p := lonlat_to_pxpy(lon, lat)
 	var ix := clampi(int(round(p.x)), 0, dem_w - 1)
 	var iy := clampi(int(round(p.y)), 0, dem_h - 1)
 	var c := dem.get_pixel(ix, iy)
 	return (float(c.r8) * 256.0 + float(c.g8) + float(c.b8) / 256.0) - TERRARIUM_OFFSET
+
+func contains_lonlat(lon: float, lat: float) -> bool:
+	return lon >= bbox_west and lon <= bbox_east and lat >= bbox_south and lat <= bbox_north
 
 ## 经纬度 → 世界坐标（1单位=1km，X东 Z南，Y=高程×垂直夸张）。geo_h 是带夸张的高程回调
 func lonlat_to_local(lon: float, lat: float, elev_cb: Callable = Callable()) -> Vector3:
