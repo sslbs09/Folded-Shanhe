@@ -189,5 +189,6 @@ python tools_src/audit_deps.py $root
 - 本文档（新）
 
 验证：`AUTOTEST_PASS 24/24`、`MAPTEST_PASS M1–M8`、`TEACHTEST_PASS 9 项`。  
+提交：`7519b80`（边界/验收）、`5fdcf40`（V08 地图热路径）、`bf606ac`（碰撞回归门禁）。  
 未执行：删除 6,821 行原型、重写 `LearningRecord` 存储、拆 `BootCoordinator`/`UIFactory`、重新导出发布包。  
 这些都需要产品/发布负责人确认后再做，避免把“优化”变成“删功能”。
