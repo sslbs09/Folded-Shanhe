@@ -1,0 +1,218 @@
+{
+  "schema_version": "0.1",
+  "updated": "2026-12-06",
+  "note": "本文件是第一关史实表述的唯一事实台账。修改史实先改这里，再同步 data/ 与 scripts/ 中的上屏文字；tools_src/history_guard.gd 在每次导出前校验关键表述与禁用旧说。",
+  "facts": [
+    {
+      "id": "F-001",
+      "topic": "鲁班场战斗伤亡",
+      "statement": "1935年3月15日红军进攻鲁班场周浑元纵队，攻击未克，当夜撤出战斗；红军伤亡489人（林彪、聂荣臻3月17日向总部报告）。",
+      "source_ids": ["S19", "S20"],
+      "confidence": "档案报告（黄道炫文转引）+ 国防部／中国军网报道互证",
+      "variants": ["后世有未溯源的更高伤亡说法，不采"],
+      "used_in": ["gouba_meeting.json B9/E-GX20", "gouba_snapshots.json", "ops_v09.json", "timeline_nodes.json N5"]
+    },
+    {
+      "id": "F-002",
+      "topic": "遵义战役时间与战果归因",
+      "statement": "遵义战役自1935年2月24日至3月1日；击溃和歼灭国民党军2个师又8个团，其中吴奇伟部2个师、黔军王家烈部8个团。",
+      "source_ids": ["S08", "S13"],
+      "confidence": "国防部／解放军报与中央党史和文献研究院文章一致",
+      "variants": ["旧表曾写2月24日至28日、把8个团全部归给吴奇伟部，均为误"],
+      "used_in": ["documents.json D-chronicle", "timeline_nodes.json N2"]
+    },
+    {
+      "id": "F-003",
+      "topic": "二渡赤水渡口",
+      "statement": "1935年2月18日至21日，中央红军分别从太平渡、二郎滩、九溪口、淋滩渡口二渡赤水河。",
+      "source_ids": ["S04", "S13"],
+      "confidence": "四渡赤水纪念馆与中央党史和文献研究院文章一致",
+      "variants": ["原表与旧档案卡漏淋滩"],
+      "used_in": ["documents.json D-chronicle", "timeline_nodes.json N2"]
+    },
+    {
+      "id": "F-004",
+      "topic": "四渡赤水渡口",
+      "statement": "1935年3月21日至22日，中央红军由二郎滩、淋滩、太平渡、九溪口等渡口第四次渡过赤水河；九溪口为中革军委纵队第二、四次渡河的主要渡口。",
+      "source_ids": ["S04", "S13"],
+      "confidence": "四渡赤水纪念馆与中央党史和文献研究院文章一致",
+      "variants": ["原表漏九溪口"],
+      "used_in": ["documents.json D-chronicle"]
+    },
+    {
+      "id": "F-005",
+      "topic": "苟坝会议与三人团",
+      "statement": "苟坝会议1935年3月10日至12日讨论是否进攻打鼓新场；3月11日凌晨下达不进攻指令；3月12日，张闻天主持政治局会议，成立由毛泽东、周恩来、王稼祥组成的新“三人团”。",
+      "source_ids": ["S12", "S13"],
+      "confidence": "中国共产党新闻网与中央党史和文献研究院文章一致",
+      "variants": ["旧表述“会后成立”时间模糊，已改"],
+      "used_in": ["documents.json D-chronicle", "gouba_meeting.gd S6", "timeline_nodes.json N4"]
+    },
+    {
+      "id": "F-006",
+      "topic": "青杠坡兵力判断",
+      "statement": "青杠坡战斗前红军原判断尾追川军为4个团6000余人，战斗中发现援敌实有8个团；另有权威报道记为6个团1万余人，作为异说并列。",
+      "source_ids": ["S09", "S13"],
+      "confidence": "项目基线主口径为8个团；6个团见新华社／人民网2016-08-14文",
+      "variants": ["6个团1万余人"],
+      "used_in": ["timeline_nodes.json N1", "年表 E14"]
+    },
+    {
+      "id": "F-007",
+      "topic": "鲁班场战斗结果",
+      "statement": "鲁班场战斗红军攻击未克，当夜撤出战斗，随后转向仁怀以北茅台镇机动，16日进占茅台并准备三渡赤水。",
+      "source_ids": ["S10", "S13", "S20"],
+      "confidence": "中央党史和文献研究院与国防部／中国军网一致",
+      "variants": ["旧表述“双方形成对峙”不准确，已改"],
+      "used_in": ["ops_v09.json O7", "gouba_meeting.json B9"]
+    },
+    {
+      "id": "F-008",
+      "topic": "毛泽东在苟坝会议的职务",
+      "statement": "毛泽东当时担任前敌司令部政治委员；其引语应为“你们硬要打，我就不当这个前敌司令部政委了”。",
+      "source_ids": ["S12"],
+      "confidence": "人民网、新华网多篇文章一致；部分通俗叙述误作“前敌总指挥”",
+      "variants": ["前敌总指挥（误）"],
+      "used_in": ["gouba_meeting.json C-M4/B4", "gouba_meeting.gd S6"]
+    },
+    {
+      "id": "F-009",
+      "topic": "林彪、聂荣臻电报位置",
+      "statement": "1935年3月10日1时，林彪、聂荣臻在平正、干溪一线急电中央，建议进攻打鼓新场；另有党史文章记为枫香纸房、干溪、平家寨一带。",
+      "source_ids": ["S12"],
+      "confidence": "人民网两篇文章用词不同，均保留并注明异说",
+      "variants": ["枫香纸房、干溪、平家寨一带"],
+      "used_in": ["gouba_meeting.json VP-L/identity", "gouba_snapshots.json", "ops_v09.json"]
+    },
+    {
+      "id": "F-010",
+      "topic": "鲁班场参战兵力",
+      "statement": "鲁班场战斗红军投入14个团，国民党军应战12个团。",
+      "source_ids": ["S19"],
+      "confidence": "黄道炫文引档案统计",
+      "variants": [],
+      "used_in": ["gouba_meeting.json E-GX20"]
+    }
+  ],
+  "checks": [
+    {
+      "id": "F-001.meeting",
+      "file": "data/prototype/gouba_meeting.json",
+      "contains": ["伤亡489人", "E-GX20"],
+      "not_contains": ["伤亡约1500人", "伤亡约 1500 人"]
+    },
+    {
+      "id": "F-001.snapshots",
+      "file": "data/prototype/gouba_snapshots.json",
+      "contains": ["489", "GX-20"],
+      "not_contains": ["约1500人", "约 1500 人"]
+    },
+    {
+      "id": "F-001.ops",
+      "file": "data/prototype/ops_v09.json",
+      "contains": ["伤亡489人", "GX-20"],
+      "not_contains": ["伤亡约1500人", "伤亡约 1500 人"]
+    },
+    {
+      "id": "F-001.timeline",
+      "file": "data/experience/timeline_nodes.json",
+      "contains": ["GX-20", "489"],
+      "not_contains": ["约1500人", "约 1500 人"]
+    },
+    {
+      "id": "F-002.documents",
+      "file": "data/history/documents.json",
+      "contains": ["2月24日至3月1日", "吴奇伟部2个师、黔军王家烈部8个团"]
+    },
+    {
+      "id": "F-002.timeline",
+      "file": "data/experience/timeline_nodes.json",
+      "contains": ["2月24日至3月1日", "国民党军2个师又8个团"]
+    },
+    {
+      "id": "F-003.documents",
+      "file": "data/history/documents.json",
+      "contains": ["2月18日至21日", "九溪口、淋滩", "第二次渡过赤水河"]
+    },
+    {
+      "id": "F-003.timeline",
+      "file": "data/experience/timeline_nodes.json",
+      "contains": ["九溪口、淋滩", "二渡赤水河"]
+    },
+    {
+      "id": "F-004.documents",
+      "file": "data/history/documents.json",
+      "contains": ["二郎滩、淋滩、太平渡、九溪口等渡口第四次渡过赤水河"]
+    },
+    {
+      "id": "F-005.documents",
+      "file": "data/history/documents.json",
+      "contains": ["3月11日凌晨下达不进攻指令", "3月12日成立毛泽东、周恩来、王稼祥新“三人团”"]
+    },
+    {
+      "id": "F-005.script",
+      "file": "scripts/event/gouba_meeting.gd",
+      "contains": ["3月12日", "前敌司令部政委"]
+    },
+    {
+      "id": "F-005.timeline",
+      "file": "data/experience/timeline_nodes.json",
+      "contains": ["毛泽东在会上判断", "12日才能赶到"]
+    },
+    {
+      "id": "F-006.timeline",
+      "file": "data/experience/timeline_nodes.json",
+      "contains": ["实际有8个团", "原以为只有4个团"]
+    },
+    {
+      "id": "F-007.ops",
+      "file": "data/prototype/ops_v09.json",
+      "contains": ["当夜撤出战斗", "转向仁怀以北茅台镇机动"]
+    },
+    {
+      "id": "F-008.meeting",
+      "file": "data/prototype/gouba_meeting.json",
+      "contains": ["前敌司令部政委了"]
+    },
+    {
+      "id": "F-008.script",
+      "file": "scripts/event/gouba_meeting.gd",
+      "contains": ["前敌司令部政委"]
+    },
+    {
+      "id": "F-009.meeting",
+      "file": "data/prototype/gouba_meeting.json",
+      "contains": ["枫香纸房、干溪、平家寨"]
+    },
+    {
+      "id": "F-009.snapshots",
+      "file": "data/prototype/gouba_snapshots.json",
+      "contains": ["枫香纸房"]
+    },
+    {
+      "id": "F-010.meeting",
+      "file": "data/prototype/gouba_meeting.json",
+      "contains": ["红军投入14个团", "国民党军应战12个团"]
+    }
+  ],
+  "scan_files": [
+    "data/prototype/gouba_meeting.json",
+    "data/prototype/gouba_snapshots.json",
+    "data/prototype/ops_v09.json",
+    "data/experience/timeline_nodes.json",
+    "data/history/documents.json",
+    "data/history/sources.json",
+    "scripts/event/gouba_meeting.gd",
+    "scripts/experience/experience_hub.gd"
+  ],
+  "global_forbidden": [
+    {"phrase": "伤亡约1500人", "reason": "未溯源的旧说"},
+    {"phrase": "伤亡约 1500 人", "reason": "未溯源的旧说"},
+    {"phrase": "约1500人", "reason": "未溯源的旧说"},
+    {"phrase": "约 1500 人", "reason": "未溯源的旧说"},
+    {"phrase": "前敌总指挥了", "reason": "职务应为前敌司令部政委"},
+    {"phrase": "会后成立", "reason": "三人团成立日期应明确为3月12日"},
+    {"phrase": "伪装主力在乌江以北", "reason": "四渡后红九军团为乌江以北牵制，非伪装主力"},
+    {"phrase": "2月24日至28日", "reason": "遵义战役应为2月24日至3月1日"}
+  ]
+}

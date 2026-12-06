@@ -18,6 +18,7 @@ function Invoke-Engine([string[]]$Options) {
     & $Godot @Options
     if ($LASTEXITCODE -ne 0) { throw "Godot failed (exit $LASTEXITCODE)." }
 }
+Invoke-Engine @('--headless','--path',$root,'--script','res://tools_src/history_guard.gd')
 Invoke-Engine @('--headless','--path',$root,'--import')
 Invoke-Engine @('--headless','--path',$root,'--export-release','Student Desktop',(Join-Path $out 'Windows\Shanhe.exe'))
 Invoke-Engine @('--headless','--path',$root,'--export-release','Student OpenXR',(Join-Path $out 'XR\ShanheXR.exe'))

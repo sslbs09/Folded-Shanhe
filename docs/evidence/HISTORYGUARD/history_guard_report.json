@@ -1,0 +1,104 @@
+{
+  "checks": 19,
+  "details": [
+    {
+      "file": "data/prototype/gouba_meeting.json",
+      "id": "F-001.meeting",
+      "ok": true
+    },
+    {
+      "file": "data/prototype/gouba_snapshots.json",
+      "id": "F-001.snapshots",
+      "ok": true
+    },
+    {
+      "file": "data/prototype/ops_v09.json",
+      "id": "F-001.ops",
+      "ok": true
+    },
+    {
+      "file": "data/experience/timeline_nodes.json",
+      "id": "F-001.timeline",
+      "ok": true
+    },
+    {
+      "file": "data/history/documents.json",
+      "id": "F-002.documents",
+      "ok": true
+    },
+    {
+      "file": "data/experience/timeline_nodes.json",
+      "id": "F-002.timeline",
+      "ok": true
+    },
+    {
+      "file": "data/history/documents.json",
+      "id": "F-003.documents",
+      "ok": true
+    },
+    {
+      "file": "data/experience/timeline_nodes.json",
+      "id": "F-003.timeline",
+      "ok": true
+    },
+    {
+      "file": "data/history/documents.json",
+      "id": "F-004.documents",
+      "ok": true
+    },
+    {
+      "file": "data/history/documents.json",
+      "id": "F-005.documents",
+      "ok": true
+    },
+    {
+      "file": "scripts/event/gouba_meeting.gd",
+      "id": "F-005.script",
+      "ok": true
+    },
+    {
+      "file": "data/experience/timeline_nodes.json",
+      "id": "F-005.timeline",
+      "ok": true
+    },
+    {
+      "file": "data/experience/timeline_nodes.json",
+      "id": "F-006.timeline",
+      "ok": true
+    },
+    {
+      "file": "data/prototype/ops_v09.json",
+      "id": "F-007.ops",
+      "ok": true
+    },
+    {
+      "file": "data/prototype/gouba_meeting.json",
+      "id": "F-008.meeting",
+      "ok": true
+    },
+    {
+      "file": "scripts/event/gouba_meeting.gd",
+      "id": "F-008.script",
+      "ok": true
+    },
+    {
+      "file": "data/prototype/gouba_meeting.json",
+      "id": "F-009.meeting",
+      "ok": true
+    },
+    {
+      "file": "data/prototype/gouba_snapshots.json",
+      "id": "F-009.snapshots",
+      "ok": true
+    },
+    {
+      "file": "data/prototype/gouba_meeting.json",
+      "id": "F-010.meeting",
+      "ok": true
+    }
+  ],
+  "failure_count": 0,
+  "failures": [],
+  "generated": "2026-12-07 00:01:28",
+  "result": "PASS"
+}
