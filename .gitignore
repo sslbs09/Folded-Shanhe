@@ -2,8 +2,9 @@
 .godot/
 *.tmp
 *.log
-export_presets.cfg
 *.import.bak
+*.blend[0-9]*
+override.cfg
 
 # 导出产物
 builds/

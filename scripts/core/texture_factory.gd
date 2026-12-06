@@ -10,7 +10,7 @@ extends Object
 ## 渲染稳定后截取为 ImageTexture 并释放资源。
 ## 注意：host 的 _ready 期间 root 正在装填子节点，必须用 call_deferred 挂载。
 static func render(host: Node, size: Vector2i, setup: Callable, wait_frames: int = 2) -> ImageTexture:
-	if host == null or not host.is_inside_tree():
+	if host == null or not host.is_inside_tree() or DisplayServer.get_name() == "headless":
 		return null
 	var vp := SubViewport.new()
 	vp.size = Vector2i(size)

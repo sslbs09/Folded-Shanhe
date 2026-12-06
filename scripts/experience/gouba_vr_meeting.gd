@@ -96,10 +96,37 @@ var _nodes_revealed := false
 var plan_mode := false
 var ct_judge_btn: Button
 
+# 桌面“会议手记”：只做可读布局与输入转接，业务仍调用上方同一组方法。
+var desktop_layer: CanvasLayer
+var desktop_drawer: PanelContainer
+var desktop_toggle: Button
+var desktop_question: Label
+var desktop_person: Label
+var desktop_speaker: RichTextLabel
+var desktop_ev_title: Label
+var desktop_ev_buttons: HFlowContainer
+var desktop_ev_body: RichTextLabel
+var desktop_beat: Label
+var desktop_status: Label
+var desktop_reason: LineEdit
+var desktop_missing: LineEdit
+var desktop_stance_buttons: Dictionary = {}
+var desktop_reveal_btn: Button
+var desktop_node_row: HFlowContainer
+var desktop_node_buttons: Dictionary = {}
+
+var visit_only := false
+var _group_camera: Transform3D
+
 func _ready() -> void:
 	_load_data()
 	_build_room()
 	_build_sandbox()
+	if visit_only:
+		_build_camera()
+		_focus_sandbox_for_beat(_beat(3))
+		_build_visit_controls()
+		return
 	_build_panels()
 	_build_camera()
 	_attach_control_panel_to_camera()
@@ -115,6 +142,13 @@ func _ready() -> void:
 			_run_v12shots(a.get_slice("=", 1))
 			return
 
+func _process(_delta: float) -> void:
+	# CanvasLayer 不依赖桌面相机，但会议节点隐藏时也必须一起隐藏，避免返室残留。
+	if desktop_layer != null:
+		if not visible and desktop_drawer != null and desktop_drawer.visible:
+			_set_desktop_notes_visible(false)
+		desktop_layer.visible = visible and not _is_xr_view()
+
 # ---------------------------------------------------------------- 数据
 
 func _load_json(path: String) -> Dictionary:
@@ -123,6 +157,51 @@ func _load_json(path: String) -> Dictionary:
 		return {}
 	var v: Variant = JSON.parse_string(f.get_as_text())
 	return v if v is Dictionary else {}
+
+func _build_visit_controls() -> void:
+	_group_camera = cam.global_transform
+	var layer := CanvasLayer.new()
+	layer.layer = 55
+	add_child(layer)
+	var bar := CenterContainer.new()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -84
+	bar.offset_bottom = -18
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(bar)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
+	bar.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	panel.add_child(row)
+	row.add_child(UITheme.button("堂屋全景", _view_figure.bind(""), UITheme.ACCENT))
+	for id in figures:
+		var figure := figures[id] as Node3D
+		var name_on_card := str(figure.get_meta("figure_display", id))
+		row.add_child(UITheme.button(name_on_card, _view_figure.bind(str(id)), UITheme.INK_SOFT))
+	row.add_child(UITheme.button("返回入口（Esc）", func(): exit_requested.emit(), UITheme.INK))
+
+func _view_figure(id: String) -> void:
+	if id.is_empty():
+		cam.global_transform = _group_camera
+		cam.fov = 66.0
+		return
+	var figure := figures.get(id) as Node3D
+	if figure == null:
+		return
+	var skull := figure.get_meta("figure_skeleton") as Skeleton3D
+	var head_index := skull.find_bone("head")
+	var target := (skull.to_global(skull.get_bone_global_pose(head_index).origin) if head_index >= 0 else figure.get_node("HeadPivot").global_position) as Vector3
+	target.y += 0.03
+	var toward_observer := _group_camera.origin - target
+	toward_observer.y = 0
+	var face := figure.global_basis.z.normalized()
+	face.y = 0
+	var direction := (toward_observer.normalized() + face * 0.6).normalized()
+	cam.global_position = target + direction * 1.10 + Vector3.UP * 0.06
+	cam.look_at(target, Vector3.UP)
+	cam.fov = 35.0
 
 func _load_data() -> void:
 	data = _load_json(GOUBA_JSON)
@@ -140,7 +219,10 @@ func _beat(i: int) -> Dictionary:
 	var bs := _beats()
 	if i < 0 or i >= bs.size():
 		return {}
-	return bs[i] as Dictionary
+	var beat := bs[i] as Dictionary
+	if not revealed and beat.has("before_student_judgment"):
+		beat = beat.merged(beat["before_student_judgment"], true)
+	return beat
 
 func _viewpoint(vid: String) -> Dictionary:
 	for v in data.get("viewpoints", []):
@@ -167,8 +249,51 @@ func _speaker_person(b: Dictionary) -> String:
 	var who: Array = b.get("who", [])
 	if who.is_empty():
 		return ""
-	var rec := _person_for_viewpoint(str(who[0]))
-	return str(rec.get("display", ""))
+	var names: Array[String] = []
+	for vid in who:
+		var rec := _person_for_viewpoint(str(vid))
+		var name := str(rec.get("display", ""))
+		if name == "":
+			name = str(_viewpoint(str(vid)).get("person", ""))
+		if name != "" and name not in names:
+			names.append(name)
+	return "、".join(names)
+
+## 与史料数据保持同一来源层级标记：不把后来回忆或党史转述显示成现场原话。
+func _material_badge(item: Dictionary, fallback_type: String = "B") -> String:
+	var layer := str(item.get("source_layer", ""))
+	var ref := str(item.get("ref", ""))
+	if layer == "":
+		if ref.find("教学改编") >= 0 or fallback_type == "C":
+			layer = "teaching_adaptation"
+		elif ref.find("GX-04") >= 0 or ref.find("GX-07") >= 0:
+			layer = "contemporary_record"
+		elif ref.find("GX-09") >= 0 or ref.find("GX-16") >= 0:
+			layer = "later_recollection"
+		else:
+			layer = "later_historical_summary"
+	match layer:
+		"contemporary_record":
+			return "当时材料引文"
+		"later_recollection":
+			return "后来回忆材料"
+		"teaching_adaptation":
+			return "教学改编·非史实原话"
+		_:
+			return "后世史料摘要"
+
+func _pre_reveal_ref_allowed(ref: String) -> bool:
+	# 只保留会议当时可用的记录/概述；后来回忆、三人团及战后结果在揭示后才出现。
+	for token in ["GX-01", "GX-03", "GX-04", "GX-07", "GX-10", "教学改编"]:
+		if ref.find(token) >= 0:
+			return true
+	return false
+
+func _line_unlocked(line: Dictionary) -> bool:
+	return revealed or _pre_reveal_ref_allowed(str(line.get("ref", "")))
+
+func _claim_unlocked(claim: Dictionary) -> bool:
+	return revealed or _pre_reveal_ref_allowed(str(claim.get("ref", "")))
 
 # ---------------------------------------------------------------- 房间与人物
 
@@ -195,40 +320,26 @@ func _build_room() -> void:
 	var fill := OmniLight3D.new()
 	fill.name = "RoomFill"
 	fill.light_color = Color(1.0, 0.90, 0.74)
-	fill.light_energy = 1.2
+	fill.light_energy = 0.28
 	fill.omni_range = 9.0
 	fill.position = Vector3(0, 2.5, 1.6)
 	fill.shadow_enabled = false
 	add_child(fill)
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.10, 0.115, 0.14)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.55, 0.50, 0.42)
-	e.ambient_light_energy = 0.45
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.0
-	e.ssao_enabled = true
-	e.ssao_intensity = 1.1
-	e.glow_enabled = true
-	e.glow_intensity = 0.18
-	env.environment = e
-	add_child(env)
+	# Environment belongs to the active camera, not a competing WorldEnvironment.
 	var key := SpotLight3D.new()
 	key.name = "SandboxKey"
 	key.light_color = Color(1.0, 0.94, 0.82)
-	key.light_energy = 2.8
+	key.light_energy = 0.65
 	key.spot_range = 4.0
 	key.spot_angle = 42.0
-	key.shadow_enabled = false
+	key.shadow_enabled = true
 	key.position = Vector3(0.2, 2.4, 0.2)
 	key.rotation_degrees = Vector3(-78, 8, 0)
 	add_child(key)
 	var table_light := OmniLight3D.new()
 	table_light.name = "SandboxLight"
 	table_light.light_color = Color(1.0, 0.96, 0.86)
-	table_light.light_energy = 1.4
+	table_light.light_energy = 0.18
 	table_light.omni_range = 2.2
 	table_light.shadow_enabled = false
 	table_light.position = Vector3(0, 1.18, HALL_CENTER_Z)
@@ -236,14 +347,14 @@ func _build_room() -> void:
 	var front_fill := OmniLight3D.new()
 	front_fill.name = "FrontFill"
 	front_fill.light_color = Color(1.0, 0.92, 0.80)
-	front_fill.light_energy = 1.0
+	front_fill.light_energy = 0.25
 	front_fill.omni_range = 4.2
 	front_fill.shadow_enabled = false
 	front_fill.position = Vector3(0.0, 1.25, 1.05)
 	add_child(front_fill)
 	var fill2 := OmniLight3D.new()
 	fill2.light_color = Color(0.85, 0.88, 1.0)
-	fill2.light_energy = 0.45
+	fill2.light_energy = 0.12
 	fill2.omni_range = 8.0
 	fill2.position = Vector3(0, 2.2, -3.2)
 	fill2.shadow_enabled = false
@@ -252,7 +363,7 @@ func _build_room() -> void:
 	speaker_light = OmniLight3D.new()
 	speaker_light.name = "SpeakerFocus"
 	speaker_light.light_color = Color(1.0, 0.88, 0.66)
-	speaker_light.light_energy = 1.35
+	speaker_light.light_energy = 0.18
 	speaker_light.omni_range = 1.8
 	speaker_light.shadow_enabled = false
 	speaker_light.visible = false
@@ -289,11 +400,19 @@ func _on_sandbox_location(lid: String, enter_obs: bool = true) -> void:
 	sandbox.focus_on(lid, span)
 	focus_lid = lid
 	location_focused.emit(lid)
-	LearningRecord.log_event("v12_sandbox_focus", {"location": lid, "source": "sandbox_click"})
+	if enter_obs:
+		LearningRecord.log_event("v12_sandbox_focus", {"location": lid, "source": "sandbox_click"})
 	# 沙盘点击与史料联动：面板 B 显示该地点的史料索引说明
 	_show_location_evidence(lid)
 	if enter_obs:
 		location_requested.emit(lid)
+
+func _observe_focus_location() -> void:
+	if focus_lid == "":
+		return
+	# 先在会议内聚焦并更新地点史料；兼容 experience_hub 的调用方仍收到原信号。
+	_on_sandbox_location(focus_lid, false)
+	location_requested.emit(focus_lid)
 
 func _show_location_evidence(lid: String) -> void:
 	var loc := {}
@@ -318,6 +437,7 @@ func _show_location_evidence(lid: String) -> void:
 		str(loc.get("source_class", "")), int(loc.get("uncertainty_m", 1000))]
 	ev_title.text = "地点 · " + str(loc.get("historical_name", lid))
 	ev_body.text = txt
+	_sync_desktop_evidence()
 
 func _snapshot_for(lid: String) -> String:
 	for s in snapshots_data.get("snapshots", []):
@@ -409,9 +529,10 @@ func _build_panels() -> void:
 	# A：左，人物与当前发言
 	panel_speaker = SpatialPanel.new()
 	panel_speaker.name = "PanelSpeaker"
-	panel_speaker.position = Vector3(-2.05, 1.42, -2.00)
+	# 两块信息板移到前廊两侧并缩窄；旧位置在相机与人物同一视线上，会盖住端位人物。
+	panel_speaker.position = Vector3(-2.35, 1.48, -0.10)
 	add_child(panel_speaker)
-	var va := _panel_root(panel_speaker, Vector2i(760, 540), Vector2(0.86, 0.62), "与会人物 ｜ 当前发言")
+	var va := _panel_root(panel_speaker, Vector2i(620, 440), Vector2(0.62, 0.46), "与会人物 ｜ 当前发言")
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 14)
 	va.add_child(top)
@@ -440,9 +561,9 @@ func _build_panels() -> void:
 	# B：右，史料/观点/地点
 	panel_evidence = SpatialPanel.new()
 	panel_evidence.name = "PanelEvidence"
-	panel_evidence.position = Vector3(2.05, 1.42, -2.00)
+	panel_evidence.position = Vector3(2.35, 1.48, -0.10)
 	add_child(panel_evidence)
-	var vb := _panel_root(panel_evidence, Vector2i(720, 520), Vector2(0.78, 0.58), "史料与观点")
+	var vb := _panel_root(panel_evidence, Vector2i(600, 420), Vector2(0.60, 0.44), "史料与观点")
 	ev_title = _label("史料依据", 24, C_GOLD, true)
 	vb.add_child(ev_title)
 	ev_buttons = HFlowContainer.new()
@@ -455,9 +576,9 @@ func _build_panels() -> void:
 	# C：桌前右侧，节拍与判断（V17 演示修正：整板进入 16:9 视野，按钮可点）
 	panel_control = SpatialPanel.new()
 	panel_control.name = "PanelControl"
-	panel_control.position = Vector3(1.36, 1.00, -0.42)
+	panel_control.position = Vector3(1.55, 0.88, -0.18)
 	add_child(panel_control)
-	var vc := _panel_root(panel_control, Vector2i(960, 420), Vector2(0.86, 0.36), "")
+	var vc := _panel_root(panel_control, Vector2i(860, 380), Vector2(0.72, 0.30), "")
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	vc.add_child(head)
@@ -468,8 +589,7 @@ func _build_panels() -> void:
 	head.add_child(spacer)
 	head.add_child(_btn("← 上一拍", 18, func() -> void: set_beat(current_beat - 1, true)))
 	head.add_child(_btn("下一拍 →", 18, func() -> void: set_beat(current_beat + 1, true)))
-	var obs_btn := _btn("展开局部地形", 18, func() -> void:
-		if focus_lid != "": location_requested.emit(focus_lid))
+	var obs_btn := _btn("展开局部地形", 18, _observe_focus_location)
 	head.add_child(obs_btn)
 	head.add_child(_btn("结束并导出", 18, func() -> void: export_requested.emit()))
 	# 桌边时间轴：7 个历史节点（锁定状态由总控下发）
@@ -528,6 +648,184 @@ func _build_panels() -> void:
 	_face_player(panel_speaker, Vector3(0.0, 1.5, 0.12))
 	_face_player(panel_evidence, Vector3(0.0, 1.5, 0.12))
 	_face_player(panel_control, Vector3(0.0, 1.5, 0.12))
+	_build_desktop_notes()
+
+func _build_desktop_notes() -> void:
+	desktop_layer = CanvasLayer.new()
+	desktop_layer.name = "MeetingNotesLayer"
+	desktop_layer.layer = 80
+	add_child(desktop_layer)
+	var host := Control.new()
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.theme = _theme()
+	desktop_layer.add_child(host)
+	desktop_toggle = _btn("会议手记 ｜ J 打开", 19, _toggle_desktop_notes)
+	desktop_toggle.position = Vector2(18, 18)
+	desktop_toggle.custom_minimum_size = Vector2(560, 44)
+	host.add_child(desktop_toggle)
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.04, 0.03, 0.025, 0.70)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	desktop_drawer = PanelContainer.new()
+	desktop_drawer.theme = _theme()
+	desktop_drawer.anchor_left = 0.025
+	desktop_drawer.anchor_top = 0.055
+	desktop_drawer.anchor_right = 0.975
+	desktop_drawer.anchor_bottom = 0.955
+	desktop_drawer.offset_left = 0
+	desktop_drawer.offset_top = 0
+	desktop_drawer.offset_right = 0
+	desktop_drawer.offset_bottom = 0
+	desktop_drawer.mouse_filter = Control.MOUSE_FILTER_STOP
+	host.add_child(backdrop)
+	host.add_child(desktop_drawer)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	desktop_drawer.add_child(margin)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 8)
+	margin.add_child(root)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	root.add_child(head)
+	head.add_child(_label("会议手记", 28, C_GOLD, false))
+	desktop_question = _label("当前问题：—", 19, C_INK, true)
+	desktop_question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(desktop_question)
+	head.add_child(_btn("收起（J / Esc）", 17, _close_desktop_notes))
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 14)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(columns)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 0.95
+	left.add_child(_label("与会人物", 21, C_GOLD, false))
+	desktop_person = _label("—", 25, C_INK, true)
+	left.add_child(desktop_person)
+	desktop_speaker = _rich(19)
+	desktop_speaker.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(desktop_speaker)
+	columns.add_child(left)
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_stretch_ratio = 1.15
+	mid.add_child(_label("史料与观点", 21, C_GOLD, false))
+	desktop_ev_title = _label("史料依据", 20, C_INK, true)
+	mid.add_child(desktop_ev_title)
+	desktop_ev_buttons = HFlowContainer.new()
+	desktop_ev_buttons.add_theme_constant_override("h_separation", 6)
+	desktop_ev_buttons.add_theme_constant_override("v_separation", 5)
+	mid.add_child(desktop_ev_buttons)
+	desktop_ev_body = _rich(17)
+	desktop_ev_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_child(desktop_ev_body)
+	columns.add_child(mid)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.10
+	right.add_child(_label("讨论与判断", 21, C_GOLD, false))
+	desktop_beat = _label("节拍 1 / 9", 19, C_INK, true)
+	right.add_child(desktop_beat)
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 5)
+	nav.add_child(_btn("← 上一拍", 16, func() -> void: set_beat(current_beat - 1, true)))
+	nav.add_child(_btn("下一拍 →", 16, func() -> void: set_beat(current_beat + 1, true)))
+	nav.add_child(_btn("观察沙盘", 16, _observe_focus_location))
+	right.add_child(nav)
+	desktop_node_row = HFlowContainer.new()
+	desktop_node_row.add_theme_constant_override("h_separation", 4)
+	desktop_node_row.add_theme_constant_override("v_separation", 3)
+	right.add_child(desktop_node_row)
+	var stance := HBoxContainer.new()
+	stance.add_theme_constant_override("separation", 5)
+	var stance_group := ButtonGroup.new()
+	for pair in [["支持进攻", "support"], ["反对进攻", "oppose"], ["信息不足", "insufficient"]]:
+		var sb := Button.new()
+		sb.text = str(pair[0])
+		sb.toggle_mode = true
+		sb.button_group = stance_group
+		sb.add_theme_font_size_override("font_size", 16)
+		sb.custom_minimum_size = Vector2(0, 34)
+		var skey := str(pair[1])
+		sb.pressed.connect(func() -> void: pending_stance = skey)
+		stance.add_child(sb)
+		desktop_stance_buttons[skey] = sb
+	right.add_child(stance)
+	var inputs := HBoxContainer.new()
+	inputs.add_theme_constant_override("separation", 6)
+	desktop_reason = LineEdit.new()
+	desktop_reason.placeholder_text = "判断理由（≥8字，可写 GX 编号）"
+	desktop_reason.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desktop_reason.add_theme_font_size_override("font_size", 17)
+	inputs.add_child(desktop_reason)
+	desktop_missing = LineEdit.new()
+	desktop_missing.placeholder_text = "还缺什么信息"
+	desktop_missing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desktop_missing.add_theme_font_size_override("font_size", 17)
+	inputs.add_child(desktop_missing)
+	right.add_child(inputs)
+	var actions_row := HBoxContainer.new()
+	actions_row.add_theme_constant_override("separation", 5)
+	actions_row.add_child(_btn("提交判断", 16, _submit_judgment))
+	desktop_reveal_btn = _btn("主动揭示 3/11 之后", 16, _reveal)
+	actions_row.add_child(desktop_reveal_btn)
+	actions_row.add_child(_btn("结束并返室", 16, func() -> void: exit_requested.emit()))
+	right.add_child(actions_row)
+	desktop_status = _label("先读史料，再选择立场。", 16, C_MUTED, true)
+	right.add_child(desktop_status)
+	columns.add_child(right)
+	# 两套输入框只共享文本，不复制判断逻辑；桌面输入也能直接调用原提交函数。
+	ct_reason.text_changed.connect(func(v: String) -> void:
+		if desktop_reason != null and desktop_reason.text != v: desktop_reason.text = v)
+	ct_missing.text_changed.connect(func(v: String) -> void:
+		if desktop_missing != null and desktop_missing.text != v: desktop_missing.text = v)
+	desktop_reason.text_changed.connect(func(v: String) -> void:
+		if ct_reason != null and ct_reason.text != v: ct_reason.text = v)
+	desktop_missing.text_changed.connect(func(v: String) -> void:
+		if ct_missing != null and ct_missing.text != v: ct_missing.text = v)
+	backdrop.visible = false
+	desktop_drawer.visible = false
+	desktop_layer.visible = not _is_xr_view()
+
+func _toggle_desktop_notes() -> void:
+	if desktop_drawer == null:
+		return
+	_set_desktop_notes_visible(not desktop_drawer.visible)
+
+func _close_desktop_notes() -> void:
+	_set_desktop_notes_visible(false)
+
+func _set_desktop_notes_visible(open: bool) -> void:
+	if desktop_drawer == null:
+		return
+	desktop_drawer.visible = open
+	var host := desktop_drawer.get_parent()
+	if host != null and host.get_child_count() > 0:
+		var backdrop := host.get_child(1) as ColorRect
+		if backdrop != null:
+			backdrop.visible = open
+	if desktop_toggle != null:
+		desktop_toggle.text = "关闭会议手记 ｜ J" if open else "会议手记 ｜ J 打开"
+	if open:
+		_sync_desktop_notes()
+
+func _sync_desktop_notes() -> void:
+	if desktop_question != null and not _beats().is_empty():
+		var b := _beat(current_beat)
+		desktop_question.text = "当前问题：%s" % str(b.get("question", ""))
+		if desktop_toggle != null and not desktop_drawer.visible:
+			desktop_toggle.text = "会议手记 ｜ J 打开 · " + _ellipsis(str(b.get("question", "")), 30)
+	if desktop_beat != null:
+		desktop_beat.text = ct_beat.text if ct_beat != null else "节拍 %d / %d" % [current_beat + 1, _beats().size()]
+	if desktop_status != null and ct_status != null:
+		desktop_status.text = ct_status.text
+	if desktop_reveal_btn != null and ct_reveal_btn != null:
+		desktop_reveal_btn.visible = ct_reveal_btn.visible
 
 
 func _face_player(p: Node3D, target: Vector3) -> void:
@@ -544,22 +842,37 @@ func _face_player(p: Node3D, target: Vector3) -> void:
 ## 桌面（非 XR）把会议控制板固定在相机前：整板可见、不透视压缩、可直接点选。
 ## XR 保持世界锁定面板（转头可看），不改动其位置。
 func _attach_control_panel_to_camera() -> void:
-	if XRServer.primary_interface != null or cam == null:
+	if cam == null:
 		return
-	panel_control.reparent(cam, false)
-	panel_control.transform = Transform3D(Basis().scaled(Vector3(1.20, 1.20, 1.20)), Vector3(0.70, -0.46, -0.95))
-	panel_control.rotation = Vector3.ZERO
+	if not _is_xr_view():
+		# 桌面有可读的“会议手记”，隐藏会内 3D 操作板，避免右下角残留裁切。
+		panel_control.visible = false
+		return
+	panel_control.visible = true
 
 # ---------------------------------------------------------------- 相机
 
 func _build_camera() -> void:
 	cam = Camera3D.new()
 	cam.name = "PreviewCamera"
-	cam.fov = 88.0
-	cam.position = Vector3(0.0, 1.80, 0.02)
+	cam.fov = 66.0
+	cam.position = Vector3(0.0, 1.65, 1.75)
+	cam.environment = ImmersiveSite.viewing_environment()
 	add_child(cam)
-	cam.look_at(Vector3(0.0, 0.95, -1.35), Vector3.UP)
-	cam.make_current()
+	cam.basis = Basis.looking_at(Vector3(0.0, 1.06, -1.55) - cam.position, Vector3.UP)
+	# 真 XR 由 Study/XRRig 的 XRCamera3D 跟踪；PreviewCamera 只服务桌面回退。
+	if not _is_xr_view():
+		cam.make_current()
+
+func _is_xr_view() -> bool:
+	return get_viewport() != null and get_viewport().use_xr
+
+func set_xr_mode(active: bool) -> void:
+	# 研究室在会议期间保留 XROrigin3D/双手；这里只关闭会内的桌面抢镜相机。
+	if cam == null:
+		return
+	cam.current = not active and not _is_xr_view()
+	cam.visible = not active
 
 # ---------------------------------------------------------------- Beat 状态
 
@@ -570,8 +883,12 @@ func set_beat(i: int, log_view: bool) -> void:
 	var bs := _beats()
 	if i < 0 or i >= bs.size():
 		return
+	# B6-B9 是判断后的“当时之后/后来确认”材料；未完成 B5 判断并主动揭示前，
+	# 无论是下一拍按钮、键盘还是外部直接调用，都不能跳过门禁。
+	if not revealed and i >= 5:
+		i = 4
 	current_beat = i
-	var b := bs[i] as Dictionary
+	var b := _beat(i)
 	if sandbox != null:
 		var bid0 := str(b.get("id", ""))
 		var t0: float = float(BEAT_TIME.get(bid0, 10.0))
@@ -595,8 +912,20 @@ func set_beat(i: int, log_view: bool) -> void:
 	if ct_clear_btn != null:
 		ct_clear_btn.visible = not is_j
 	if not is_j:
-		ct_status.text = "本拍为阅读/观察；B5、B9 可提交判断。"
+		ct_status.text = "先读左右两方材料，进入表决阶段后可提交判断。"
+	elif not revealed and judgments.is_empty():
+		ct_status.text = "选立场并写下理由，提交后可主动揭示。"
+
+	if desktop_reason != null:
+		desktop_reason.editable = is_j
+	if desktop_missing != null:
+		desktop_missing.editable = is_j
+	for k in desktop_stance_buttons:
+		(desktop_stance_buttons[k] as Button).disabled = not is_j
+	if desktop_node_row != null:
+		desktop_node_row.visible = not is_j
 	_log_view(b)
+	_sync_desktop_notes()
 
 func _log_view(b: Dictionary) -> void:
 	LearningRecord.log_event("gouba_beat_viewed", {
@@ -611,7 +940,7 @@ func _update_speaker(b: Dictionary) -> void:
 	if not who.is_empty():
 		var rec := _person_for_viewpoint(str(who[0]))
 		pid = str(rec.get("person_id", ""))
-		display = str(rec.get("display", "—"))
+		display = _speaker_person(b)
 		var vp := _viewpoint(str(who[0]))
 		stance = "%s ｜ %s" % [str(vp.get("stance", "")), str(vp.get("identity", ""))]
 	sp_name.text = display
@@ -621,15 +950,25 @@ func _update_speaker(b: Dictionary) -> void:
 	var line := ""
 	for ln in b.get("lines", []):
 		var l := ln as Dictionary
-		if str(l.get("person", "")) != "" and str(l.get("person", "")) != "教学改编（非史实原话）":
+		if _line_unlocked(l) and str(l.get("person", "")) != "" and str(l.get("person", "")) != "教学改编（非史实原话）":
 			line = str(l.get("text", ""))
 			break
 	if line == "" and not (b.get("lines", []) as Array).is_empty():
-		line = str(((b.get("lines", []) as Array)[0] as Dictionary).get("text", ""))
+		for ln in b.get("lines", []):
+			var l := ln as Dictionary
+			if _line_unlocked(l):
+				line = str(l.get("text", ""))
+				break
+	if line == "":
+		line = str(b.get("student_instruction", "当前时点无可核实逐字发言，可查看观点卡与史料出处。"))
 	var txt := "[b]%s[/b]\n" % str(b.get("title", ""))
 	txt += "[color=#6b563f]%s[/color]\n\n" % str(b.get("question", ""))
 	txt += "[font_size=18]%s[/font_size]" % _ellipsis(line, 110)
 	sp_text.text = txt
+	if desktop_person != null:
+		desktop_person.text = display
+	if desktop_speaker != null:
+		desktop_speaker.text = txt
 	# 地名 chips：从本拍文本抽取
 	for c in sp_chips.get_children():
 		c.queue_free()
@@ -643,6 +982,7 @@ func _update_speaker(b: Dictionary) -> void:
 			btn.custom_minimum_size = Vector2(0, 30)
 			sp_chips.add_child(btn)
 	_update_speaker_focus(pid)
+	_sync_desktop_notes()
 
 func _update_speaker_focus(pid: String) -> void:
 	var alive := false
@@ -690,23 +1030,35 @@ func _ellipsis(s: String, n: int) -> String:
 func _update_evidence(b: Dictionary) -> void:
 	for c in ev_buttons.get_children():
 		c.queue_free()
+	if desktop_ev_buttons != null:
+		for c in desktop_ev_buttons.get_children():
+			c.queue_free()
 	ev_title.text = "史料依据（%d）" % (b.get("evidence", []) as Array).size()
+	if desktop_ev_title != null:
+		desktop_ev_title.text = ev_title.text
 	var vp := _viewpoint(str((b.get("who", []) as Array)[0])) if not (b.get("who", []) as Array).is_empty() else {}
 	if not vp.is_empty():
-		var vb := _btn("观点卡：" + str(vp.get("person", "")), 17, func() -> void: _show_viewpoint(str(vp.get("id", ""))))
-		ev_buttons.add_child(vb)
+		var vp_cb: Callable = func() -> void: _show_viewpoint(str(vp.get("id", "")))
+		ev_buttons.add_child(_btn("观点卡：" + str(vp.get("person", "")), 17, vp_cb))
+		if desktop_ev_buttons != null:
+			desktop_ev_buttons.add_child(_btn("观点卡：" + str(vp.get("person", "")), 17, vp_cb))
 	for e in b.get("evidence", []):
 		var ev := _evidence(str(e))
 		if ev.is_empty():
 			continue
 		var gx := str(ev.get("gx", e))
-		var eb := _btn(gx + " 原文", 17, func() -> void: _show_evidence(gx))
-		ev_buttons.add_child(eb)
+		if not _evidence_unlocked(gx):
+			continue
+		var ev_cb: Callable = func() -> void: _show_evidence(gx)
+		ev_buttons.add_child(_btn(gx + " 史料卡", 17, ev_cb))
+		if desktop_ev_buttons != null:
+			desktop_ev_buttons.add_child(_btn(gx + " 史料卡", 17, ev_cb))
 	ev_body.text = "[color=#5c4a38]点击上方编号查看史料原文或人物观点；点击对话中的地点（左侧面板◇按钮）或桌上地点标记，沙盘会聚焦到该地。[/color]
 
 [color=#8c2f24]■[/color] 红军行动　[color=#2f4d8c]■[/color] 国民党军　[color=#b8641e]┄[/color] 史料示意路线　[color=#2f8fb0]┄[/color] 学生推演（非史实）　[color=#8c6a1e]✚[/color] 交战地点
 
 [color=#6b563f]%s[/color]" % (sandbox.scale_note() if sandbox != null else "")
+	_sync_desktop_evidence()
 
 func _on_meta(url: Variant) -> void:
 	var u := str(url)
@@ -716,16 +1068,24 @@ func _on_meta(url: Variant) -> void:
 		_show_viewpoint(u.substr(3))
 
 func _show_evidence(gx: String) -> void:
+	if not _evidence_unlocked(gx):
+		ev_title.text = "史料卡尚未解锁"
+		ev_body.text = "先完成 B5 判断，再主动揭示 3/11 之后的材料。"
+		_sync_desktop_evidence()
+		return
 	var ev := _evidence(gx)
 	if ev.is_empty():
 		ev_title.text = gx + " 出处注记"
 		ev_body.text = "本模块只展开 6 条原文（GX-01/04/07/08/09/13）；该编号仅作出处注记，不伪造原文。"
+		_sync_desktop_evidence()
 		return
 	viewed_evidence[gx] = true
 	LearningRecord.log_event("gouba_source_viewed", {"gx": gx, "beat": str(_beat(current_beat).get("id", "")), "origin": "v12_vr_meeting"})
 	ev_title.text = "%s ｜ %s" % [str(ev.get("label", "")), gx]
-	ev_body.text = "%s\n\n[color=#6b563f]出处：%s\n%s[/color]\n\n[color=#5c4a38]类型：%s（A=直接引语/转述，B=史料概述，C=教学改编）[/color]" % [
-		str(ev.get("text", "")), str(ev.get("ref", "")), str(ev.get("url", "")), str(ev.get("grade", ""))]
+	ev_body.text = "%s\n\n[color=#6b563f]出处：%s\n%s[/color]\n\n[color=#5c4a38]材料层级：%s ｜ 证据等级：%s[/color]" % [
+		str(ev.get("text", "")), str(ev.get("ref", "")), str(ev.get("url", "")),
+		_material_badge(ev), str(ev.get("grade", ""))]
+	_sync_desktop_evidence()
 
 func _show_viewpoint(vid: String) -> void:
 	var vp := _viewpoint(vid)
@@ -733,12 +1093,42 @@ func _show_viewpoint(vid: String) -> void:
 		return
 	viewed_viewpoints[vid] = true
 	LearningRecord.log_event("gouba_viewpoint_viewed", {"viewpoint": vid, "beat": str(_beat(current_beat).get("id", "")), "source": "v12_vr_meeting"})
-	var t := "[b]%s[/b] ｜ %s\n\n%s\n\n" % [str(vp.get("person", "")), str(vp.get("stance", "")), str(vp.get("summary", ""))]
+	var t := "[b]%s[/b] ｜ %s\n\n" % [str(vp.get("person", "")), str(vp.get("stance", ""))]
+	if revealed:
+		t += "%s\n\n" % str(vp.get("summary", ""))
+	else:
+		t += "[color=#6b563f]当时可用材料概述（非现场逐字记录）：[/color]\n\n"
 	for c in vp.get("claims", []):
 		var cl := c as Dictionary
-		t += "· %s [color=#6b563f]（%s，%s）[/color]\n" % [str(cl.get("text", "")), str(cl.get("type", "")), str(cl.get("ref", ""))]
+		if not _claim_unlocked(cl):
+			continue
+		t += "· [%s] %s [color=#6b563f]（%s）[/color]\n" % [
+			_material_badge(cl, str(cl.get("type", "B"))), str(cl.get("text", "")), str(cl.get("ref", ""))]
+	if not revealed:
+		t += "\n[color=#8c2f24]后来回忆与 3/11 之后结果待主动揭示。[/color]"
 	ev_title.text = "观点卡 · " + str(vp.get("person", ""))
 	ev_body.text = t
+	_sync_desktop_evidence()
+
+func _sync_desktop_evidence() -> void:
+	if desktop_ev_title != null and ev_title != null:
+		desktop_ev_title.text = ev_title.text
+	if desktop_ev_body != null and ev_body != null:
+		desktop_ev_body.text = ev_body.text
+
+func _evidence_unlocked(gx: String) -> bool:
+	if revealed:
+		return true
+	var first_idx := -1
+	for idx in _beats().size():
+		var row := _beats()[idx] as Dictionary
+		for item in row.get("evidence", []):
+			if str(item) == gx:
+				first_idx = idx
+				break
+		if first_idx >= 0:
+			break
+	return first_idx < 0 or first_idx < 5
 
 func _focus_sandbox_for_beat(b: Dictionary) -> void:
 	var bid := str(b.get("id", ""))
@@ -759,11 +1149,16 @@ func _focus_sandbox_for_beat(b: Dictionary) -> void:
 func configure_nodes(list: Array, revealed_state: bool) -> void:
 	_node_list = list
 	_nodes_revealed = revealed_state
+	revealed = revealed_state
 	if node_row == null:
 		return
 	for c in node_row.get_children():
 		c.queue_free()
 	node_buttons.clear()
+	if desktop_node_row != null:
+		for c in desktop_node_row.get_children():
+			c.queue_free()
+	desktop_node_buttons.clear()
 	for n in list:
 		var node := n as Dictionary
 		var nid := str(node.get("id", ""))
@@ -778,12 +1173,24 @@ func configure_nodes(list: Array, revealed_state: bool) -> void:
 		b.pressed.connect(func() -> void: node_requested.emit(nid))
 		node_row.add_child(b)
 		node_buttons[nid] = b
+		if desktop_node_row != null:
+			var db := Button.new()
+			db.text = b.text
+			db.disabled = locked
+			db.add_theme_font_size_override("font_size", 15)
+			db.custom_minimum_size = Vector2(0, 28)
+			db.tooltip_text = b.tooltip_text
+			db.pressed.connect(func() -> void: node_requested.emit(nid))
+			desktop_node_row.add_child(db)
+			desktop_node_buttons[nid] = db
 	if ct_status != null and ct_status.text == "":
 		ct_status.text = "桌边沙盘：点地点看局部地形；节点 4 为本次会议，其余按时间门禁解锁。"
 
 func set_status(text: String) -> void:
 	if ct_status != null:
 		ct_status.text = text
+	if desktop_status != null:
+		desktop_status.text = text
 
 func _short(s: String, n: int) -> String:
 	return s if s.length() <= n else s.substr(0, n - 1) + "…"
@@ -804,18 +1211,24 @@ func _clear_plan() -> void:
 		LearningRecord.log_event("v12_plan_cleared", {"beat": str(_beat(current_beat).get("id", ""))})
 
 func _submit_judgment() -> void:
-	var reason := ct_reason.text.strip_edges()
-	if pending_stance == "":
-		ct_status.text = "请先选择立场（支持进攻 / 反对进攻 / 信息不足）。"
-		return
-	if reason.length() < 8:
-		ct_status.text = "理由太短：至少 8 个字，或写一条 GX 编号。"
-		return
 	var b := _beat(current_beat)
 	var bid := str(b.get("id", ""))
+	if bid != "B5" and bid != "B9":
+		set_status("请在表决或复盘阶段提交判断。")
+		return
+	var using_notebook := desktop_drawer != null and desktop_drawer.is_visible_in_tree()
+	var reason_field := desktop_reason if using_notebook else ct_reason
+	var missing_field := desktop_missing if using_notebook else ct_missing
+	var reason := reason_field.text.strip_edges()
+	if pending_stance == "":
+		set_status("请先选择一项立场。")
+		return
+	if reason.length() < 8:
+		set_status("请用至少 8 个字写下理由。")
+		return
 	var rec := {
 		"beat_id": bid, "beat_order": current_beat + 1, "stance": pending_stance,
-		"text": reason, "missing": ct_missing.text.strip_edges(),
+		"text": reason, "missing": missing_field.text.strip_edges(),
 		"time_label": str(b.get("time_label", "")),
 	}
 	judgments.append(rec)
@@ -824,24 +1237,57 @@ func _submit_judgment() -> void:
 		"beat": bid, "source": "v12_vr_meeting"})
 	ct_status.text = "已记录判断（%s）。可点“揭示 3/11 之后”查看后续。" % str(rec["stance"])
 	ct_reveal_btn.visible = true
+	if desktop_reveal_btn != null:
+		desktop_reveal_btn.visible = true
+	if desktop_status != null:
+		desktop_status.text = ct_status.text
 	judgment_submitted.emit(rec)
 
 func _reveal() -> void:
+	if revealed:
+		return
+	if judgments.is_empty():
+		ct_status.text = "请先在 B5 提交立场与理由，再主动揭示 3/11 之后。"
+		if desktop_status != null:
+			desktop_status.text = ct_status.text
+		return
 	revealed = true
+	for nid in node_buttons:
+		(node_buttons[nid] as Button).disabled = false
+	for nid in desktop_node_buttons:
+		(desktop_node_buttons[nid] as Button).disabled = false
 	if sandbox != null:
 		sandbox.set_time(16.0)
 	LearningRecord.log_event("gouba_reveal", {"beat": str(_beat(current_beat).get("id", "")), "source": "v12_vr_meeting"})
 	ct_status.text = "已揭示：3/11 凌晨指令取消进攻；3/15 鲁班场战斗未克；3/16 三渡赤水。"
+	if desktop_status != null:
+		desktop_status.text = ct_status.text
 	reveal_requested.emit()
 	set_beat(8, true)
 
 # ---------------------------------------------------------------- 输入（桌面 + XR）
 
 func _unhandled_input(event: InputEvent) -> void:
+	if visit_only:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			exit_requested.emit()
+			get_viewport().set_input_as_handled()
+		return
+	if not is_visible_in_tree():
+		return
 	if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
 		var kc := (event as InputEventKey).keycode
 		if kc == KEY_ESCAPE:
+			if desktop_drawer != null and desktop_drawer.visible:
+				_close_desktop_notes()
+				get_viewport().set_input_as_handled()
+				return
 			exit_requested.emit()
+			return
+		if kc == KEY_J:
+			if not _is_xr_view():
+				_toggle_desktop_notes()
+			get_viewport().set_input_as_handled()
 			return
 		# 键盘操作（桌面无障碍/演示）：左右切拍、F2/F3/F1 选立场、F4 写理由、F5 提交
 		if kc == KEY_RIGHT:
@@ -890,7 +1336,7 @@ func _mouse_ray(at: Vector2 = Vector2(-1, -1)) -> Dictionary:
 	var dir := cam.project_ray_normal(mp)
 	return _ray_pick(from, dir)
 
-func _ray_pick(from: Vector3, dir: Vector3) -> Dictionary:
+func _ray_pick(from: Vector3, dir: Vector3, allow_sandbox := true) -> Dictionary:
 	var best: Dictionary = {}
 	var panels := [panel_speaker, panel_evidence, panel_control]
 	for p in panels:
@@ -906,7 +1352,7 @@ func _ray_pick(from: Vector3, dir: Vector3) -> Dictionary:
 		return best
 	# 沙盘：射线与桌面 y=TABLE_TOP 平面求交，再选最近地点标记
 	var y := TABLE_TOP + 0.01
-	if absf(dir.y) > 0.0001:
+	if allow_sandbox and absf(dir.y) > 0.0001:
 		var t := (y - from.y) / dir.y
 		if t > 0.0:
 			var hit := from + dir * t
@@ -927,7 +1373,7 @@ func _ray_pick(from: Vector3, dir: Vector3) -> Dictionary:
 
 ## XR 入口：XRBootstrap 调用（右手射线世界坐标）
 func xr_pointer_select(from: Vector3, dir: Vector3) -> void:
-	var h := _ray_pick(from, dir)
+	var h := _ray_pick(from, dir, true)
 	if h.is_empty():
 		return
 	if h.get("panel", null) != null:
@@ -935,7 +1381,8 @@ func xr_pointer_select(from: Vector3, dir: Vector3) -> void:
 		_last_panel.press_at(h["point"] as Vector3)
 
 func xr_pointer_hover(from: Vector3, dir: Vector3) -> void:
-	var h := _ray_pick(from, dir)
+	# hover 只驱动面板视觉态；不能走沙盘 press_at/add_plan_point，避免悬停写入学习记录。
+	var h := _ray_pick(from, dir, false)
 	if not h.is_empty() and h.get("panel", null) != null:
 		(h["panel"] as SpatialPanel).hover_at(h["point"] as Vector3)
 

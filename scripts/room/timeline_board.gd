@@ -5,6 +5,8 @@ extends WallBoard
 ## 依据 HistoryData.events 绘制四段事件；明确区分“部署（计划）”与“实施（执行）”，
 ## 并按基线要求把南渡乌江标为后续事件（本关不展开）。
 
+var study_guide := false
+
 func _init() -> void:
 	name = "TimelineBoard"
 
@@ -23,6 +25,15 @@ func render_content(root: Control) -> void:
 	var x := 24.0
 	var width := w - 48.0
 	var y := 16.0
+	if study_guide:
+		var ink := Color(0.24, 0.21, 0.16)
+		var accent := Color(0.47, 0.21, 0.13)
+		y = add_line(root, "历史地理研究室", x, y, width, 36, ink)
+		y = add_line(root, "读图笔记", x, y + 8.0, width, 26, accent)
+		y = add_line(root, "看河流与渡口，沿指北针对照两岸。", x, y + 14.0, width, 21, ink)
+		y = add_line(root, "看等高线与山脊，比较纸图和立体地形。", x, y + 10.0, width, 21, ink)
+		add_line(root, "对照材料形成的时间，再写下自己的解释。", x, y + 10.0, width, 21, ink)
+		return
 	y = add_line(root, "时间轴 · 1935年3月（据历史内容基线）", x, y, width, 26, Color(0.28, 0.16, 0.10))
 	y += 6
 

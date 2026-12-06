@@ -27,6 +27,13 @@ func setup_spawn(t: Transform3D) -> void:
 
 ## 课程引导：把视线缓慢转向正在发生变化的桌面（桌 A / 桌 B）。
 ## 只在视线偏离较大时介入；玩家仍可用鼠标随时接管。
+var _focus_tween: Tween
+
+func _cancel_focus() -> void:
+	if _focus_tween != null:
+		_focus_tween.kill()
+		_focus_tween = null
+
 func aim_at(target: Vector3, duration := 0.9) -> void:
 	var d := target - camera.global_position
 	if d.length() < 0.01:
@@ -38,15 +45,17 @@ func aim_at(target: Vector3, duration := 0.9) -> void:
 		return
 	var y0 := rotation.y
 	var p0 := _pitch
-	var tw := create_tween()
-	tw.tween_method(func(t: float) -> void:
+	_cancel_focus()
+	_focus_tween = create_tween()
+	_focus_tween.tween_method(func(t: float) -> void:
 		rotation.y = y0 + dyaw * t
 		_pitch = lerpf(p0, want_pitch, t)
 		camera.rotation.x = _pitch, 0.0, 1.0, duration)
 
 ## 课程引导：移动到桌边并看向沙盘，让展开后的地形成为画面中心。
 func focus_at(target_pos: Vector3, look_target: Vector3, duration := 1.1) -> void:
-	var d := look_target - target_pos
+	var eye := target_pos + Vector3.UP * camera.position.y
+	var d := look_target - eye
 	if d.length() < 0.01:
 		return
 	var want_yaw := atan2(-d.x, -d.z)
@@ -55,8 +64,9 @@ func focus_at(target_pos: Vector3, look_target: Vector3, duration := 1.1) -> voi
 	var p0 := _pitch
 	var b0 := position
 	var dyaw := wrapf(want_yaw - y0, -PI, PI)
-	var tw := create_tween()
-	tw.tween_method(func(t: float) -> void:
+	_cancel_focus()
+	_focus_tween = create_tween()
+	_focus_tween.tween_method(func(t: float) -> void:
 		position = b0.lerp(target_pos, t)
 		rotation.y = y0 + dyaw * t
 		_pitch = lerpf(p0, want_pitch, t)
@@ -66,6 +76,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		_cancel_focus()
 		rotation.y -= event.relative.x * mouse_sensitivity
 		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, deg_to_rad(-78), deg_to_rad(78))
 		camera.rotation.x = _pitch

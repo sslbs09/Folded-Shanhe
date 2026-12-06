@@ -1,69 +1,53 @@
-﻿# V12 Windows 导出脚本（桌面包 + XR 包）
-# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File tools\export_windows.ps1
-# 说明：
-#   - export_presets.cfg 与 builds/ 均在 .gitignore，不进入仓库。
-#   - 两个包使用同一工程，仅主场景不同：完整体验 / XR 入口。
-#   - 需要已安装与引擎同版本的导出模板（4.7.2.stable）。
-
-$ErrorActionPreference = "Stop"
-$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$godot = "E:\ZCODE\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
-$out = Join-Path $root "builds"
-New-Item -ItemType Directory -Force -Path $out | Out-Null
-
-$preset = @"
-[preset.0]
-
-name="Windows Desktop"
-platform="Windows Desktop"
-runnable=true
-advanced_options=false
-dedicated_server=false
-custom_features=""
-export_filter="all_resources"
-include_filter="*.png"
-exclude_filter=""
-export_path=""
-encryption_include_filters=""
-encryption_exclude_filters=""
-seed=0
-encrypt_pck=false
-encrypt_directory=false
-
-[preset.0.options]
-
-custom_template/debug=""
-custom_template/release=""
-debug/export_console_wrapper=1
-binary_format/embed_pck=true
-texture_format/s3tc_bptc=true
-texture_format/etc2_astc=false
-binary_format/architecture="x86_64"
-codesign/enable=false
-application/modify_resources=false
-"@
-$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-[System.IO.File]::WriteAllText((Join-Path $root "export_presets.cfg"), $preset, $utf8NoBom)
-
-$projectFile = Join-Path $root "project.godot"
-$backup = Get-Content $projectFile -Raw -Encoding UTF8
-
-function Export-Scene($scene, $dir, $name) {
-    $content = $backup -replace 'run/main_scene="[^"]+"', ('run/main_scene="' + $scene + '"')
-    Set-Content -Path $projectFile -Value $content -Encoding UTF8 -NoNewline
-    New-Item -ItemType Directory -Force -Path (Join-Path $out $dir) | Out-Null
-    $target = Join-Path $out "$dir\$name.exe"
-    & $godot --headless --path $root --export-release "Windows Desktop" $target
-    if ($LASTEXITCODE -ne 0) { throw "导出失败：$name (exit $LASTEXITCODE)" }
-    Write-Host "导出完成：$target"
+[CmdletBinding()]
+param(
+    [string]$OutputDirectory,
+    [string]$Godot = 'E:\ZCODE\tools\godot\Godot_v4.7.2-stable_win64_console.exe',
+    [string]$Node = (Get-Command node -ErrorAction Stop).Source,
+    [string]$NodeLicense
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $root 'builds\SpatialAtlas' }
+$out = [IO.Path]::GetFullPath($OutputDirectory)
+$licenseDir = Join-Path $out 'Notices'
+$teacher = Join-Path $out 'Teacher'
+foreach ($path in @('Windows','XR','Notices','Teacher\tools\teacher','Teacher\runtime','Teacher\data\prototype','Teacher\data\experience','Teacher\data\history','Teacher\data\terrain_real\hillshade')) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $out $path) | Out-Null
 }
-
-try {
-    Export-Scene "res://scenes/experience/research_room.tscn" "LongMarchV12" "LongMarchV12"
-    Export-Scene "res://scenes/xr/research_room_xr.tscn" "LongMarchV12_XR" "LongMarchXR"
+function Invoke-Engine([string[]]$Options) {
+    & $Godot @Options
+    if ($LASTEXITCODE -ne 0) { throw "Godot failed (exit $LASTEXITCODE)." }
 }
-finally {
-    Set-Content -Path $projectFile -Value $backup -Encoding UTF8 -NoNewline
+Invoke-Engine @('--headless','--path',$root,'--import')
+Invoke-Engine @('--headless','--path',$root,'--export-release','Student Desktop',(Join-Path $out 'Windows\Shanhe.exe'))
+Invoke-Engine @('--headless','--path',$root,'--export-release','Student OpenXR',(Join-Path $out 'XR\ShanheXR.exe'))
+# The web server resolves these files relative to its own location.
+$webFiles = @(
+    'tools/teacher/server.js','tools/teacher/index.html',
+    'data/prototype/locations_v09.json','data/prototype/ops_v09.json','data/prototype/battle_map_v08.json','data/prototype/campaign_routes_1935.json',
+    'data/experience/timeline_nodes.json','data/experience/map_view.json','data/history/sources.json',
+    'data/terrain_real/chishui_river_layer.json','data/terrain_real/hillshade/manifest.json',
+    'data/terrain_real/hillshade/global_relief.jpg','data/terrain_real/hillshade/zg_relief.jpg'
+)
+foreach ($file in $webFiles) {
+    Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $teacher $file)
 }
-
-Write-Host "完成：$out"
+Copy-Item -LiteralPath $Node -Destination (Join-Path $teacher 'runtime\node.exe')
+$nodeVersion = (& $Node --version).Trim()
+$licenseOut = Join-Path $licenseDir "Node-$nodeVersion-LICENSE.txt"
+if ($NodeLicense) { Copy-Item -LiteralPath $NodeLicense -Destination $licenseOut }
+else { Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/$nodeVersion/LICENSE" -OutFile $licenseOut }
+$utf = [Text.UTF8Encoding]::new($false)
+$teacherLaunch = @('@echo off','cd /d "%~dp0"','start "" /min "%~dp0runtime\node.exe" "%~dp0tools\teacher\server.js"','timeout /t 2 /nobreak >nul','start "" "http://127.0.0.1:8765/"') -join "`r`n"
+[IO.File]::WriteAllText((Join-Path $teacher 'Start-Teacher.cmd'),$teacherLaunch + "`r`n",[Text.Encoding]::ASCII)
+foreach ($file in @('assets/fonts/NotoSerifSC-OFL.txt','assets/fonts/SourceHanSans-OFL.txt','assets/figures/source/LICENSE-MAKEHUMAN-CC0.md')) {
+    Copy-Item -LiteralPath (Join-Path $root $file) -Destination $licenseDir
+}
+Copy-Item -LiteralPath (Join-Path $root 'assets/figures/README.md') -Destination (Join-Path $licenseDir 'Figures.md')
+Copy-Item -LiteralPath (Join-Path $root 'data/prototype/campaign_routes_1935.json') -Destination (Join-Path $licenseDir 'Campaign-sources.json')
+foreach ($file in @('docs/GeoAudit-01_地理审查报告.md','docs/苟坝会议人物肖像与授权档案.md')) {
+    Copy-Item -LiteralPath (Join-Path $root $file) -Destination $licenseDir
+}
+Copy-Item -LiteralPath (Join-Path $root 'docs/Spatial-Atlas.md') -Destination (Join-Path $out '使用说明.md')
+Invoke-Engine @('--headless','--path',$PSScriptRoot,'--script',(Join-Path $PSScriptRoot 'export_engine_notices.gd'),'--',(Join-Path $licenseDir 'Godot.txt'))
+Write-Output $out

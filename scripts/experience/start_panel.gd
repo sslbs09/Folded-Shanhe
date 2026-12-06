@@ -7,6 +7,8 @@ extends CanvasLayer
 ## 选择后才进入研究室并打开课程主线。
 
 signal started(resumed: bool)
+signal atlas_requested
+signal visit_requested
 
 var _root: Control
 var _continue_btn: Button
@@ -59,7 +61,7 @@ func _build() -> void:
 	var t := UITheme.title_label("折叠的山河", 46, UITheme.INK)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var sub := UITheme.body_label("让学生从观看历史，转向判断历史", 20, UITheme.ACCENT)
+	var sub := UITheme.body_label("中央红军长征 · 四渡赤水", 20, UITheme.ACCENT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var line := HSeparator.new()
@@ -76,7 +78,7 @@ func _build() -> void:
 	var steps := [
 		["1", "在桌 A 读图", "走到桌 A 的“阶段任务卡”，按 E（或 K）读本阶段史料与问题。"],
 		["2", "在桌 B 展开山河", "按 M 把二维纸图展开为三维地形；走近桌 B，点击指定地点观察河谷与道路。"],
-		["3", "走进历史现场", "在苟坝会议听完人物观点与史料，按 B5 提交判断；回研究室在任务卡揭示后来。"],
+		["3", "走进历史现场", "在苟坝会议读不同立场的史料。写下你的依据，再对照会后的记载。"],
 	]
 	for s in steps:
 		var row := HBoxContainer.new()
@@ -97,7 +99,7 @@ func _build() -> void:
 
 	var ctrl := UITheme.body_label(
 		"操作：WASD 移动 · 鼠标环视 ｜ E / 左键 交互 · 右键拖动旋转 · 滚轮缩放 ｜ "
-		+ "K 阶段任务 · Tab 课程目录 · M 展开/折回山河 · Esc 释放鼠标",
+		+ "G 查阅阶段地图 · K 阶段任务 · Tab 课程目录 · M 展开或折回山河",
 		13, UITheme.INK_SOFT, true)
 	ctrl.custom_minimum_size = Vector2(820, 0)
 	v.add_child(ctrl)
@@ -119,6 +121,16 @@ func _build() -> void:
 	_fresh_btn = UITheme.button("开始学习", _on_restart, UITheme.ACCENT)
 	_fresh_btn.custom_minimum_size = Vector2(220, 48)
 	btns.add_child(_fresh_btn)
+	var atlas_button := UITheme.button("自由查阅 · 四渡全图", func() -> void: atlas_requested.emit(), Color(0.32, 0.40, 0.36))
+	atlas_button.custom_minimum_size = Vector2(225, 48)
+	var browse := HBoxContainer.new()
+	browse.alignment = BoxContainer.ALIGNMENT_CENTER
+	browse.add_theme_constant_override("separation", 14)
+	v.add_child(browse)
+	browse.add_child(atlas_button)
+	var visit_button := UITheme.button("参观苟坝堂屋", func() -> void: visit_requested.emit(), Color(0.34, 0.35, 0.29))
+	visit_button.custom_minimum_size = Vector2(225, 48)
+	browse.add_child(visit_button)
 
 	_note = UITheme.body_label("", 12, UITheme.INK_SOFT, true)
 	_note.custom_minimum_size = Vector2(820, 0)
@@ -136,7 +148,7 @@ func show_panel(has_previous: bool, done: int) -> void:
 		_continue_btn.visible = false
 		_restart_btn.visible = false
 		_fresh_btn.visible = true
-	_note.text = "历史内容为教学示意，引用来源见课程面板；地理数据为待核验演示版，未取得审图号。"
+	_note.text = "课程按阶段展示史料。自由查图或参观堂屋均可随时返回，学习进度单独保存。"
 	visible = true
 	_root.visible = true
 

@@ -9,6 +9,7 @@ extends Node3D
 ##      （LearningRecord 追加式字段 gouba_walkthrough，不改 V05/V07 定义）
 
 const GOUBA_JSON := "res://data/prototype/gouba_meeting.json"
+const MEETING_PANEL_W := 360
 
 var data: Dictionary = {}
 var world_map: Node3D = null
@@ -375,10 +376,10 @@ func _build_ui() -> void:
 	ui_root.add_child(stage_label)
 	stage_panel = PanelContainer.new()
 	stage_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	stage_panel.offset_left = -430
+	stage_panel.offset_left = -MEETING_PANEL_W
 	stage_panel.offset_right = -16
 	stage_panel.offset_top = 70
-	stage_panel.offset_bottom = -130
+	stage_panel.offset_bottom = -150
 	ui_root.add_child(stage_panel)
 	var vb := VBoxContainer.new()
 	stage_panel.add_child(vb)
@@ -468,10 +469,10 @@ func _build_ui() -> void:
 	osb.set_content_margin_all(10)
 	overlay_panel.add_theme_stylebox_override("panel", osb)
 	overlay_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	overlay_panel.offset_left = -430
+	overlay_panel.offset_left = -MEETING_PANEL_W
 	overlay_panel.offset_right = -16
 	overlay_panel.offset_top = 70
-	overlay_panel.offset_bottom = -130
+	overlay_panel.offset_bottom = -150
 	overlay_panel.visible = false
 	ui_root.add_child(overlay_panel)
 	var ovb := VBoxContainer.new()
@@ -548,7 +549,7 @@ func set_stage(sid: String) -> void:
 		"S3":
 			txt = "点击场景中的人物（可辨识·教学艺术重建）查看观点卡。\n\n[color=#9a8f6f]类型标识：观点卡=有出处的观点概述；“党史文章转述引语”会显式标注。不制作人物逐字对白。人物为代表性呈现（史料仅载 20 余人参会），不冒称完整复原实际座次。[/color]"
 		"S4":
-			txt = "[b]GX-01[/b] 会议时间地点（3月10—12日，苟坝“新房子”，20多人）\n[b]GX-04[/b] 3月10日1时林聂建议电（引句）\n[b]GX-07[/b] 3月11日凌晨1时半《关于我军不进攻新场的指令》（引文，原件藏中央档案馆）\n[b]GX-08[/b] 3月12日三人军事小组\n[b]GX-09[/b] 毛泽东1959年回忆引语\n[b]GX-13[/b] 鲁班场战斗（后世战史概括）\n\n[color=#9a8f6f]完整出处见数据文件 gouba_meeting.json 与交接证据表。[/color]"
+			txt = "[b][url=E-GX01]GX-01[/url][/b] 会议时间地点（3月10—12日，苟坝“新房子”，20多人）〔后世史料摘要〕\n[b][url=E-GX04]GX-04[/url][/b] 3月10日1时林聂建议电（当时电报原文引述）\n[b][url=E-GX07]GX-07[/url][/b] 3月11日凌晨1时半《关于我军不进攻新场的指令》（当时电令原文引述，原件藏中央档案馆）\n[b][url=E-GX08]GX-08[/url][/b] 3月12日三人军事小组（后世史料摘要，含日记/回忆考证）\n[b][url=E-GX09]GX-09[/url][/b] 毛泽东1959年回忆引语（后来回忆材料）\n[b][url=E-GX13]GX-13[/url][/b] 鲁班场战斗（后世战史概括）\n\n[color=#9a8f6f]点击编号打开史料卡；引语不等于1935年现场逐字记录。完整出处见 gouba_meeting.json。[/color]"
 		"S5":
 			txt = "问题：%s\n\n（先作答再看 S6；系统不判对错，只记录原文与引用。）" % str(data.get("review_task", {}).get("question", ""))
 		"S6":
@@ -574,13 +575,33 @@ func _viewpoint_bbcode(v: Dictionary) -> String:
 		str(v.get("summary", "")), str(v.get("refs", [])), str(v.get("certainty", ""))]
 	for c in v.get("claims", []):
 		var t := str(c.get("type", "B"))
-		var badge := ""
-		match t:
-			"A": badge = "[color=#7fb0d8]〔直接历史引语〕[/color]"
-			"B": badge = "[color=#c8b88a]〔史料概述〕[/color]"
-			"C": badge = "[color=#d87f5f]〔教学改编·非史实原话〕[/color]"
+		var badge := _material_badge(c, t)
 		txt += "\n%s %s\n[color=#8f8468]依据：%s[/color]" % [badge, str(c.get("text", "")), str(c.get("ref", ""))]
 	return txt
+
+## 史料层级：把当时材料、后来回忆、后世摘要和教学改编分开显示，
+## 避免把转述误标成现场原话。
+func _material_badge(item: Dictionary, fallback_type: String = "B") -> String:
+	var layer := str(item.get("source_layer", ""))
+	var ref := str(item.get("ref", ""))
+	if layer == "":
+		if ref.find("教学改编") >= 0 or fallback_type == "C":
+			layer = "teaching_adaptation"
+		elif ref.find("GX-04") >= 0 or ref.find("GX-07") >= 0:
+			layer = "contemporary_record"
+		elif ref.find("GX-09") >= 0 or ref.find("GX-16") >= 0:
+			layer = "later_recollection"
+		else:
+			layer = "later_historical_summary"
+	match layer:
+		"contemporary_record":
+			return "[color=#7fb0d8]〔当时材料引文〕[/color]"
+		"later_recollection":
+			return "[color=#d5a76f]〔后来回忆材料〕[/color]"
+		"teaching_adaptation":
+			return "[color=#d87f5f]〔教学改编·非史实原话〕[/color]"
+		_:
+			return "[color=#c8b88a]〔后世史料摘要〕[/color]"
 
 func show_viewpoint(vpid: String) -> void:
 	var v := _viewpoint_by_id(vpid)
@@ -622,8 +643,8 @@ func _on_meta(url: Variant) -> void:
 		for e3 in data.get("evidence_items", []):
 			if str(e3.get("id", "")) == eid:
 				LearningRecord.log_event("gouba_source_viewed", {"source": eid, "gx": str(e3.get("gx", "")), "beat": current_beat})
-				overlay_text.text = "[b]%s[/b]（%s ｜ %s）\n\n%s\n\n[color=#9a8f6f]出处：%s ｜ %s[/color]" % [
-					str(e3.get("label", "")), str(e3.get("grade", "")), str(e3.get("gx", "")),
+				overlay_text.text = "[b]%s[/b] %s（%s ｜ %s）\n\n%s\n\n[color=#9a8f6f]出处：%s ｜ %s[/color]" % [
+					_material_badge(e3), str(e3.get("label", "")), str(e3.get("grade", "")), str(e3.get("gx", "")),
 					str(e3.get("text", "")), str(e3.get("ref", "")), str(e3.get("url", ""))]
 				overlay_panel.visible = true
 				return
@@ -645,8 +666,8 @@ func show_evidence(eid: String) -> void:
 	for e in data.get("evidence_items", []):
 		if str(e.get("id", "")) == eid:
 			LearningRecord.log_event("gouba_source_viewed", {"source": eid, "gx": str(e.get("gx", ""))})
-			stage_text.text = "[b]%s[/b]（%s ｜ %s）\n\n%s\n\n[color=#9a8f6f]出处：%s ｜ %s[/color]" % [
-				str(e.get("label", "")), str(e.get("grade", "")), str(e.get("gx", "")),
+			stage_text.text = "[b]%s[/b] %s（%s ｜ %s）\n\n%s\n\n[color=#9a8f6f]出处：%s ｜ %s[/color]" % [
+				_material_badge(e), str(e.get("label", "")), str(e.get("grade", "")), str(e.get("gx", "")),
 				str(e.get("text", "")), str(e.get("ref", "")), str(e.get("url", ""))]
 			return
 
@@ -694,11 +715,7 @@ func set_beat(i: int) -> void:
 " % [str(b.get("title", "")), str(b.get("question", ""))]
 	for ln in b.get("lines", []):
 		var t := str(ln.get("type", "B"))
-		var badge := ""
-		match t:
-			"A": badge = "[color=#7fb0d8]〔直接历史引语〕[/color]"
-			"B": badge = "[color=#c8b88a]〔史料概述〕[/color]"
-			"C": badge = "[color=#d87f5f]〔教学改编·非史实原话〕[/color]"
+		var badge := _material_badge(ln, t)
 		# V10.1 §1：JSON null 字段（person/text 为无归属叙述行）不得串化为 "<null>" 渲染
 		var who := ""
 		if ln.get("person") != null:
@@ -726,7 +743,7 @@ func set_beat(i: int) -> void:
 	for e in b.get("evidence", []):
 		var etag := str(e)
 		ev_parts.append("[url=%s]%s[/url]" % [etag, etag])
-	txt += "[color=#8f8468]人物：" + _who_names(b) + " ｜ 证据：" + "、".join(ev_parts) + "（点击编号查原文）[/color]"
+	txt += "[color=#8f8468]人物：" + _who_names(b) + " ｜ 证据：" + "、".join(ev_parts) + "（点击编号查原文）\n材料标记：当时材料引文／后来回忆材料／后世史料摘要／教学改编[/color]"
 	stage_text.text = txt
 	_ensure_beat_nav()
 	_focus_speaker(b)
@@ -790,17 +807,20 @@ func _focus_speaker(b: Dictionary) -> void:
 func _active_figures() -> Dictionary:
 	return imm_figures if spatial_mode == "immersive" else figures
 
-## 沉浸模式发言者聚焦：预览相机移至发言者斜前方（眼高 1.5m），看向发言者
+## 沉浸模式发言者聚焦：保持围桌总览，只将视线轻微偏向发言者。
+## 不把相机移到墙外/门洞侧面，避免侧墙再次遮住其余人物。
 func _focus_immersive(speaker_pos: Vector3) -> void:
 	if imm_cam == null:
 		return
 	var auto: bool = bool(world_map.get("_automation")) if world_map != null else true
-	# 机位固定在院坝内东南侧（透过敞开前廊看堂屋；避免落在东侧墙外的墙背视角）
-	var target := Vector3(1.6, 1.5, 1.2)
+	# 机位固定在前廊中轴；镜头只在全桌中心与发言者之间做小幅插值。
+	var target := Vector3(0.0, 1.62, 4.8)
+	var group_center := Vector3(0.0, 1.0, -1.30)
+	var look_target := group_center.lerp(speaker_pos + Vector3(0, 1.05, 0), 0.22)
 	var from := imm_cam.global_position
 	var apply := func(p: Vector3) -> void:
 		imm_cam.global_position = p
-		imm_cam.look_at(speaker_pos + Vector3(0, 1.2, 0), Vector3.UP)
+		imm_cam.look_at(look_target, Vector3.UP)
 	if auto:
 		apply.call(target)
 		return

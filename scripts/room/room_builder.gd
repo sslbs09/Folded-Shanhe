@@ -31,7 +31,7 @@ var reading_anchor: Marker3D     # 阅读区落地灯（V19 新增）
 var window_anchor: Marker3D      # 西窗（V19 新增）
 var cabinet_anchor: Marker3D     # 地图柜（V19 新增）
 
-var art_direction: String = "A"   # 可在 build() 前由外部覆盖
+var art_direction: String = "B"   # 可在 build() 前由外部覆盖
 var P: Dictionary = {}            # 当前方向调色板
 
 var _tex_wood: Texture2D
@@ -370,27 +370,37 @@ func _build_map_cabinet() -> void:
 
 # ---------------------------------------------------------------- 墙面图框
 
-func _frame_map(pos: Vector3, size: Vector2, caption: String) -> void:
+func _frame_map(pos: Vector3, size: Vector2, caption: String, relief: Texture2D) -> void:
 	var f := Node3D.new()
 	f.position = pos
 	add_child(f)
 	_box(f, Vector3(size.x + 0.10, size.y + 0.10, 0.05), Vector3(0, 0, 0), _tm(_tex_wood, 0.55), "Frame")
 	_box(f, Vector3(size.x, size.y, 0.02), Vector3(0, 0, 0.035), _tm(_tex_paper, 0.95), "Paper")
+	var panel := QuadMesh.new()
+	var image_height := minf(size.y - 0.24, (size.x - 0.10) / relief.get_size().aspect())
+	panel.size = Vector2(image_height * relief.get_size().aspect(), image_height)
+	var ink := StandardMaterial3D.new()
+	ink.albedo_texture = relief
+	ink.roughness = 1.0
+	panel.material = ink
+	var print_mesh := MeshInstance3D.new()
+	print_mesh.mesh = panel
+	print_mesh.position = Vector3(0, 0.075, 0.052)
+	f.add_child(print_mesh)
 	if caption != "":
 		var l := Label3D.new()
 		l.text = caption
 		if Fonts.get_font() != null:
 			l.font = Fonts.get_font()
 		l.font_size = 42
-		l.pixel_size = 0.0022
+		l.pixel_size = 0.00125
 		l.modulate = P["ink_color"] if P.has("ink_color") else Color(0.30, 0.24, 0.16)
 		l.position = Vector3(0, -size.y / 2 + 0.09, 0.05)
 		f.add_child(l)
 
 func _build_wall_frames() -> void:
-	_frame_map(Vector3(3.45, 2.10, -ROOM_Z / 2 + 0.08), Vector2(1.45, 0.95), "川黔滇边区 · 1935")
-	_frame_map(Vector3(-4.95, 2.10, -ROOM_Z / 2 + 0.08), Vector2(1.25, 0.82), "赤水河渡口示意")
-	_frame_map(Vector3(5.35, 1.85, -ROOM_Z / 2 + 0.08), Vector2(0.78, 1.00), "")
+	_frame_map(Vector3(3.45, 2.10, -ROOM_Z / 2 + 0.08), Vector2(1.45, 0.95), "川黔滇交界 · 地形晕渲", preload("res://data/terrain_real/hillshade/global_relief.jpg"))
+	_frame_map(Vector3(-4.95, 2.10, -ROOM_Z / 2 + 0.08), Vector2(1.25, 0.82), "遵义—苟坝 · 局部地形", preload("res://data/terrain_real/hillshade/zg_relief.jpg"))
 	# 挂钟
 	var clock := Node3D.new()
 	clock.position = Vector3(4.55, 2.62, -ROOM_Z / 2 + 0.09)

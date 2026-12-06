@@ -32,6 +32,7 @@ var camera: XRCamera3D
 var left_hand: XRController3D
 var right_hand: XRController3D
 var enabled := true
+var room_interaction_blocked := false
 var move_speed := 1.7
 var bounds := Rect2(Vector2(-6.6, -4.6), Vector2(13.2, 9.2))
 
@@ -166,6 +167,11 @@ func _locomotion_speed() -> float:
 func setup_spawn(t: Transform3D) -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, t.basis.get_euler().y), t.origin)
 
+## 保留头显/手柄追踪与射线输出，只屏蔽旧研究室的 Interactable 直连。
+## 会议/空间阅读板由上层 ray_trigger 路由，避免隐藏研究室物件被误触。
+func set_room_interaction_blocked(blocked: bool) -> void:
+	room_interaction_blocked = blocked
+
 func _process(delta: float) -> void:
 	if not enabled:
 		return
@@ -203,6 +209,8 @@ func _snap_turn() -> void:
 		_fade_dir = 1   # 快转：黑场打断视网膜流（_process_comfort 自动回落到 0）
 
 func _thumbstick_terrain() -> void:
+	if room_interaction_blocked:
+		return
 	var ry: float = right_hand.get_vector().y
 	if absf(ry) > 0.25:
 		terrain_rotate_requested.emit(-ry * 0.045)
@@ -277,6 +285,8 @@ func _trigger_interact(hand: XRController3D) -> void:
 		interact_requested.emit(it)
 
 func _laser_raycast(origin: Vector3, dir: Vector3) -> Interactable:
+	if room_interaction_blocked:
+		return null
 	var to := origin + dir * 8.0
 	var params := PhysicsRayQueryParameters3D.create(origin, to, 2)
 	params.collide_with_areas = true

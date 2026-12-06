@@ -454,3 +454,39 @@ func verify_time_gates() -> bool:
 		if t < 10.0 and (a < 1 or r < 0):
 			ok = false
 	return ok
+# One gate for paper, reader and terrain. Dates describe knowledge, not sandbox time.
+func map_access(s: Dictionary) -> Dictionary:
+	var out := s.duplicate(true)
+	var chapter := str(s.get("chapter_id", "N1_zunyi"))
+	var early: bool = chapter in map_view.get("early_chapters", ["N1_zunyi", "N2_tucheng", "N3_zhaxi"])
+	var free := str(s.get("learning_mode", "course")) == "free_browse"
+	var review := free or (chapter == str(map_view.get("course_review_chapter", "N7_sidu")) and bool(s.get("course_completed", false)) and bool(s.get("campaign_review", false)))
+	var cutoffs: Dictionary = map_view.get("chapter_cutoffs", {})
+	var revealed: Dictionary = map_view.get("chapter_revealed_cutoffs", {})
+	var ceiling := str(revealed.get(chapter, "1935-01-15")) if bool(s.get("stage_revealed", false)) else str(cutoffs.get(chapter, "1935-01-15"))
+	out["historical_cutoff"] = str(map_view.get("course_review_cutoff", "1935-03-31")) if review else ceiling
+	out["campaign_review"] = review
+	out["learning_mode"] = "free_browse" if free else "course"
+	var full_layers: Array = map_view.get("default_layers", ["terrain", "red_ops", "kmt_ops", "battle_sites"])
+	var requested_layers: Array = s.get("layers", full_layers)
+	out["layers"] = full_layers.duplicate() if free else (["terrain"] if early else requested_layers.duplicate())
+	# The military axis contains March observations only; never let teacher time advance a course stage.
+	var time_ceiling := float((map_view.get("node_end_time", {}) as Dictionary).get(chapter, node_time(chapter))) if bool(s.get("stage_revealed", false)) else node_time(chapter)
+	out["time_sort"] = 99.0 if review else clampf(float(s.get("time_sort", node_time(chapter))), float(map_view.get("time_min", 8.0)), time_ceiling)
+	out["chapter_id"] = chapter
+	if chapter != str(map_view.get("meeting_chapter", "N4_gouba")):
+		out["scene_mode"] = "research_room"
+	return out
+
+func campaign_visible(s: Dictionary) -> Array:
+	var access := map_access(s)
+	var result: Array = []
+	var active_layers: Array = access.get("layers", [])
+	if not active_layers.has("red_ops"):
+		return result
+	for item in campaign_routes:
+		var event: Dictionary = item
+		# Use completion dates so an unfinished crossing is never presented as a completed result.
+		if str(event.get("available_from", "9999")) <= str(access.get("historical_cutoff", "")):
+			result.append(event)
+	return result

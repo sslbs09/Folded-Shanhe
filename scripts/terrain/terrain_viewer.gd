@@ -8,6 +8,8 @@ extends Node3D
 ##   - 桌 B 地形由 TerrainField 按同一 bbox 采样 DEM，地点 u/v 与纸图完全一致；
 ##   - 教师改变关注地点时，纸图与地形一起切到同一视野，不再出现“两张不相关的地图”。
 
+signal map_inspect_opened()
+signal map_inspect_closed()
 signal unfold_started()
 signal unfold_finished()
 signal place_focused(place_id: String)
@@ -22,7 +24,6 @@ const SCALE_MIN := 0.85
 const SCALE_MAX := 1.45
 const MAP_RENDER_SIZE := Vector2i(1400, 972)
 const DEFAULT_LAYERS := ["terrain", "red_ops", "kmt_ops", "battle_sites"]
-const FOLD_LIFT_DEG := 6.0
 const LABEL_IDS := ["gouba", "dagu_xinchang", "lubanchang", "maotai", "tucheng", "zunyi_site", "zhaxi"]
 const DESK_PAPER_SCALE := 0.72   # 桌 A 纸图缩到桌面内，避免铺出桌沿
 const PAPER_W := 2.35            # 与 1400×972 纹理同比例（约 1.44），避免纸面拉伸
@@ -80,9 +81,10 @@ func _ready() -> void:
 	_inspect_layer.name = "MapInspectLayer"
 	_inspect_layer.layer = 100
 	add_child(_inspect_layer)
-	_inspect_panel = preload("res://scripts/terrain/map_inspect_panel.gd").new()
+	_inspect_panel = preload("res://scripts/map/map_reader_panel.gd").new()
 	_inspect_panel.name = "MapInspect"
 	_inspect_layer.add_child(_inspect_panel)
+	_inspect_panel.connect("closed", func(): map_inspect_closed.emit())
 	set_process_unhandled_input(true)
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -96,7 +98,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func open_map_inspect() -> void:
 	if _inspect_panel != null and map_texture != null:
-		_inspect_panel.call("open", map_texture)
+		_inspect_panel.call("open", map_texture, _current_state)
+		map_inspect_opened.emit()
+
+func is_map_inspecting() -> bool:
+	return _inspect_panel != null and _inspect_panel.visible
+
+func close_map_inspect() -> void:
+	if _inspect_panel != null:
+		_inspect_panel.call("close")
 
 func _process(_dt: float) -> void:
 	_update_place_labels()
@@ -176,12 +186,17 @@ func _build_map_viewport() -> void:
 	map_painter.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_viewport.add_child(map_painter)
 	map_painter.set_overview(true)
-	map_painter.set_view(geo.global_bbox if geo != null else bbox, "", 99.0, "N4_gouba", DEFAULT_LAYERS, "global")
+	_current_state = geo.call("map_access", {"chapter_id": "N1_zunyi", "layers": ["terrain"]})
+	map_painter.set_view(geo.global_bbox if geo != null else bbox, "", 8.0, "N1_zunyi", ["terrain"], "global")
+	map_painter.set_access_state(_current_state)
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	map_texture = map_viewport.get_texture()
 
 ## 教师/学生状态 → 同一视野、同一时间门控
 func apply_teaching_state(s: Dictionary) -> void:
+	# Always close before changing chapter/date/mode; reopening begins with a full-page fit.
+	close_map_inspect()
+	s = geo.call("map_access", s)
 	_current_state = s.duplicate(true)
 	var new_bbox: Array = geo.call("bbox_for_state", s)
 	var focus := str(s.get("focus_location", ""))
@@ -195,11 +210,12 @@ func apply_teaching_state(s: Dictionary) -> void:
 	if not _same_bbox(new_bbox):
 		_rebuild_field(new_bbox)
 	if map_painter != null:
-		# 桌 A 的纸图始终是“四渡赤水全局态势图”，不随事件视野缩到局部；
+		# 桌 A 始终保留全域地理视野；日期与信息仍遵守同一课程门禁。
 		# 桌 B 的三维地形仍按事件视野展开，保证沙盘细节。
 		var paper_bbox: Array = geo.global_bbox
 		map_painter.set_overview(true)
-		map_painter.set_view(paper_bbox, focus, 99.0, chapter, layers, "global")
+		map_painter.set_view(paper_bbox, focus, t, chapter, layers, "global")
+		map_painter.set_access_state(s)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_rebuild_military()
 	var mode := str(s.get("map_mode", "paper_2d"))
@@ -555,6 +571,7 @@ func _rebuild_military() -> void:
 	if military_root == null or field == null:
 		return
 	for c in military_root.get_children():
+		military_root.remove_child(c)
 		c.queue_free()
 	var t := float(_current_state.get("time_sort", 10.8))
 	var layers: Array = _current_state.get("layers", DEFAULT_LAYERS) as Array
@@ -853,10 +870,11 @@ func fold_back(fast: bool = true) -> void:
 	if _desk_anchor != null:
 		paper_root.global_transform = _desk_anchor.global_transform
 	paper_root.scale = Vector3(DESK_PAPER_SCALE, 1.0, DESK_PAPER_SCALE)
-	panel_south.rotation.x = deg_to_rad(FOLD_LIFT_DEG)
+	# The complete single sheet returns flat; tilting around its centre sinks half through the desk.
+	panel_south.rotation.x = 0.0
 	paper_mat.albedo_color.a = 1.0
 	for pid in markers:
-		(markers[pid] as Node3D).scale = Vector3.ZERO
+		(markers[pid] as Node3D).scale = Vector3.ONE * 0.001
 	if note_label != null:
 		note_label.visible = false
 	paper_area.enabled = true
@@ -865,7 +883,7 @@ func fold_back(fast: bool = true) -> void:
 	LearningRecord.log_event("map_fold_back", {"fast": fast})
 
 ## 地点定位：V09 地点；视野外返回空
-func focus_place(place_id: String) -> Dictionary:
+func focus_place(place_id: String, observed: bool = true) -> Dictionary:
 	var p: Dictionary = geo.call("location", place_id)
 	if p.is_empty() or not is_interactive():
 		return {}
@@ -891,8 +909,9 @@ func focus_place(place_id: String) -> Dictionary:
 			lab.modulate = Color(1.0, 0.965, 0.88)
 			lab.outline_modulate = Color(0.06, 0.045, 0.03, 0.96)
 			lab.font_size = 30
-	LearningRecord.log_event("locate_place", {"place": place_id, "name": str(p.get("name", ""))})
-	place_focused.emit(place_id)
+	if observed:
+		LearningRecord.log_event("locate_place", {"place": place_id, "name": str(p.get("name", ""))})
+		place_focused.emit(place_id)
 	return p
 
 func _apply_focus() -> void:
@@ -900,7 +919,7 @@ func _apply_focus() -> void:
 		return
 	if not is_interactive():
 		return
-	var p: Dictionary = focus_place(_pending_focus)
+	var p: Dictionary = focus_place(_pending_focus, false)
 	if p.is_empty():
 		LearningRecord.log_event("v17_focus_out_of_view", {"focus": _pending_focus, "bbox": bbox})
 

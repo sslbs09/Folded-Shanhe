@@ -1,38 +1,104 @@
 {
- "schema_version": "v17-map-view",
- "purpose": "V17 地图视野与时间轴的唯一来源：教师网页、研究室桌 A/B、会议沙盘共用，避免各自维护常量。",
- "aspect": 1.42,
- "global_bbox": [104.6, 26.8, 107.3, 29.0],
- "default_span_km": 70,
- "min_span_km": 30,
- "max_span_km": 160,
- "time_min": 8.0,
- "time_max": 18.0,
- "node_span_km": {
-  "N1_zunyi": 70,
-  "N2_tucheng": 90,
-  "N3_zhaxi": 110,
-  "N4_gouba": 100,
-  "N5_lubanchang": 80,
-  "N6_sandu": 85,
-  "N7_sidu": 100
- },
- "node_end_time": {
-  "N1_zunyi": 8.3,
-  "N2_tucheng": 8.6,
-  "N3_zhaxi": 8.9,
-  "N4_gouba": 12.2,
-  "N5_lubanchang": 15.4,
-  "N6_sandu": 16.5,
-  "N7_sidu": 18.0
- },
- "time_labels": [
-  {"t": 8.0, "label": "3/8", "note": "遵义战役后态势"},
-  {"t": 10.0, "label": "3/10", "note": "苟坝会议争论"},
-  {"t": 11.1, "label": "3/11", "note": "取消进攻新场"},
-  {"t": 12.2, "label": "3/12", "note": "三人团成立"},
-  {"t": 14.9, "label": "3/15", "note": "鲁班场战斗"},
-  {"t": 16.5, "label": "3/16", "note": "三渡赤水"},
-  {"t": 18.0, "label": "3/18", "note": "四渡赤水前夜"}
- ]
+  "schema_version": "v20-shared-map-access",
+  "purpose": "V17 地图视野与时间轴的唯一来源：教师网页、研究室桌 A/B、会议沙盘共用，避免各自维护常量。",
+  "aspect": 1.42,
+  "global_bbox": [
+    104.6,
+    26.8,
+    107.3,
+    29.0
+  ],
+  "default_span_km": 70,
+  "min_span_km": 30,
+  "max_span_km": 160,
+  "time_min": 8.0,
+  "time_max": 18.0,
+  "node_span_km": {
+    "N1_zunyi": 70,
+    "N2_tucheng": 90,
+    "N3_zhaxi": 110,
+    "N4_gouba": 100,
+    "N5_lubanchang": 80,
+    "N6_sandu": 85,
+    "N7_sidu": 100
+  },
+  "node_end_time": {
+    "N1_zunyi": 8.3,
+    "N2_tucheng": 8.6,
+    "N3_zhaxi": 8.9,
+    "N4_gouba": 12.2,
+    "N5_lubanchang": 15.4,
+    "N6_sandu": 16.5,
+    "N7_sidu": 18.0
+  },
+  "time_labels": [
+    {
+      "t": 8.0,
+      "label": "3/8",
+      "note": "遵义战役后态势"
+    },
+    {
+      "t": 10.0,
+      "label": "3/10",
+      "note": "苟坝会议争论"
+    },
+    {
+      "t": 11.1,
+      "label": "3/11",
+      "note": "取消进攻新场"
+    },
+    {
+      "t": 12.2,
+      "label": "3/12",
+      "note": "三人团成立"
+    },
+    {
+      "t": 14.9,
+      "label": "3/15",
+      "note": "鲁班场战斗"
+    },
+    {
+      "t": 16.5,
+      "label": "3/16",
+      "note": "三渡赤水"
+    },
+    {
+      "t": 18.0,
+      "label": "3/18",
+      "note": "四渡赤水前夜"
+    }
+  ],
+  "default_chapter": "N1_zunyi",
+  "early_chapters": [
+    "N1_zunyi",
+    "N2_tucheng",
+    "N3_zhaxi"
+  ],
+  "default_layers": [
+    "terrain",
+    "red_ops",
+    "kmt_ops",
+    "battle_sites"
+  ],
+  "meeting_chapter": "N4_gouba",
+  "course_review_chapter": "N7_sidu",
+  "course_review_cutoff": "1935-03-31",
+  "chapter_cutoffs": {
+    "N1_zunyi": "1935-01-15",
+    "N2_tucheng": "1935-01-28",
+    "N3_zhaxi": "1935-02-05",
+    "N4_gouba": "1935-03-10",
+    "N5_lubanchang": "1935-03-14",
+    "N6_sandu": "1935-03-16",
+    "N7_sidu": "1935-03-20"
+  },
+  "chapter_revealed_cutoffs": {
+    "N1_zunyi": "1935-01-17",
+    "N2_tucheng": "1935-01-29",
+    "N3_zhaxi": "1935-02-21",
+    "N4_gouba": "1935-03-12",
+    "N5_lubanchang": "1935-03-15",
+    "N6_sandu": "1935-03-17",
+    "N7_sidu": "1935-03-22"
+  }
 }

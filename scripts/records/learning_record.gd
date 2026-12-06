@@ -14,15 +14,24 @@ var _task_state: Dictionary = {}   # task_id -> {"completed": bool, "correct": i
 var _has_previous := false
 var _resumed := false
 
+var _recording := false
+
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(RECORD_DIR)
 	_load_previous()
-	if not _has_previous:
-		start_session()
+	var main := str(ProjectSettings.get_setting("application/run/main_scene", ""))
+	if main not in ["res://scenes/experience/research_room.tscn", "res://scenes/xr/research_room_xr.tscn"]:
+		activate_session()
+
+func activate_session() -> void:
+	if _recording:
+		return
+	if _has_previous or not _events.is_empty():
+		resume_session()
 	else:
-		# 先把上次记录装入，等待开始面板选择“继续”或“重新开始”；
-		# 若无人选择（自动化/旧入口），默认按继续处理，避免丢记录。
-		_resumed = true
+		start_session()
+
+func suspend_session() -> void:
+	_recording = false
 
 func _load_previous() -> void:
 	var path := RECORD_DIR + "latest.json"
@@ -77,10 +86,12 @@ func previous_course_done() -> int:
 	return done.size()
 
 func resume_session() -> void:
+	_recording = true
 	_resumed = true
 	log_event("session_resumed", {"events": _events.size()})
 
 func start_session() -> void:
+	_recording = true
 	session_id = Time.get_datetime_string_from_system(true, true).replace(":", "-").replace(" ", "_") \
 		+ "_" + str(Time.get_ticks_msec() % 10000)
 	_events.clear()
@@ -91,13 +102,15 @@ func start_session() -> void:
 
 ## 明确重新开始：先把当前记录留在自己的文件里，再开新会话。
 func reset_session() -> void:
-	if session_id != "" and not _events.is_empty():
+	if _recording and session_id != "" and not _events.is_empty():
 		save()
 	_has_previous = false
 	start_session()
 	log_event("session_start", {"mode": "restarted"})
 
 func log_event(type: String, payload: Dictionary = {}) -> void:
+	if not _recording:
+		return
 	var entry := {
 		"t": Time.get_ticks_msec() / 1000.0,
 		"wallclock": Time.get_datetime_string_from_system(false, true),

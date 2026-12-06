@@ -246,12 +246,19 @@
    ]
   }
  ],
+ "source_layer_legend": {
+  "contemporary_record": "当时材料引文：电报或指令原文的后世公开引述，不等同于现场逐字对话",
+  "later_recollection": "后来回忆材料：1935年之后的当事人回忆或1959年回忆",
+  "later_historical_summary": "后世史料摘要：党史/战史文章对事件的概括或考证",
+  "teaching_adaptation": "教学改编：为帮助理解而写，非史实原话"
+ },
  "evidence_items": [
   {
    "id": "E-GX01",
    "gx": "GX-01",
    "label": "会议时间地点",
    "grade": "primary_published",
+   "source_layer": "later_historical_summary",
    "text": "“1935年3月10日至12日……在遵义县第十二下区平安乡（现遵义县枫香镇苟坝村）一所当地人称为‘新房子’的堂屋召开了有20多人参加的会议。”",
    "ref": "人民网党史频道转《福建党史月刊》",
    "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"
@@ -261,6 +268,7 @@
    "gx": "GX-04",
    "label": "3月10日1时林聂建议电（引句）",
    "grade": "primary_published",
+   "source_layer": "contemporary_record",
    "text": "“关于目前行动，建议野战军应向打鼓新场、三重堰前进，消灭西安寨、新场、三重堰之敌。”",
    "ref": "《学习时报》2026-11-07（人民网党史频道转载）",
    "url": "https://cpc.people.com.cn/n1/2026/1107/c443712-40829632.html"
@@ -270,6 +278,7 @@
    "gx": "GX-07",
    "label": "3月11日凌晨1时半《关于我军不进攻新场的指令》（引文）",
    "grade": "primary_published",
+   "source_layer": "contemporary_record",
    "text": "“滇军鲁旅已到黔西，十二号可到新场，安龚两旅则跟进。依此，我主力进攻新场已失时机……”（配图注：原件藏中央档案馆）",
    "ref": "《学习时报》同文",
    "url": "https://cpc.people.com.cn/n1/2026/1107/c443712-40829632.html"
@@ -279,6 +288,7 @@
    "gx": "GX-08",
    "label": "3月12日三人军事小组",
    "grade": "primary_published",
+   "source_layer": "later_historical_summary",
    "text": "“3月12日，张闻天在苟坝‘新房子’主持中央政治局会议，提议由毛泽东、周恩来、王稼祥组成三人小组（新‘三人团’），全权指挥红军军事行动。该提议在会上获得一致通过。”（考证：成立日期与地点有伍云甫日记+叶剑英回忆双证；1943年当事人回忆均称“三人团”，见 GX-17/GX-18）",
    "ref": "人民网党史频道转《福建党史月刊》",
    "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"
@@ -288,6 +298,7 @@
    "gx": "GX-09",
    "label": "毛泽东1959年回忆（引语）",
    "grade": "primary_published",
+   "source_layer": "later_recollection",
    "text": "“……大会都通过了，你来变更？有时大会也可以搞错误……我也有许多经验。比如苟坝会议，我先还有三票，后头只有一票。”（1959年4月5日，上海会议）",
    "ref": "同 GX-01 页（回忆引语，经党史月刊转述）",
    "url": "http://dangshi.people.com.cn/n1/2016/0719/c85037-28564682.html"
@@ -297,6 +308,7 @@
    "gx": "GX-13",
    "label": "鲁班场战斗（后世战史概括）",
    "grade": "party_history",
+   "source_layer": "later_historical_summary",
    "text": "3月15日红军进攻鲁班场周浑元纵队未克，撤出后16日进占茅台随即三渡赤水（兵力伤亡数字为后世概括）。",
    "ref": "四渡赤水纪念馆",
    "url": "https://www.sdcs1935.com/html/yanjiu/sdcs/202009/40319dac3490e4db.shtml"
@@ -643,6 +655,13 @@
    "order": 5,
    "time_label": "3月10日夜",
    "title": "表决：少数服从多数",
+   "before_student_judgment": {
+    "title": "表决前 · 写下自己的判断",
+    "question": "根据已知材料，你如何判断？还缺什么信息？",
+    "student_instruction": "从两方材料里各找出一条依据，再把自己的立场、理由和仍缺的信息写进手记。",
+    "lines": [],
+    "evidence": ["E-GX04", "E-GX07"]
+   },
    "tags": [
     "reassess"
    ],

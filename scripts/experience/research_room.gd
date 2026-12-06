@@ -24,6 +24,9 @@ var stage_task: Node
 var start: CanvasLayer
 var xr_board: Node3D
 var started := false
+var browsing_atlas := false
+var visiting_meeting: Node3D
+var start_panel: CanvasLayer
 var course_nodes: Array = []
 var banner: Label
 var conn_label: Label
@@ -40,34 +43,51 @@ var _record_cam := false
 var _record_look := Vector3.ZERO
 var _status_timer := 0.0
 var _last_status := ""
+var _last_observed_place := ""
 var _focus_place := ""
 var _focus_started := 0.0
 var _focus_accum: Dictionary = {}
 var audio_bus: AudioBus
 var audio_label: Label
 
+# XR 专用临时状态：会议切入时不隐藏 XROrigin3D，地图查阅也不走桌面 CanvasLayer。
+var xr_map_reader: Node3D
+var xr_map_panel: SpatialPanel
+var xr_map_image: TextureRect
+var xr_map_zoom := 1.0
+var _xr_study_visibility: Dictionary = {}
+var _xr_meeting_camera: Camera3D
+var _xr_meeting_saved_environment: Environment
+var _xr_meeting_saved_origin := Transform3D.IDENTITY
+var _xr_meeting_origin_saved := false
+
 func _ready() -> void:
+	get_window().title = "折叠的山河 · 四渡赤水历史研究室"
 	process_priority = 1000
 	_build_ui()
 	var ps: PackedScene = load(MAIN_SCENE)
 	study = ps.instantiate()
 	study.name = "Study"
+	study.set("course_mode", true)
+	study.connect("course_sources_requested", _open_stage_task)
+	study.connect("course_directory_requested", _open_course)
 	add_child(study)
 	# main.gd 的构建是异步的（地图/档案卡），等待 viewer/desktop 就绪
 	var guard := 0
-	while (study.get("viewer") == null or (not bool(study.get("is_xr")) and study.get("desktop") == null)) and guard < 900:
+	while not bool(study.get("_boot_done")) and guard < 900:
 		await get_tree().process_frame
 		guard += 1
 	_viewer = study.get("viewer")
 	if _viewer != null and _viewer.has_signal("place_focused"):
 		_viewer.place_focused.connect(_on_place_focused)
-	study.set("course_mode", true)
+	if _viewer != null:
+		_viewer.map_inspect_opened.connect(_on_reader_opened)
+		_viewer.map_inspect_closed.connect(_on_reader_closed)
 	print("[V17] viewport=", get_viewport().get_visible_rect().size, " window=", DisplayServer.window_get_size())
 	if study.get("desktop") != null:
 		var cam: Camera3D = study.get("desktop").camera
 		cam.fov = 76.0
-		cam.global_position = Vector3(-0.25, 1.76, 3.30)
-		cam.look_at(Vector3(0.0, 0.90, -0.60), Vector3.UP)
+		study.get("desktop").focus_at(Vector3(-0.35, 0.0, 3.85), Vector3(-0.4, 0.82, -0.1), 0.01)
 	var intro = study.get("intro")
 	if intro != null and intro.has_method("close") and bool(intro.call("is_open")):
 		intro.call("close")
@@ -94,6 +114,8 @@ func _ready() -> void:
 	_on_conn(TeachingSession.is_connected_to_teacher())
 	_update_objective()
 	LearningRecord.log_event("v17_research_room_enter", {})
+	if OS.get_cmdline_user_args().has("--visit-gouba"):
+		_visit_meeting()
 	for a in OS.get_cmdline_user_args():
 		if a == "--teachtest":
 			_run_teachtest()
@@ -238,7 +260,8 @@ func _build_course() -> void:
 	panel.reveal_changed.connect(_on_course_reveal)
 
 func _build_start() -> void:
-	if _visual_test_mode():
+	if _visual_test_mode() or bool(study.get("is_xr")):
+		LearningRecord.activate_session()
 		started = true
 		return
 	start = CanvasLayer.new()
@@ -247,7 +270,10 @@ func _build_start() -> void:
 	add_child(start)
 	var sp = load("res://scripts/experience/start_panel.gd").new()
 	start.add_child(sp)
+	start_panel = sp
 	sp.started.connect(_on_started)
+	sp.atlas_requested.connect(_browse_campaign)
+	sp.visit_requested.connect(_visit_meeting)
 	sp.show_panel(LearningRecord.has_previous_session(), LearningRecord.previous_course_done())
 	if study.get("desktop") != null:
 		study.get("desktop").enabled = false
@@ -271,8 +297,8 @@ func _build_stage_task() -> void:
 func _build_task_card() -> void:
 	var card := Node3D.new()
 	card.name = "StageTaskCard"
-	card.position = Vector3(-2.80, 0.795, 0.98)
-	add_child(card)
+	card.position = Vector3(-1.65, 0.795, 1.00)
+	study.add_child(card)
 	var paper := _box_at(card, Vector3(0.55, 0.012, 0.38), Vector3.ZERO,
 		_flat_mat(Color(0.91, 0.88, 0.79), 0.9))
 	var clip := _box_at(card, Vector3(0.14, 0.02, 0.05), Vector3(0, 0.018, -0.16),
@@ -334,12 +360,12 @@ var _obs_billboard: Label3D
 func _build_obs_billboard() -> void:
 	var holder := Node3D.new()
 	holder.name = "ObservationBillboard"
-	holder.position = Vector3(0.30, 1.62, 0.30)
-	add_child(holder)
+	holder.position = Vector3(0.30, 1.18, -0.50)
+	study.add_child(holder)
 	var lb := Label3D.new()
 	lb.text = "桌 B：○ 待观察"
-	lb.font_size = 48
-	lb.pixel_size = 0.0018
+	lb.font_size = 36
+	lb.pixel_size = 0.0011
 	lb.modulate = Color(0.95, 0.88, 0.62)
 	lb.outline_size = 12
 	lb.outline_modulate = Color(0.08, 0.07, 0.05, 0.9)
@@ -353,7 +379,7 @@ func _build_obs_billboard() -> void:
 func _update_obs_billboard() -> void:
 	if _obs_billboard == null:
 		return
-	if stage_task == null or bool(stage_task.get("visible")) or meeting_active:
+	if stage_task == null or bool(stage_task.get("visible")) or meeting_active or _viewer == null or not _viewer.is_interactive():
 		_obs_billboard.visible = false
 		return
 	var sid := str(course_panel.get("current_id")) if course_panel != null else ""
@@ -423,7 +449,113 @@ func _build_xr() -> void:
 	xr_board.connect("meeting_requested", Callable(self, "_on_xr_meeting"))
 	rig.connect("ray_trigger", Callable(self, "_on_xr_ray"))
 	rig.connect("ray_hover", Callable(self, "_on_xr_hover"))
+	if not rig.is_connected("ui_back", Callable(self, "_on_xr_back")):
+		rig.connect("ui_back", Callable(self, "_on_xr_back"))
+	if not rig.is_connected("ui_confirm", Callable(self, "_on_xr_confirm")):
+		rig.connect("ui_confirm", Callable(self, "_on_xr_confirm"))
+	if not rig.is_connected("ui_menu", Callable(self, "_on_xr_menu")):
+		rig.connect("ui_menu", Callable(self, "_on_xr_menu"))
+	# 桌 A 的旧回调会打开桌面 CanvasLayer；XR 下改为同一张实时地图的空间阅读板。
+	var paper: CallbackInteractable = (_viewer.get("paper_area") as CallbackInteractable) if _viewer != null else null
+	if paper != null:
+		paper.on_call = func(_actor: Node) -> void: _open_xr_map_reader()
+	_build_xr_map_reader(cam)
 	_build_xr_lectern()
+
+func _build_xr_map_reader(cam: Node) -> void:
+	xr_map_reader = Node3D.new()
+	xr_map_reader.name = "XRMapReader"
+	cam.add_child(xr_map_reader)
+	xr_map_reader.position = Vector3(0, -0.10, -1.16)
+	xr_map_reader.scale = Vector3(0.82, 0.82, 0.82)
+	xr_map_panel = SpatialPanel.new()
+	xr_map_reader.add_child(xr_map_panel)
+	var vp := xr_map_panel.setup("XRMapReader", Vector2(1.42, 0.98), Vector2i(1120, 780))
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.size = Vector2(1120, 780)
+	vp.add_child(root)
+	var bg := PanelContainer.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
+	root.add_child(bg)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	bg.add_child(margin)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	margin.add_child(v)
+	var title := UITheme.title_label("桌 A · 地图查阅", 24, UITheme.INK)
+	v.add_child(title)
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(0, 625)
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	holder.clip_contents = true
+	v.add_child(holder)
+	xr_map_image = TextureRect.new()
+	xr_map_image.name = "MapTexture"
+	xr_map_image.texture = _viewer.get("map_texture") if _viewer != null else null
+	xr_map_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	xr_map_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	xr_map_image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	xr_map_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(xr_map_image)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	row.add_child(UITheme.button("－ 缩小", func() -> void: _set_xr_map_zoom(xr_map_zoom / 1.25), UITheme.INK_SOFT))
+	row.add_child(UITheme.button("＋ 放大", func() -> void: _set_xr_map_zoom(xr_map_zoom * 1.25), UITheme.ACCENT))
+	row.add_child(UITheme.button("全图", func() -> void: _set_xr_map_zoom(1.0), UITheme.INK_SOFT))
+	row.add_child(UITheme.button("关闭", _close_xr_map_reader, UITheme.INK_SOFT))
+	xr_map_reader.visible = false
+
+func _set_xr_map_zoom(z: float) -> void:
+	xr_map_zoom = clampf(z, 1.0, 3.5)
+	if xr_map_image != null:
+		xr_map_image.scale = Vector2.ONE * xr_map_zoom
+		xr_map_image.pivot_offset = xr_map_image.size * 0.5
+
+func _open_xr_map_reader() -> void:
+	if xr_map_reader == null or xr_map_panel == null:
+		return
+	if xr_board != null and bool(xr_board.get("visible")):
+		xr_board.call("close")
+	if _viewer != null and xr_map_image != null:
+		xr_map_image.texture = _viewer.get("map_texture")
+	xr_map_zoom = 1.0
+	_set_xr_map_zoom(1.0)
+	xr_map_reader.visible = true
+	var rig = study.get("xr") if study != null else null
+	if rig != null and rig.has_method("set_room_interaction_blocked"):
+		rig.call("set_room_interaction_blocked", true)
+
+func _close_xr_map_reader() -> void:
+	if xr_map_reader != null:
+		xr_map_reader.visible = false
+	var rig = study.get("xr") if study != null else null
+	if rig != null and rig.has_method("set_room_interaction_blocked"):
+		rig.call("set_room_interaction_blocked", meeting_active)
+
+func _xr_map_press(from: Vector3, dir: Vector3) -> bool:
+	if xr_map_reader == null or not xr_map_reader.visible or xr_map_panel == null:
+		return false
+	var h := xr_map_panel.ray_hit(from, dir)
+	if h.is_empty():
+		return false
+	xr_map_panel.press_at(h["point"] as Vector3)
+	return true
+
+func _xr_map_hover(from: Vector3, dir: Vector3) -> bool:
+	if xr_map_reader == null or not xr_map_reader.visible or xr_map_panel == null:
+		return false
+	var h := xr_map_panel.ray_hit(from, dir)
+	if h.is_empty():
+		return false
+	xr_map_panel.hover_at(h["point"] as Vector3)
+	return true
 
 func _build_xr_lectern() -> void:
 	var stand := Node3D.new()
@@ -492,6 +624,8 @@ func _build_xr_lectern() -> void:
 func _toggle_xr_board() -> void:
 	if xr_board == null:
 		return
+	if xr_map_reader != null and bool(xr_map_reader.visible):
+		_close_xr_map_reader()
 	if bool(xr_board.get("visible")):
 		xr_board.call("close")
 	else:
@@ -502,6 +636,8 @@ func _on_xr_map(sid: String, mode: String) -> void:
 	if xr_board != null:
 		xr_board.call("close")
 	_apply_course_state(sid, mode)
+	if mode == "paper_2d":
+		_open_xr_map_reader()
 
 func _on_xr_meeting(sid: String) -> void:
 	if xr_board != null:
@@ -509,6 +645,8 @@ func _on_xr_meeting(sid: String) -> void:
 	_on_course_meeting(sid)
 
 func _on_xr_ray(from: Vector3, dir: Vector3) -> void:
+	if _xr_map_press(from, dir):
+		return
 	if xr_board != null and bool(xr_board.get("visible")):
 		if bool(xr_board.call("try_press", from, dir)):
 			return
@@ -516,14 +654,33 @@ func _on_xr_ray(from: Vector3, dir: Vector3) -> void:
 		meeting.call("xr_pointer_select", from, dir)
 
 func _on_xr_hover(from: Vector3, dir: Vector3) -> void:
+	if _xr_map_hover(from, dir):
+		return
 	if xr_board != null and bool(xr_board.get("visible")):
 		xr_board.call("try_hover", from, dir)
 	elif meeting_active and meeting != null and meeting.has_method("xr_pointer_hover"):
 		meeting.call("xr_pointer_hover", from, dir)
 
+func _on_xr_back() -> void:
+	if xr_map_reader != null and bool(xr_map_reader.visible):
+		_close_xr_map_reader()
+	elif xr_board != null and bool(xr_board.get("visible")):
+		xr_board.call("close")
+	elif meeting_active:
+		_exit_meeting()
+
+func _on_xr_confirm() -> void:
+	# A/X 的确认与 trigger 同帧到达；按钮事件统一由 _on_xr_ray 处理，避免重复点击。
+	return
+
+func _on_xr_menu() -> void:
+	if meeting_active:
+		return
+	_toggle_xr_board()
+
 func _visual_test_mode() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--teacher-") or a.begins_with("--shot-dir") or a.begins_with("--startshot"):
+		if a.begins_with("--teacher-") or a.begins_with("--shot-dir") or a.begins_with("--startshot") or a in ["--xr-auto", "--visit-gouba"] or a.begins_with("--art="):
 			continue
 		if a.begins_with("--"):
 			return true
@@ -531,10 +688,24 @@ func _visual_test_mode() -> bool:
 
 func _on_started(resumed: bool) -> void:
 	started = true
-	if not resumed and course_panel != null:
+	if not resumed:
+		_last_observed_place = ""
+		_focus_place = ""
+		_focus_accum.clear()
+		if stage_task != null:
+			stage_task._focus_seconds.clear()
+			stage_task._sources_read.clear()
+		if meeting != null:
+			meeting.queue_free()
+			meeting = null
+	if course_panel != null:
 		course_panel.call("_refresh_progress")
+	if TeachingSession.is_connected_to_teacher() and not TeachingSession.state.is_empty():
+		_apply_state(TeachingSession.state)
+	elif not resumed and course_panel != null:
 		course_panel.call("set_current", "N1_zunyi")
-	if resumed and course_panel != null:
+		_apply_course_state("N1_zunyi", "paper_2d")
+	elif resumed and course_panel != null:
 		var pick := ""
 		for n in course_nodes:
 			var sid := str((n as Dictionary).get("id", ""))
@@ -548,19 +719,103 @@ func _on_started(resumed: bool) -> void:
 			_apply_course_state(pick, "paper_2d")
 	if start != null:
 		start.visible = false
-	study.set("ui_blocked", false)
+	study.set("ui_blocked", meeting_active)
 	if study.get("desktop") != null:
-		study.get("desktop").enabled = true
+		study.get("desktop").enabled = not meeting_active
+	if not meeting_active:
+		_nudge_attention(str(current_state.get("map_mode", "paper_2d")))
 	_update_objective()
-	var hud0 = study.get("hud")
-	if hud0 != null:
-		var sid0 := str(course_panel.get("current_id")) if course_panel != null else "N1_zunyi"
-		var node0 := _node_by_id(sid0)
-		hud0.call("flash", "当前阶段：%s（%s）。
-先去桌 A 打开“阶段任务卡”（K 或 E），或按 M 展开山河。" % [
-			str(node0.get("title", sid0)), str(node0.get("date_label", ""))], 5.0)
+
+func _visit_meeting() -> void:
+	if started or visiting_meeting != null or start_panel == null or browsing_atlas:
+		return
+	visiting_meeting = (load(MEETING_SCENE) as PackedScene).instantiate()
+	visiting_meeting.name = "GoubaVisit"
+	visiting_meeting.set("visit_only", true)
+	start_panel.visible = false
+	start.visible = false
+	ui.visible = false
+	_set_study_visible(false)
+	add_child(visiting_meeting)
+	visiting_meeting.connect("exit_requested", _finish_meeting_visit)
+	_report_status(true)
+
+func _finish_meeting_visit() -> void:
+	if visiting_meeting == null:
+		return
+	visiting_meeting.queue_free()
+	visiting_meeting = null
+	_set_study_visible(true)
+	ui.visible = true
+	study.desktop.camera.make_current()
+	start.visible = true
+	start_panel.show_panel(LearningRecord.has_previous_session(), LearningRecord.previous_course_done())
+	_report_status(true)
+
+func _browse_campaign() -> void:
+	if _viewer == null or started or browsing_atlas:
+		return
+	var atlas_state := current_state.duplicate(true)
+	atlas_state.merge({"learning_mode": "free_browse", "map_scope": "global", "map_mode": "paper_2d", "focus_location": ""}, true)
+	browsing_atlas = true
+	_viewer.apply_teaching_state(atlas_state)
+	_viewer.open_map_inspect()
+
+func _on_reader_opened() -> void:
+	study.set("ui_blocked", true)
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = false
+
+func _on_reader_closed() -> void:
+	if browsing_atlas:
+		browsing_atlas = false
+		if TeachingSession.is_connected_to_teacher() and not TeachingSession.state.is_empty():
+			_apply_state(TeachingSession.state)
+		else:
+			_viewer.apply_teaching_state(current_state)
+	var in_room := started and not meeting_active
+	study.set("ui_blocked", not in_room)
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = in_room
+
+func _open_stage_map() -> void:
+	if not started or meeting_active or _viewer == null or study.get("ui_blocked"):
+		return
+	_viewer.open_map_inspect()
+
+func _return_to_entrance() -> void:
+	if not started or meeting_active or start_panel == null or study.get("ui_blocked"):
+		return
+	_tick_focus_seconds()
+	started = false
+	LearningRecord.suspend_session()
+	_on_reader_opened()
+	start.visible = true
+	start_panel.show_panel(LearningRecord.session_id != "", LearningRecord.previous_course_done())
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+func _input(event: InputEvent) -> void:
+	if not started or meeting_active or _viewer == null or study.get("ui_blocked"):
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_G:
+			_open_stage_map()
+			get_viewport().set_input_as_handled()
+		elif event.physical_keycode == KEY_M:
+			_toggle_desk()
+			get_viewport().set_input_as_handled()
+
+func _toggle_desk() -> void:
+	if not started or meeting_active or study.get("ui_blocked"):
+		return
+	var next_mode := "paper_2d" if str(current_state.get("map_mode", "")) == "terrain_3d" else "terrain_3d"
+	var changed := current_state.duplicate(true)
+	changed["map_mode"] = next_mode
+	_apply_state(changed, false)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not started or meeting_active or (_viewer != null and _viewer.is_map_inspecting()):
+		return
 	if event is InputEventKey and (event as InputEventKey).pressed \
 			and not (event as InputEventKey).echo:
 		var kk := (event as InputEventKey).keycode
@@ -612,6 +867,10 @@ func _build_ui() -> void:
 	audio_label.text = "音频：初始化…"
 	_style_label(audio_label, 11, Color(0.62, 0.60, 0.54))
 	v.add_child(audio_label)
+	var map_button := UITheme.button("查阅阶段地图（G）", _open_stage_map, Color(0.36, 0.48, 0.42))
+	v.add_child(map_button)
+	var desk_button := UITheme.button("展开 / 折回桌 B（M）", _toggle_desk, Color(0.39, 0.43, 0.37))
+	v.add_child(desk_button)
 	task_btn = UITheme.button("阶段任务卡（K）", _toggle_stage_task, Color(0.62, 0.48, 0.22))
 	task_btn.custom_minimum_size = Vector2(196, 30)
 	task_btn.add_theme_font_size_override("font_size", 14)
@@ -620,6 +879,7 @@ func _build_ui() -> void:
 	course_btn.custom_minimum_size = Vector2(196, 30)
 	course_btn.add_theme_font_size_override("font_size", 14)
 	v.add_child(course_btn)
+	v.add_child(UITheme.button("返回作品入口", _return_to_entrance, Color(0.35, 0.34, 0.31)))
 
 func _style(bg: Color, border: Color, bw: int, radius: int, margin: int) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -644,10 +904,13 @@ func _on_conn(ok: bool) -> void:
 		Color(0.55, 0.78, 0.52) if ok else Color(0.66, 0.62, 0.54))
 
 func _on_state(s: Dictionary) -> void:
-	_apply_state(s)
+	if not browsing_atlas:
+		_apply_state(s)
 
 func _apply_state(s: Dictionary, from_teacher := true) -> void:
-	current_state = s.duplicate(true)
+	if _viewer != null and _viewer.is_map_inspecting():
+		_viewer.close_map_inspect()
+	s = s.duplicate(true)
 	var chapter := str(s.get("chapter_id", "N1_zunyi"))
 	var tkey := str(s.get("time_key", GeoData.time_key(float(s.get("time_sort", 10.2)))))
 	var focus := str(s.get("focus_location", ""))
@@ -673,15 +936,23 @@ func _apply_state(s: Dictionary, from_teacher := true) -> void:
 		s["time_sort"] = 10.2
 		s["focus_location"] = focus
 		s["map_scope"] = scope
-		current_state = s.duplicate(true)
-	# 早期阶段（1—2月）不显示3月军事态势：只保留地形/河流/地点
-	for n in course_nodes:
-		var nd := n as Dictionary
-		if str(nd.get("id", "")) == chapter and str(nd.get("show_military", true)) == "false":
-			s = s.duplicate(true)
-			s["layers"] = ["terrain"]
-			current_state = s.duplicate(true)
-			break
+	if scene_mode == "meeting" and chapter != "N4_gouba":
+		scene_mode = "research_room"
+		s["scene_mode"] = scene_mode
+	s["learning_mode"] = "course"
+	s["stage_revealed"] = LearningRecord.stage_revealed(chapter)
+	s["course_completed"] = _course_complete()
+	s["campaign_review"] = chapter == "N7_sidu" and s["course_completed"]
+	s = GeoData.map_access(s)
+	if str(current_state.get("chapter_id", "")) != chapter:
+		_tick_focus_seconds()
+		_last_observed_place = ""
+		if stage_task != null:
+			stage_task._focus_seconds.clear()
+	elif map_mode != "terrain_3d":
+		_tick_focus_seconds()
+	current_state = s.duplicate(true)
+	study.call("set_retrospective_access", bool(s.get("campaign_review", false)))
 	pending_focus = focus
 	if banner != null:
 		# P0-B：横幅只显示“当前教学历史日期”（节点 date_label）；
@@ -705,7 +976,7 @@ func _apply_state(s: Dictionary, from_teacher := true) -> void:
 	if from_teacher and course_panel != null:
 		course_panel.call("set_current", chapter)
 		_update_objective()
-	if scene_mode == "meeting":
+	if scene_mode == "meeting" and started:
 		_enter_meeting(s)
 	elif meeting_active:
 		_exit_meeting()
@@ -715,6 +986,8 @@ func _apply_state(s: Dictionary, from_teacher := true) -> void:
 func _enter_meeting(s: Dictionary) -> void:
 	if meeting_active:
 		return
+	if xr_map_reader != null and bool(xr_map_reader.visible):
+		_close_xr_map_reader()
 	# P0：进入会议场景前，把桌 B 最后一段停留秒数结算进任务卡
 	_tick_focus_seconds()
 	if stage_task != null and bool(stage_task.get("visible")):
@@ -738,14 +1011,32 @@ func _enter_meeting(s: Dictionary) -> void:
 		rev = bool(course_panel.call("is_revealed", "N4_gouba"))
 	meeting.call("configure_nodes", course_nodes, rev)
 	meeting_active = true
-	_set_study_visible(false)
+	_update_obs_billboard()
+	ui.visible = false
+	study.set("ui_blocked", true)
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = false
+	var xr_mode := get_viewport().use_xr and study.get("xr") != null
+	if xr_mode:
+		_set_xr_study_visible(false)
+		var rig = study.get("xr")
+		if rig.has_method("set_room_interaction_blocked"):
+			rig.call("set_room_interaction_blocked", true)
+		_set_xr_meeting_environment(true)
+		if meeting.has_method("set_xr_mode"):
+			meeting.call("set_xr_mode", true)
+	else:
+		_set_study_visible(false)
 	if study.get("hud") != null:
 		study.get("hud").call("clear_flash")
 		study.get("hud").visible = false
-	call_deferred("_set_study_visible", false)
+	if xr_mode:
+		call_deferred("_set_xr_study_visible", false)
+	else:
+		call_deferred("_set_study_visible", false)
 	meeting.visible = true
 	var cam := meeting.get_node_or_null("PreviewCamera") as Camera3D
-	if cam != null:
+	if cam != null and not xr_mode:
 		cam.make_current()
 	var focus := str(s.get("focus_location", "dagu_xinchang"))
 	meeting.call("set_beat", 3, true)
@@ -803,13 +1094,60 @@ func _set_study_visible(v: bool) -> void:
 		if c is CanvasLayer:
 			(c as CanvasLayer).visible = v
 
+func _set_xr_study_visible(v: bool) -> void:
+	# 真 XR 不可隐藏 Study 根节点：XRRig、XRCamera3D 与两手柄必须继续被追踪。
+	# 只隐藏研究室的世界物件/UI，并记住每个子节点原状态，返室逐项恢复。
+	if study == null:
+		return
+	var rig = study.get("xr")
+	if not v:
+		for c in study.get_children():
+			if c == rig:
+				continue
+			if c is CanvasLayer:
+				var layer := c as CanvasLayer
+				if not _xr_study_visibility.has(c):
+					_xr_study_visibility[c] = layer.visible
+				layer.visible = false
+			elif c is Node3D:
+				var node := c as Node3D
+				if not _xr_study_visibility.has(c):
+					_xr_study_visibility[c] = node.visible
+				node.visible = false
+		study.visible = true
+		return
+	for c in _xr_study_visibility:
+		if not is_instance_valid(c):
+			continue
+		if c is CanvasLayer:
+			(c as CanvasLayer).visible = bool(_xr_study_visibility[c])
+		elif c is Node3D:
+			(c as Node3D).visible = bool(_xr_study_visibility[c])
+	_xr_study_visibility.clear()
+	study.visible = true
+
 func _exit_meeting() -> void:
 	if not meeting_active:
 		return
 	meeting_active = false
+	ui.visible = true
+	study.set("ui_blocked", not started)
+	if study.get("desktop") != null:
+		study.get("desktop").enabled = started
+	current_state["scene_mode"] = "research_room"
 	if meeting != null:
 		meeting.visible = false
-	_set_study_visible(true)
+	var xr_mode := get_viewport().use_xr and study.get("xr") != null
+	if xr_mode:
+		_set_xr_study_visible(true)
+		_set_xr_meeting_environment(false)
+		var rig = study.get("xr")
+		if rig.has_method("set_room_interaction_blocked"):
+			rig.call("set_room_interaction_blocked", false)
+		if meeting != null and meeting.has_method("set_xr_mode"):
+			meeting.call("set_xr_mode", false)
+	else:
+		_set_study_visible(true)
 	if study.get("hud") != null:
 		study.get("hud").visible = true
 	if course_btn != null:
@@ -826,6 +1164,23 @@ func _exit_meeting() -> void:
 			str(current_state.get("time_key", "")), GeoData.focus_name(pending_focus)]
 	LearningRecord.log_event("v17_return_to_study", {"focus": pending_focus})
 	_report_status(true)
+
+func _set_xr_meeting_environment(active: bool) -> void:
+	if study == null:
+		return
+	var rig = study.get("xr")
+	var tracked_cam: Camera3D = (rig.get("camera") as Camera3D) if rig != null else null
+	if active:
+		if tracked_cam == null:
+			return
+		_xr_meeting_camera = tracked_cam
+		_xr_meeting_saved_environment = tracked_cam.environment
+		tracked_cam.environment = ImmersiveSite.viewing_environment()
+		return
+	if _xr_meeting_camera != null and is_instance_valid(_xr_meeting_camera):
+		_xr_meeting_camera.environment = _xr_meeting_saved_environment
+	_xr_meeting_camera = null
+	_xr_meeting_saved_environment = null
 
 # ---------------------------------------------------------------- 课程主线
 
@@ -846,17 +1201,10 @@ func _open_stage_task() -> void:
 		study.get("desktop").enabled = false
 	study.set("ui_blocked", true)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	# P0：先把在桌 B 已停留的秒数结算进任务卡（面板关闭期间的观察不丢失）；
-	# 再把桌 B 当前高亮地点补记为真实观察（terrain_click），并重启停留计时。
 	_tick_focus_seconds()
 	stage_task.call("open", str(course_panel.get("current_id")))
-	var hl := ""
-	if _viewer != null:
-		hl = str(_viewer.get("highlight_id"))
-	if hl != "":
-		stage_task.call("note_terrain_focus", hl)
-		_focus_place = hl
-		_focus_started = Time.get_ticks_msec() / 1000.0
+	if _last_observed_place != "":
+		stage_task.call("note_terrain_focus", _last_observed_place)
 	_update_obs_billboard()
 
 func _on_stage_task_closed() -> void:
@@ -869,6 +1217,8 @@ func _on_stage_task_closed() -> void:
 func _on_stage_task_map(sid: String, mode: String) -> void:
 	stage_task.call("close")
 	_apply_course_state(sid, mode)
+	if mode == "paper_2d":
+		_open_stage_map()
 	if audio_bus != null:
 		audio_bus.play_chime()
 
@@ -907,8 +1257,12 @@ func _on_course_stage(sid: String) -> void:
 func _on_course_map(sid: String, mode: String) -> void:
 	course_panel.call("close")
 	_apply_course_state(sid, mode)
+	if mode == "paper_2d":
+		_open_stage_map()
 
 func _on_course_meeting(sid: String) -> void:
+	if sid != "N4_gouba":
+		return
 	course_panel.call("close")
 	_on_course_stage(sid)
 	var s := current_state.duplicate(true)
@@ -917,6 +1271,13 @@ func _on_course_meeting(sid: String) -> void:
 	_apply_state(s, false)
 
 func _on_course_reveal(_sid: String) -> void:
+	if not meeting_active and _viewer != null:
+		var updated := current_state.duplicate(true)
+		updated["stage_revealed"] = LearningRecord.stage_revealed(str(updated.get("chapter_id", "")))
+		updated["course_completed"] = _course_complete()
+		updated["campaign_review"] = updated.get("chapter_id", "") == "N7_sidu" and updated["course_completed"]
+		current_state = GeoData.map_access(updated)
+		_viewer.apply_teaching_state(current_state)
 	if meeting != null:
 		var rev := bool(course_panel.call("is_revealed", "N4_gouba"))
 		meeting.call("configure_nodes", course_nodes, rev)
@@ -933,6 +1294,7 @@ func _apply_course_state(sid: String, mode: String) -> void:
 	if node.is_empty():
 		return
 	var s := current_state.duplicate(true)
+	s.erase("historical_cutoff")
 	s["chapter_id"] = sid
 	s["time_sort"] = float(node.get("sandbox_time", 8.0))
 	if int(node.get("order", 0)) <= 3:
@@ -940,12 +1302,10 @@ func _apply_course_state(sid: String, mode: String) -> void:
 	else:
 		s["time_key"] = GeoData.time_key(float(node.get("sandbox_time", 8.0)))
 	s["focus_location"] = str(node.get("location_id", ""))
-	s["map_scope"] = "global"
+	s["map_scope"] = "event"
 	s["map_mode"] = mode
 	s["scene_mode"] = "research_room"
-	# V19.1：全局态势图始终显示四渡路线与敌我态势；不再因“未到该阶段”把军事图层整层关掉，
-	# 否则桌 A 只剩河道和零星地名，学生看不到任何战役信息。
-	s["layers"] = DEFAULT_LAYERS.duplicate()
+	s["layers"] = DEFAULT_LAYERS.duplicate() if bool(node.get("show_military", true)) else ["terrain"]
 	if mode == "terrain_3d" and str(current_state.get("map_mode", "paper_2d")) != "terrain_3d":
 		var hud0 = study.get("hud")
 		if hud0 != null:
@@ -965,10 +1325,10 @@ func _nudge_attention(map_mode: String) -> void:
 	if anchor == null:
 		return
 	if map_mode == "terrain_3d":
-		desk.call("focus_at", Vector3(0.55, 0.0, 3.10),
-			anchor.global_position + Vector3(0, -0.24, 0.02), 1.15)
+		desk.call("focus_at", anchor.global_position + Vector3(0, -anchor.global_position.y, 1.95),
+			anchor.global_position + Vector3(0, 0.04, 0), 1.15)
 	else:
-		desk.call("aim_at", anchor.global_position, 1.0)
+		desk.call("focus_at", anchor.global_position + Vector3(0.02, -anchor.global_position.y, 1.46), anchor.global_position, 0.9)
 
 func _on_learning_event(entry: Dictionary) -> void:
 	var t := str(entry.get("type", ""))
@@ -991,6 +1351,8 @@ func _on_learning_event(entry: Dictionary) -> void:
 		if str(p.get("place", "")) == str(task.get("target_place", "")):
 			_log_stage_step("place")
 	elif t in ["stage_workspace_answer", "course_stage_revealed", "gouba_judgment", "gouba_reveal"]:
+		if t == "course_stage_revealed" and not meeting_active:
+			_on_course_reveal(str(entry.get("payload", {}).get("stage", "")))
 		_update_objective()
 		if stage_task != null and bool(stage_task.get("visible")):
 			stage_task.call("refresh_steps")
@@ -1048,7 +1410,10 @@ func _log_stage_step(step: String) -> void:
 
 ## 桌 B 真实点击/聚焦：累计停留秒数，并通知阶段任务卡（terrain_click 来源）
 func _on_place_focused(pid: String) -> void:
+	if not started or meeting_active:
+		return
 	_tick_focus_seconds()
+	_last_observed_place = pid
 	_focus_place = pid
 	_focus_started = Time.get_ticks_msec() / 1000.0
 	if stage_task != null and bool(stage_task.get("visible")):
@@ -1115,11 +1480,6 @@ func _update_objective() -> void:
 			str(node.get("date_label", "")), next_txt])
 		if note_label != null:
 			var note_txt := "下一步：%s\n空间步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % [next_txt, done]
-			# P0-B：仅在桌 B（三维沙盘）里，且明确标注为内部数据基线；
-			# 它不是当前教学历史日期（教学历史日期=上方 date_label）。
-			if str(current_state.get("map_mode", "")) == "terrain_3d":
-				var base := GeoData.time_key(float(current_state.get("time_sort", 8.0)))
-				note_txt += "\n沙盘态势基准（内部数据基线）：%s，非本阶段历史日期" % base
 			note_label.text = note_txt
 	if banner != null and not meeting_active:
 		banner.text = "阶段 %d/%d ｜ %s ｜ %s" % [int(node.get("order", 0)), course_nodes.size(),
@@ -1166,7 +1526,18 @@ func _report_status(force: bool) -> void:
 	_last_status = sig
 	TeachingSession.report_status(status)
 
+func _course_complete() -> bool:
+	if course_nodes.is_empty():
+		return false
+	for node in course_nodes:
+		if not LearningRecord.stage_revealed(str(node.get("id", ""))):
+			return false
+	return true
+
 func _build_status() -> Dictionary:
+	if not started:
+		var place := "meeting_visit" if visiting_meeting != null else ("atlas" if browsing_atlas else "entrance")
+		return {"student_id": "local", "scene": place, "learning_mode": "free_browse", "gouba_revealed": false, "ts": int(Time.get_unix_time_from_system())}
 	var tasks := {}
 	for k in ["review", "locate", "essay", "evidence"]:
 		tasks[k] = LearningRecord.is_task_completed(k)
@@ -1178,6 +1549,9 @@ func _build_status() -> Dictionary:
 		plan = int(meeting.get("sandbox").call("plan_point_count"))
 	return {
 		"student_id": "local",
+		"stage_revealed": LearningRecord.stage_revealed(str(current_state.get("chapter_id", ""))),
+		"gouba_revealed": LearningRecord.stage_revealed("N4_gouba"),
+		"course_completed": _course_complete(),
 		"scene": "meeting" if meeting_active else "research_room",
 		"chapter_id": str(current_state.get("chapter_id", "")),
 		"teaching_date": GeoData.node_date_label(str(current_state.get("chapter_id", ""))),

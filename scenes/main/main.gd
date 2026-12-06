@@ -30,7 +30,11 @@ var xr: XRRig
 var interact_sys: InteractionSystem
 
 var is_xr := false
+signal course_sources_requested
+signal course_directory_requested
+
 var course_mode := false
+var _retrospective_access := false
 var ui_blocked := false
 var _boot_done := false
 var _was_locked := false
@@ -71,7 +75,11 @@ func _detect_mode() -> void:
 	# 引擎启动期的 OpenXR 自动探测在没有运行时的机器上会挂起（含窗口模式），
 	# 因此改为游戏代码里主动 initialize：失败立即回退桌面模式。
 	var xr_iface := XRServer.find_interface("OpenXR")
-	if xr_iface != null and xr_iface.initialize():
+	var engine_args := OS.get_cmdline_args()
+	var mode_idx := engine_args.find("--xr-mode")
+	var mode := engine_args[mode_idx + 1] if mode_idx >= 0 and mode_idx + 1 < engine_args.size() else "default"
+	var wants_xr := mode == "on" or (mode != "off" and (OS.has_feature("shanhe_xr") or OS.get_cmdline_user_args().has("--xr-auto")))
+	if wants_xr and xr_iface != null and (xr_iface.is_initialized() or xr_iface.initialize()):
 		is_xr = true
 		get_viewport().use_xr = true
 	print("[BOOT] 0/6 模式判定：%s（OpenXR 接口存在=%s）" %
@@ -120,10 +128,14 @@ func _build_everything() -> void:
 		await ad.build(self)
 		ad.interact_requested.connect(_open_reader)
 		docs.append(ad)
+		if course_mode and str(doc.get("id", "")) != "D-mapnotice":
+			ad.visible = false
+			ad.process_mode = Node.PROCESS_MODE_DISABLED
 
 	# 5. 展板
 	print("[BOOT] 5/6 生成时间轴与结果展板…")
 	timeline = TimelineBoard.new()
+	timeline.study_guide = course_mode
 	add_child(timeline)
 	timeline.global_transform = Transform3D(room.timeline_anchor.global_transform.basis,
 		room.timeline_anchor.global_position)
@@ -194,7 +206,9 @@ func _build_everything() -> void:
 	hud.set_mode("模式：%s ｜ 折叠的山河·第一关（思政课教学模块 v0.2）" %
 		("XR（OpenXR）" if is_xr else "桌面调试/投屏画面（未接头显）"))
 	hud.set_objective("阶段2 VR实践：读档案 → 展开地形 → 任务A/B/C + 证据分类 → 按 O 导出（F 可随时重看导入）")
-	if is_xr:
+	if course_mode:
+		hud.clear_flash()
+	elif is_xr:
 		hud.flash("欢迎来到档案研究室。\n（XR：教学导入面板当前仅桌面窗口可见，头显内世界空间UI列入 P1）", 4.5)
 	elif not _autotest and not _screenshots:
 		_open_intro()
@@ -282,6 +296,8 @@ func _process(_delta: float) -> void:
 		result_board.refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or (course_mode and ui_blocked):
+		return
 	if not _boot_done:
 		return
 	if event.is_action_pressed("interact") and not ui_blocked:
@@ -357,7 +373,18 @@ func _handle_escape() -> void:
 
 # ---------------------------------------------------------------- 面板开合
 
+func set_retrospective_access(allowed: bool) -> void:
+	if not course_mode or allowed == _retrospective_access:
+		return
+	_retrospective_access = allowed
+	for document in docs:
+		var available: bool = allowed or str(document.doc.get("id", "")) == "D-mapnotice"
+		document.visible = available
+		document.process_mode = Node.PROCESS_MODE_INHERIT if available else Node.PROCESS_MODE_DISABLED
+
 func _open_reader(doc: Dictionary) -> void:
+	if course_mode and not _retrospective_access and str(doc.get("id", "")) != "D-mapnotice":
+		return
 	if _autotest or _screenshots:
 		# 自动模式下仍走完整记录逻辑，但不阻塞输入
 		reader.open(doc)
@@ -368,6 +395,9 @@ func _open_reader(doc: Dictionary) -> void:
 	_enter_ui()
 
 func _open_evidence() -> void:
+	if course_mode and not _retrospective_access:
+		course_sources_requested.emit()
+		return
 	if evidence.is_open():
 		return
 	_was_locked = Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
@@ -375,6 +405,9 @@ func _open_evidence() -> void:
 	_enter_ui()
 
 func _open_review() -> void:
+	if course_mode and not _retrospective_access:
+		course_directory_requested.emit()
+		return
 	if review.is_open():
 		return
 	_was_locked = Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
@@ -462,8 +495,6 @@ func _render_map_only() -> void:
 
 func _on_unfold_finished() -> void:
 	if course_mode:
-		hud.set_objective("观察桌 B 山河：拖动旋转、滚轮缩放，然后按 Tab 回到课程记录你的解释")
-		hud.flash("山河已展开。\n这是教学示意地形，不是1935年精确地貌复原；真实高程未被修改。", 4.0)
 		return
 	hud.set_objective("任务B：点击渡口标记定位（二郎滩·太平渡·九溪口·林滩），按 B 提交“渡口+史料依据”；任务A 按 R，任务C 按 C")
 	hud.flash("地图已展开为概略三维河谷地形。\n注意：这是教学示意模型，不是1935年精确地貌复原。", 4.0)

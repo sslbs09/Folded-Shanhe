@@ -41,7 +41,7 @@ const P_NODES = path.join(ROOT, "data", "experience", "timeline_nodes.json");
 const P_SOURCES = path.join(ROOT, "data", "history", "sources.json");
 const P_VIEW = path.join(ROOT, "data", "experience", "map_view.json");
 const P_RIVER = path.join(ROOT, "data", "terrain_real", "chishui_river_layer.json");
-const P_BATTLE = path.join(ROOT, "data", "prototype", "battle_map_v08.json");
+const P_CAMPAIGN = path.join(ROOT, "data", "prototype", "campaign_routes_1935.json");
 const P_RELIEF = path.join(ROOT, "data", "terrain_real", "hillshade", "manifest.json");
 const P_GLOBAL_IMG = path.join(ROOT, "data", "terrain_real", "hillshade", "global_relief.jpg");
 const P_ZG_IMG = path.join(ROOT, "data", "terrain_real", "hillshade", "zg_relief.jpg");
@@ -58,20 +58,27 @@ const mapView = JSON.parse(fs.readFileSync(P_VIEW, "utf8"));
 let riverRoot = { segments: [] };
 try { riverRoot = JSON.parse(fs.readFileSync(P_RIVER, "utf8")); } catch (e) { /* 河道层可选 */ }
 const relief = JSON.parse(fs.readFileSync(P_RELIEF, "utf8"));
-const campaign = JSON.parse(fs.readFileSync(P_BATTLE, "utf8")).events || [];
+const campaignData = JSON.parse(fs.readFileSync(P_CAMPAIGN, "utf8"));
+const campaign = campaignData.routes || [];
 
 const nodeTimes = {};
 for (const n of nodes) nodeTimes[n.id] = Number(n.sandbox_time == null ? 10.0 : n.sandbox_time);
 
+const initialNode = nodes.find(n => n.id === mapView.default_chapter) || nodes[0];
 let state = {
-  chapter_id: "N4_gouba",
-  time_key: "1935-03-10",
-  time_sort: 10.2,
-  focus_location: "dagu_xinchang",
-  map_scope: "event",
+  chapter_id: initialNode.id,
+  time_key: mapView.chapter_cutoffs[initialNode.id],
+  historical_cutoff: mapView.chapter_cutoffs[initialNode.id],
+  time_sort: nodeTimes[initialNode.id],
+  focus_location: initialNode.location_id,
+  map_scope: "global",
   map_mode: "paper_2d",
   scene_mode: "research_room",
-  layers: ["terrain", "red_ops", "kmt_ops", "battle_sites"],
+  learning_mode: "course",
+  stage_revealed: false,
+  campaign_review: false,
+  course_completed: false,
+  layers: ["terrain"],
   revision: 1,
 };
 
@@ -172,6 +179,36 @@ function bboxForState(s) {
   };
 }
 
+// Teacher review is local UI state. This endpoint only accepts course states.
+function studentRevealed(chapter) {
+  return !!studentStatus && ((Array.isArray(studentStatus.revealed_stages) && studentStatus.revealed_stages.includes(chapter)) ||
+    (studentStatus.course_stage === chapter && studentStatus.stage_revealed === true) ||
+    (chapter === mapView.meeting_chapter && studentStatus.gouba_revealed === true));
+}
+function teachingState(patch) {
+  const next = { ...state, ...patch };
+  const chapter = nodes.find(n => n.id === next.chapter_id);
+  if (!chapter) throw new Error("unknown chapter");
+  if (!locations.some(l => l.location_id === next.focus_location)) throw new Error("unknown location");
+  if (!["paper_2d", "terrain_3d"].includes(next.map_mode) || !["global", "event"].includes(next.map_scope) ||
+      !["research_room", "meeting"].includes(next.scene_mode)) throw new Error("invalid view");
+  if (next.scene_mode === "meeting" && next.chapter_id !== mapView.meeting_chapter) throw new Error("meeting chapter only");
+  if (!Array.isArray(next.layers) || next.layers.some(x => !mapView.default_layers.includes(x))) throw new Error("invalid layers");
+  if (typeof next.time_sort !== "number" || !Number.isFinite(next.time_sort)) throw new Error("invalid time");
+  if (chapter.order > 4 && !studentRevealed(mapView.meeting_chapter)) {
+    const error = new Error("请先在学生端完成苟坝判断并揭示，再发布后续阶段。"); error.status = 409; throw error;
+  }
+  const revealed = studentRevealed(chapter.id);
+  const ceiling = revealed ? mapView.node_end_time[chapter.id] : nodeTimes[chapter.id];
+  const cutoff = (revealed ? mapView.chapter_revealed_cutoffs : mapView.chapter_cutoffs)[chapter.id];
+  return { ...next,
+    learning_mode: "course", campaign_review: false, course_completed: false,
+    stage_revealed: revealed, historical_cutoff: cutoff, time_key: cutoff,
+    time_sort: Math.max(mapView.time_min, Math.min(next.time_sort, ceiling)),
+    layers: mapView.early_chapters.includes(chapter.id) ? ["terrain"] : next.layers,
+  };
+}
+
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://127.0.0.1");
   if (u.pathname === "/api/data") {
@@ -185,6 +222,7 @@ const server = http.createServer((req, res) => {
       node_times: nodeTimes,
       rivers: riverRoot.segments || [],
       campaign,
+      campaign_data: campaignData,
       map_view: mapView,
       relief,
       bbox: bboxForState(state),
@@ -209,14 +247,16 @@ const server = http.createServer((req, res) => {
     req.on("end", () => {
       try {
         const patch = JSON.parse(body || "{}");
-        const allowed = ["chapter_id", "time_key", "time_sort", "focus_location", "map_scope", "map_mode", "scene_mode", "layers"];
-        for (const k of allowed) if (k in patch) state[k] = patch[k];
+        const allowed = ["chapter_id", "time_sort", "focus_location", "map_scope", "map_mode", "scene_mode", "layers"];
+        const filtered = {};
+        for (const k of allowed) if (k in patch) filtered[k] = patch[k];
+        state = teachingState(filtered);
         state.revision++;
         broadcast({ type: "state", state });
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true, state }));
       } catch (e) {
-        res.writeHead(400); res.end("bad json");
+        res.writeHead(e.status || 400, { "content-type": "application/json" }); res.end(JSON.stringify({ok:false,error:e.message}));
       }
     });
     return;
