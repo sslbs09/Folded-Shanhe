@@ -648,7 +648,7 @@ func _run_e2e() -> void:
 	checks["gate_locked"] = _locked(_node("N5_lubanchang")) and nb != null and nb.disabled
 	room.call("set_beat", 4, true)
 	room.set("pending_stance", "oppose")
-	(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
+	(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场（GX-07），主力十二日才能集中（GX-10）。"
 	(room.get("ct_missing") as LineEdit).text = "滇军到达时间"
 	room.call("_submit_judgment")
 	await get_tree().process_frame
@@ -734,7 +734,7 @@ func _run_hshots(dir: String) -> void:
 	await _shot(dir + "/v13_05_back_room.png")
 	room.call("set_beat", 4, true)
 	room.set("pending_stance", "oppose")
-	(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
+	(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场（GX-07），主力十二日才能集中（GX-10）。"
 	(room.get("ct_missing") as LineEdit).text = "滇军到达时间"
 	room.call("_submit_judgment")
 	await get_tree().process_frame
@@ -780,7 +780,7 @@ func _setup_hdemo() -> void:
 			"act": func() -> void:
 				room.call("set_beat", 4, true)
 				room.set("pending_stance", "oppose")
-				(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场，主力十二日才能集中（GX-07）。"
+				(room.get("ct_reason") as LineEdit).text = "反对进攻：滇军可能先到新场（GX-07），主力十二日才能集中（GX-10）。"
 				(room.get("ct_missing") as LineEdit).text = "滇军到达时间"},
 		{"frame": 390, "pos": func() -> Vector2: return _panel_screen("PanelControl"),
 			"act": func() -> void: room.call("_submit_judgment")},
