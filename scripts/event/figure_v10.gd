@@ -7,6 +7,40 @@ const PROC_SEATED_H := 1.30
 const ASSET_DIR := "res://assets/figures/generated/"
 const PEOPLE := ["mao", "zhou_enlai", "zhang_wentian", "zhu_de", "wang_jiaxiang", "chen_yun"]
 static var _scenes: Dictionary = {}
+static var _vcol_surface_cache: Dictionary = {}
+static var _vcol_material_cache: Dictionary = {}
+
+## glTF 把肤色、裤装与八角帽的颜色写进 COLOR_0，材质的 baseColorFactor 留空（默认白）。
+## Godot 4.7 导入后 albedo 仍是白色、vertex_color_use_as_albedo 为 false，这三类表面在成品里就泛白。
+## 按 glTF 语义：COLOR_0 是线性值，与 baseColor 相乘。这里为带 COLOR_0 的表面补上开关。
+static func _fix_vertex_color_materials(character: Node3D) -> void:
+	for node in character.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var mesh := mi.mesh
+		if mesh == null:
+			continue
+		var mesh_key := mesh.get_instance_id()
+		var surfaces: Array = _vcol_surface_cache.get(mesh_key, [])
+		if not _vcol_surface_cache.has(mesh_key):
+			for s in mesh.get_surface_count():
+				if (mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0:
+					surfaces.append(s)
+			_vcol_surface_cache[mesh_key] = surfaces
+		for s in surfaces:
+			var base := mesh.surface_get_material(int(s))
+			if base == null or not (base is BaseMaterial3D):
+				continue
+			var base_mat := base as BaseMaterial3D
+			if base_mat.vertex_color_use_as_albedo:
+				continue
+			var mat_key := base_mat.get_instance_id()
+			var fixed: BaseMaterial3D = _vcol_material_cache.get(mat_key, null)
+			if fixed == null:
+				fixed = base_mat.duplicate() as BaseMaterial3D
+				fixed.vertex_color_use_as_albedo = true
+				fixed.vertex_color_is_srgb = false
+				_vcol_material_cache[mat_key] = fixed
+			mi.set_surface_override_material(int(s), fixed)
 
 static func build(cfg: Dictionary) -> Node3D:
 	var root := Node3D.new()
@@ -23,6 +57,7 @@ static func build(cfg: Dictionary) -> Node3D:
 	var character := packed.instantiate() as Node3D
 	character.name = "Character"
 	root.add_child(character)
+	_fix_vertex_color_materials(character)
 	var skeleton: Skeleton3D = null
 	for candidate in character.find_children("*", "Skeleton3D", true, false):
 		skeleton = candidate as Skeleton3D
