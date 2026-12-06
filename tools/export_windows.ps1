@@ -51,4 +51,40 @@ foreach ($file in @('docs/GeoAudit-01_地理审查报告.md','docs/苟坝会议�
 }
 Copy-Item -LiteralPath (Join-Path $root 'docs/Spatial-Atlas.md') -Destination (Join-Path $out '使用说明.md')
 Invoke-Engine @('--headless','--path',$PSScriptRoot,'--script',(Join-Path $PSScriptRoot 'export_engine_notices.gd'),'--',(Join-Path $licenseDir 'Godot.txt'))
+$guardReportPath = Join-Path $root 'docs\evidence\HISTORYGUARD\history_guard_report.json'
+$guardReport = Get-Content -LiteralPath $guardReportPath -Raw | ConvertFrom-Json
+$artifactPaths = @(
+    'Windows\Shanhe.exe',
+    'XR\ShanheXR.exe',
+    'Teacher\Start-Teacher.cmd'
+)
+$artifacts = @()
+foreach ($rel in $artifactPaths) {
+    $full = Join-Path $out $rel
+    $artifacts += [ordered]@{
+        path = $rel.Replace('\','/')
+        bytes = (Get-Item -LiteralPath $full).Length
+        sha256 = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLower()
+    }
+}
+$manifest = [ordered]@{
+    product = 'Spatial Atlas / 折叠的山河'
+    version = Split-Path -Leaf $out
+    built_at = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK')
+    git_commit = (& git -C $root rev-parse --short HEAD).Trim()
+    git_branch = (& git -C $root rev-parse --abbrev-ref HEAD).Trim()
+    history_guard = [ordered]@{
+        result = [string]$guardReport.result
+        checks = [int]$guardReport.checks
+        failures = [int]$guardReport.failure_count
+        report = 'docs/evidence/HISTORYGUARD/history_guard_report.json'
+    }
+    map_review = [ordered]@{
+        status = 'unapproved'
+        review_number = ''
+        note = '教学示意底图（OSM + AWS Terrain Tiles），未送审、无审图号；公开前须按《地图管理条例》送审或改用标准地图/天地图。'
+    }
+    artifacts = $artifacts
+}
+[IO.File]::WriteAllText((Join-Path $out 'RELEASE_INFO.json'), ($manifest | ConvertTo-Json -Depth 6) + "`r`n", [Text.UTF8Encoding]::new($false))
 Write-Output $out

@@ -1,15 +1,15 @@
 {
   "schema_version": "0.1",
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "note": "本文件是第一关史实表述的唯一事实台账。修改史实先改这里，再同步 data/ 与 scripts/ 中的上屏文字；tools_src/history_guard.gd 在每次导出前校验关键表述与禁用旧说。",
   "facts": [
     {
       "id": "F-001",
       "topic": "鲁班场战斗伤亡",
       "statement": "1935年3月15日红军进攻鲁班场周浑元纵队，攻击未克，当夜撤出战斗；红军伤亡489人（林彪、聂荣臻3月17日向总部报告）。",
-      "source_ids": ["S19", "S20"],
-      "confidence": "档案报告（黄道炫文转引）+ 国防部／中国军网报道互证",
-      "variants": ["后世有未溯源的更高伤亡说法，不采"],
+      "source_ids": ["S19", "S20", "S21"],
+      "confidence": "已核到1984年《红军转战贵州》第123页报告出处；国防部／中国军网报道互证。489为3月17日报告中的伤亡统计，不等同于全部牺牲人数",
+      "variants": ["后世有更高的伤亡或牺牲说法（含仁怀当地口述“远不止489”），未见原始档案，暂不采用"],
       "used_in": ["gouba_meeting.json B9/E-GX20", "gouba_snapshots.json", "ops_v09.json", "timeline_nodes.json N5"]
     },
     {
@@ -88,9 +88,9 @@
       "id": "F-010",
       "topic": "鲁班场参战兵力",
       "statement": "鲁班场战斗红军投入14个团，国民党军应战12个团。",
-      "source_ids": ["S19"],
-      "confidence": "黄道炫文引档案统计",
-      "variants": [],
+      "source_ids": ["S19", "S20"],
+      "confidence": "黄道炫文引档案统计；中国军网另记战前守军8个团，口径不同",
+      "variants": ["中国军网2019-07-14记战前鲁班场守军8个团；12个团为应战总数口径"],
       "used_in": ["gouba_meeting.json E-GX20"]
     }
   ],
