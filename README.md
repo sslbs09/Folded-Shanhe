@@ -31,7 +31,7 @@
 
 ```bash
 # 方式一：编辑器打开
-Godot_v4.7.2-stable_win64.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR
+Godot_v4.7.2-stable_win64.exe --path E:\PROJECTS\FOLDED-SHANHE\development\reading-room
 
 # 方式二：桌面主流程（默认，完全不请求 OpenXR）
 启动_XR.bat desktop
@@ -61,7 +61,7 @@ XR 入口：`scenes/xr/research_room_xr.tscn`（`启动_XR.bat auto|on`；无头
 
 ```bash
 # 桌面（无需 XR Runtime）：全局沙盘 → 历史主线 7 节点 → 苟坝空间面板会议 → 判断/揭示 → 复盘/导出
-Godot_v4.7.2-stable_win64_console.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --scene res://scenes/experience/long_march.tscn
+Godot_v4.7.2-stable_win64_console.exe --path E:\PROJECTS\FOLDED-SHANHE\development\reading-room --scene res://scenes/experience/long_march.tscn
 
 # XR 入口（研究室双桌；需 OpenXR 运行时）
 Godot_v4.7.2-stable_win64_console.exe --path . --scene res://scenes/xr/research_room_xr.tscn --xr-mode on
@@ -82,7 +82,7 @@ Windows 演示包：`builds/LongMarchV12/`（桌面）与 `builds/LongMarchV12_X
 
 ```bash
 # 左人物 / 中对话 / 右地点快照与兵线态势；复用既有 Beat/claims/史料
-Godot_v4.7.2-stable_win64_console.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --scene res://scenes/prototype/gouba_dialogue.tscn
+Godot_v4.7.2-stable_win64_console.exe --path E:\PROJECTS\FOLDED-SHANHE\development\reading-room --scene res://scenes/prototype/gouba_dialogue.tscn
 ```
 
 说明：`docs/苟坝会议推演UI原型.md`（布局/交互/自检）、
@@ -106,15 +106,21 @@ Godot_v4.7.2-stable_win64_console.exe --path E:\ZCODE\work\FOLDED-SHANHE-VR --sc
 ### 自动验收（P0 + 教学闭环自检，无需显示器）
 
 ```bash
-Godot_v4.7.2-stable_win64_console.exe --headless --path E:\ZCODE\work\FOLDED-SHANHE-VR -- --autotest
+Godot_v4.7.2-stable_win64_console.exe --headless --path E:\PROJECTS\FOLDED-SHANHE\development\reading-room -- --autotest
 # A1–A9 功能 + A10–A14 教学闭环；输出 AUTOTEST_PASS / AUTOTEST_FAIL，退出码 0/1
 ```
 
 ### 演示截图采集
 
 ```bash
-Godot_v4.7.2-stable_win64_console.exe --xr-mode off --path E:\ZCODE\work\FOLDED-SHANHE-VR -- --screenshots --shot-dir=<目录>
+Godot_v4.7.2-stable_win64_console.exe --xr-mode off --path E:\PROJECTS\FOLDED-SHANHE\development\reading-room -- --screenshots --shot-dir=<目录>
 ```
+
+### 工程审计（2026-12-07）
+
+性能基线、依赖可达性、边界修复与架构重审见
+[`docs/ENGINEERING_AUDIT_2026-12-07.md`](docs/ENGINEERING_AUDIT_2026-12-07.md)。
+当前 headless 自动验收 **24/24 PASS**（`AUTOTEST_PASS`，退出码 0）。
 
 ## 3. 目录结构
 

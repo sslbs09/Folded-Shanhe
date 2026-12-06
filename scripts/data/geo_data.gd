@@ -387,6 +387,8 @@ func elev_at(lon: float, lat: float) -> float:
 	if img == null:
 		return -9999.0
 	var bbox: Array = zg_bbox if kind == "zg" else global_bbox
+	if not bbox_contains(bbox, lon, lat):
+		return -9999.0
 	var zoom := 12 if kind == "zg" else 10
 	var p := _lonlat_to_dem_px(lon, lat, bbox, zoom)
 	var w := img.get_width()

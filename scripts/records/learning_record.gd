@@ -415,15 +415,16 @@ func save() -> bool:
 		"summary": get_summary(),
 		"events": _events,
 	}
+	var text := JSON.stringify(doc, "  ")
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		push_warning("[LearningRecord] 写入失败: %s" % path)
 		return false
-	f.store_string(JSON.stringify(doc, "  "))
+	f.store_string(text)
 	f.close()
 	var fl := FileAccess.open(RECORD_DIR + "latest.json", FileAccess.WRITE)
 	if fl != null:
-		fl.store_string(JSON.stringify(doc, "  "))
+		fl.store_string(text)
 		fl.close()
 	return true
 

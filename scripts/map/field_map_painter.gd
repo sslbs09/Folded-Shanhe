@@ -45,6 +45,9 @@ func set_overview(v: bool) -> void:
 
 func set_view(p_bbox: Array, p_focus: String, p_time: float, p_chapter: String,
 		p_layers: Array, p_scope: String) -> void:
+	if not _valid_bbox(p_bbox):
+		push_warning("[FieldMapPainter] 拒绝非法 bbox: %s" % str(p_bbox))
+		return
 	bbox = p_bbox.duplicate()
 	focus_id = p_focus
 	time_sort = p_time
@@ -52,6 +55,14 @@ func set_view(p_bbox: Array, p_focus: String, p_time: float, p_chapter: String,
 	layers = p_layers.duplicate()
 	scope = p_scope
 	queue_redraw()
+
+func _valid_bbox(b: Array) -> bool:
+	if b.size() < 4:
+		return false
+	for v in b:
+		if not is_finite(float(v)):
+			return false
+	return float(b[2]) > float(b[0]) and float(b[3]) > float(b[1])
 
 # ---------------------------------------------------------------- 绘制
 

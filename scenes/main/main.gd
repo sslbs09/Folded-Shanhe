@@ -74,14 +74,18 @@ func _detect_mode() -> void:
 	# 运行时初始化 OpenXR（xr/openxr/enabled=false）：
 	# 引擎启动期的 OpenXR 自动探测在没有运行时的机器上会挂起（含窗口模式），
 	# 因此改为游戏代码里主动 initialize：失败立即回退桌面模式。
-	var xr_iface := XRServer.find_interface("OpenXR")
 	var engine_args := OS.get_cmdline_args()
 	var mode_idx := engine_args.find("--xr-mode")
 	var mode := engine_args[mode_idx + 1] if mode_idx >= 0 and mode_idx + 1 < engine_args.size() else "default"
 	var wants_xr := mode == "on" or (mode != "off" and (OS.has_feature("shanhe_xr") or OS.get_cmdline_user_args().has("--xr-auto")))
-	if wants_xr and xr_iface != null and (xr_iface.is_initialized() or xr_iface.initialize()):
-		is_xr = true
-		get_viewport().use_xr = true
+	# 关键：桌面包不要先调 find_interface。OpenXR loader 的探测本身就会
+	# 让无头显的桌面启动多等约 1–2 秒；只有确实想要 XR 时才加载它。
+	var xr_iface: XRInterface = null
+	if wants_xr:
+		xr_iface = XRServer.find_interface("OpenXR")
+		if xr_iface != null and (xr_iface.is_initialized() or xr_iface.initialize()):
+			is_xr = true
+			get_viewport().use_xr = true
 	print("[BOOT] 0/6 模式判定：%s（OpenXR 接口存在=%s）" %
 		["XR" if is_xr else "桌面调试", xr_iface != null])
 
@@ -575,6 +579,9 @@ func _wait_until(cond: Callable, timeout_s := 6.0) -> bool:
 func _run_autotest() -> void:
 	var fails: Array = []
 	print("=== 《折叠的山河》第一关 自动验收开始 ===")
+	# 自动验收必须从干净会话开始，否则上一次的 read_archive / intro_viewed
+	# 会让 A6、A14 之类的计数断言假失败（记录本身会归档，不丢旧数据）。
+	LearningRecord.reset_session()
 
 	# A1 历史数据审计（含教学流程数据引用链）
 	var problems := HistoryData.get_audit_problems()
@@ -591,6 +598,14 @@ func _run_autotest() -> void:
 	else:
 		fails.append("A2 中文字体不可用")
 
+	# A2b DEM 边界：bbox 外必须返回哨兵值，不能被 clamp 成边缘高程
+	var dem_out := GeoData.elev_at(0.0, 0.0)
+	var dem_in := GeoData.elev_at(106.3717, 27.8547)
+	if dem_out <= -9000.0 and dem_in > -1000.0:
+		print("[PASS] A2b DEM 边界：界外=%.0f m，界内茅台河谷=%.0f m" % [dem_out, dem_in])
+	else:
+		fails.append("A2b DEM 边界异常：界外=%.1f 界内=%.1f" % [dem_out, dem_in])
+
 	# A3 场景装配
 	var need := [room, viewer, hud, reader, evidence, review, intro, locate, essay, timeline, result_board, interact_sys, desktop if not is_xr else xr]
 	var missing := 0
@@ -603,6 +618,9 @@ func _run_autotest() -> void:
 		fails.append("A3 装配不完整：missing=%d docs=%d/%d" % [missing, docs.size(), HistoryData.documents.size()])
 
 	# A4 地图展开
+	# 自动验收在 main._ready() 的同帧启动；Tween 需要先进入场景树处理一帧，
+	# 否则 headless 下会卡在 FOLDED 状态直到超时（真实交互路径不受影响）。
+	await get_tree().process_frame
 	viewer.start_unfold(true)
 	var unfolded := await _wait_until(func() -> bool: return viewer.is_interactive(), 10.0)
 	if unfolded:
@@ -611,25 +629,36 @@ func _run_autotest() -> void:
 		fails.append("A4 地图展开超时未完成")
 
 	# A5 地点定位（V17：V09 统一地点，含高亮与记录）
+	# 先回到全域视野：focus_place 按设计只接受当前 bbox 内的地点，
+	# 逐点测试前必须把地形视野恢复到全域，否则会把“视野外”误判成“不可定位”。
+	viewer.call("_rebuild_field", GeoData.global_bbox)
+	await get_tree().process_frame
 	var place_ok := true
 	var placed := 0
+	var failed_places: Array = []
 	for p in GeoData.locations:
-		var r: Dictionary = viewer.focus_place(str(p.get("location_id", "")))
+		var lid := str(p.get("location_id", ""))
+		var r: Dictionary = viewer.focus_place(lid)
 		if r.is_empty():
 			place_ok = false
+			failed_places.append(lid)
 		else:
 			placed += 1
 	if place_ok:
 		print("[PASS] A5 全部 %d 个 V09 地点可定位（含来源/精度注记）" % placed)
 	else:
-		fails.append("A5 存在无法定位的 V09 地点")
+		fails.append("A5 存在无法定位的 V09 地点: %s" % str(failed_places))
 
 	# A6 档案阅读（校验卡面数据非空 + 阅读记录）
+	# 课程模式只开放地图公告；验收要检查四张档案卡，需临时打开“回顾访问”。
+	var saved_retro := _retrospective_access
+	_retrospective_access = true
 	var doc_data_ok := true
 	for d in docs:
 		if d.doc.is_empty() or str(d.doc.get("title", "")) == "":
 			doc_data_ok = false
 		_open_reader(d.doc)
+	_retrospective_access = saved_retro
 	var read_count: int = LearningRecord.get_summary().get("events_by_type", {}).get("read_archive", 0)
 	if doc_data_ok and read_count == docs.size() and docs.size() > 0:
 		print("[PASS] A6 档案卡全部可打开阅读（%d 张，标题与来源行完整）" % docs.size())

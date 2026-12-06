@@ -66,6 +66,10 @@ func _ready() -> void:
 	process_priority = 1000
 	_build_ui()
 	var ps: PackedScene = load(MAIN_SCENE)
+	if ps == null:
+		push_error("[V17] 主场景加载失败: %s" % MAIN_SCENE)
+		get_tree().quit(1)
+		return
 	study = ps.instantiate()
 	study.name = "Study"
 	study.set("course_mode", true)
@@ -78,11 +82,15 @@ func _ready() -> void:
 		await get_tree().process_frame
 		guard += 1
 	_viewer = study.get("viewer")
-	if _viewer != null and _viewer.has_signal("place_focused"):
-		_viewer.place_focused.connect(_on_place_focused)
 	if _viewer != null:
-		_viewer.map_inspect_opened.connect(_on_reader_opened)
-		_viewer.map_inspect_closed.connect(_on_reader_closed)
+		if _viewer.has_signal("place_focused"):
+			_viewer.place_focused.connect(_on_place_focused)
+		if _viewer.has_signal("map_inspect_opened"):
+			_viewer.map_inspect_opened.connect(_on_reader_opened)
+		if _viewer.has_signal("map_inspect_closed"):
+			_viewer.map_inspect_closed.connect(_on_reader_closed)
+	else:
+		push_error("[V17] TerrainViewer 未就绪，地图查阅/定位功能不可用")
 	print("[V17] viewport=", get_viewport().get_visible_rect().size, " window=", DisplayServer.window_get_size())
 	if study.get("desktop") != null:
 		var cam: Camera3D = study.get("desktop").camera
