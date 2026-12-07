@@ -254,6 +254,9 @@ func _draw() -> void:
 	_label_bounds = mr.grow(-2.0)
 	_draw_relief(mr)
 	_draw_graticule(mr)
+	if overview:
+		# 借参考片的“地形退后、路线在前”：只压一层薄纸色，不抹掉地形。
+		draw_rect(mr, Color(0.95, 0.92, 0.84, 0.14))
 	_draw_rivers(mr)
 	if overview:
 		_draw_focus(mr)
@@ -516,15 +519,15 @@ func _label_with_leader(p: Vector2, text: String, off: Vector2) -> void:
 	_draw_label_box(lp, text, INK, 16)
 	_placed.append(r)
 
-func _arrowhead(tip: Vector2, dir: Vector2, col: Color) -> void:
+func _arrowhead(tip: Vector2, dir: Vector2, col: Color, length := 15.0, half_width := 7.0) -> void:
 	if dir.length() < 0.5:
 		return
 	var d := dir.normalized()
 	var n := Vector2(-d.y, d.x)
 	var p := PackedVector2Array([
-		tip + d * 15.0,
-		tip - d * 2.0 + n * 7.0,
-		tip - d * 2.0 - n * 7.0,
+		tip + d * length,
+		tip - d * 2.0 + n * half_width,
+		tip - d * 2.0 - n * half_width,
 	])
 	draw_colored_polygon(p, col)
 
@@ -663,6 +666,10 @@ func _draw_rehearsal_red(mr: Rect2) -> void:
 	var route_ids: Array = beat.get("red_routes", []) as Array
 	var labels: Dictionary = beat.get("red_labels", {}) as Dictionary
 	var route_labels: Dictionary = beat.get("red_route_labels", {}) as Dictionary
+	var tone := RED
+	if str(beat.get("id", "")) == "B2":
+		# 三渡拍的红线就是 C3；与总览四色图例保持同一颜色。
+		tone = _campaign_color("C3")
 	for raw in GeoData.routes_at(t):
 		var r: Dictionary = raw
 		if str(r.get("side", "red")) != "red":
@@ -670,7 +677,7 @@ func _draw_rehearsal_red(mr: Rect2) -> void:
 		var rid := str(r.get("event", ""))
 		if route_ids.is_empty() or not route_ids.has(rid):
 			continue
-		_draw_red_beat_route(r, mr, str(route_labels.get(rid, "")))
+		_draw_red_beat_route(r, mr, str(route_labels.get(rid, "")), tone)
 	for raw in GeoData.actions_at(t):
 		var a: Dictionary = raw
 		if str(a.get("side", "red")) != "red":
@@ -689,17 +696,17 @@ func _draw_rehearsal_red(mr: Rect2) -> void:
 			p + Vector2(0, -13 * dir), p + Vector2(9 * dir, 0),
 			p, p + Vector2(-9 * dir, 0),
 		])
-		draw_colored_polygon(poly, RED)
+		draw_colored_polygon(poly, tone)
 		draw_polyline(PackedVector2Array([p + Vector2(0, -13 * dir), p + Vector2(9 * dir, 0),
-			p, p + Vector2(-9 * dir, 0), p + Vector2(0, -13 * dir)]), RED.darkened(0.3), 0.8)
+			p, p + Vector2(-9 * dir, 0), p + Vector2(0, -13 * dir)]), tone.darkened(0.3), 0.8)
 		var text := str(labels.get(aid, a.get("title", "")))
 		if text.length() > 16:
 			text = text.substr(0, 16) + "…"
 		if not text.is_empty():
 			var tw := _text_width(text, 11) + 10.0
-			_label_small(p + Vector2(-tw - 12, -26), text, RED.darkened(0.12), 11)
+			_label_small(p + Vector2(-tw - 12, -26), text, tone.darkened(0.12), 11)
 
-func _draw_red_beat_route(r: Dictionary, mr: Rect2, label_text: String) -> void:
+func _draw_red_beat_route(r: Dictionary, mr: Rect2, label_text: String, tone: Color = RED) -> void:
 	var pts: Array = r.get("points", [])
 	if pts.size() < 2:
 		return
@@ -716,16 +723,16 @@ func _draw_red_beat_route(r: Dictionary, mr: Rect2, label_text: String) -> void:
 			continue
 		var ca: Vector2 = clipped[0]
 		var cb: Vector2 = clipped[1]
-		draw_line(ca, cb, Color(RED.r, RED.g, RED.b, 0.28), 11.0)
-		draw_line(ca, cb, RED, 4.4)
+		draw_line(ca, cb, Color(tone.r, tone.g, tone.b, 0.28), 11.0)
+		draw_line(ca, cb, tone, 4.8)
 		last_a = ca
 		last_b = cb
 		drew = true
 	if not drew:
 		return
-	_arrowhead(last_b, last_b - last_a, RED)
+	_arrowhead(last_b, last_b - last_a, tone)
 	if label_text != "":
-		_label_small((last_a + last_b) * 0.5 + Vector2(8, 22), label_text, RED.darkened(0.12), 11)
+		_label_small((last_a + last_b) * 0.5 + Vector2(8, 22), label_text, tone.darkened(0.12), 11)
 
 func _draw_rehearsal_overlay(mr: Rect2) -> void:
 	var beat := current_rehearsal()
@@ -796,9 +803,6 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 		allowed = ENEMY_BEATS[rehearsal_beat].get("campaign_routes", []) as Array
 		if allowed.is_empty():
 			return
-	var route_col := Color(0.55, 0.13, 0.10, 0.70)
-	if rehearsal_beat >= 0:
-		route_col = Color(0.66, 0.16, 0.12, 0.95)
 	for raw in segments:
 		var seg: Dictionary = raw
 		var route_id := str(seg.get("route_id", ""))
@@ -807,36 +811,77 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 		var pts: Array = seg.get("points", []) as Array
 		if pts.size() < 2:
 			continue
+		var style := _campaign_style(route_id)
+		var route_col: Color = style.get("col", RED)
+		var route_offset: float = float(style.get("offset", 0.0))
 		var last_a := Vector2.ZERO
 		var last_b := Vector2.ZERO
 		var drew := false
-		var width := 2.6 if chapter_id == "N7_sidu" and route_id == "C4" else 2.0
-		if rehearsal_beat >= 0:
-			width = 4.4
+		var width := 5.6 if rehearsal_beat < 0 else 6.4
+		# 屏幕坐标的轻微法向错位只用于同走廊分流；不改变经纬数据。
+		var offset_vec := Vector2.ZERO
+		if pts.size() >= 2:
+			var p0 := _p(float(pts[0][0]), float(pts[0][1]), mr)
+			var pn := _p(float(pts[pts.size() - 1][0]), float(pts[pts.size() - 1][1]), mr)
+			if pn.distance_to(p0) > 2.0 and absf(route_offset) > 0.1:
+				var tangent := (pn - p0).normalized()
+				offset_vec = Vector2(-tangent.y, tangent.x) * route_offset
 		for i in range(1, pts.size()):
-			var a := _p(float(pts[i - 1][0]), float(pts[i - 1][1]), mr)
-			var b := _p(float(pts[i][0]), float(pts[i][1]), mr)
+			var a := _p(float(pts[i - 1][0]), float(pts[i - 1][1]), mr) + offset_vec
+			var b := _p(float(pts[i][0]), float(pts[i][1]), mr) + offset_vec
 			var clipped := _clip(a, b, mr)
 			if clipped.size() != 2:
 				continue
 			var ca: Vector2 = clipped[0]
 			var cb: Vector2 = clipped[1]
+			# 深色描边先铺底，再压亮色，避免在黄褐地形上糊成一条暗红线。
+			draw_line(ca, cb, Color(0.16, 0.12, 0.08, 0.58), width + 4.0, true)
 			draw_line(ca, cb, route_col, width, true)
 			last_a = ca
 			last_b = cb
 			drew = true
 		if not drew:
 			continue
-		_arrowhead(last_b, last_b - last_a, route_col)
+		# 末端箭头与新式粗线匹配；中间再加一枚小箭头，读图时不必猜方向。
+		_arrowhead(last_b, last_b - last_a, route_col, 20.0, 10.0)
+		if pts.size() >= 4:
+			var mid_i := int(pts.size() * 0.55)
+			var ma := _p(float(pts[mid_i - 1][0]), float(pts[mid_i - 1][1]), mr) + offset_vec
+			var mb := _p(float(pts[mid_i][0]), float(pts[mid_i][1]), mr) + offset_vec
+			if mr.has_point(ma) and mr.has_point(mb):
+				_arrowhead(mb, mb - ma, route_col, 13.0, 6.2)
 		if rehearsal_beat >= 0:
 			var clabels: Dictionary = ENEMY_BEATS[rehearsal_beat].get("campaign_labels", {}) as Dictionary
 			if clabels.has(route_id):
 				_label_small(last_b + Vector2(34, 26), str(clabels.get(route_id, "")), route_col.darkened(0.10), 11)
 		if chapter_id == "N7_sidu" and route_id == "C4":
-			var start := _p(float(pts[0][0]), float(pts[0][1]), mr)
+			var start := _p(float(pts[0][0]), float(pts[0][1]), mr) + offset_vec
 			if mr.has_point(start):
-				draw_circle(start, 3.6, route_col)
+				draw_circle(start, 5.0, route_col)
+				draw_circle(start, 2.0, PAPER.lightened(0.2))
 				_label(start + Vector2(8, 18), "西岸集结", route_col.darkened(0.12), 13)
+
+
+func _campaign_style(route_id: String) -> Dictionary:
+	# 黑板书式的四色分线：先分清“哪一渡”，再读方向；颜色不是史料信息。
+	match route_id:
+		"C1":
+			return {"col": Color(0.80, 0.17, 0.11, 1.0), "offset": 0.0, "label": "① 一渡 1/29"}
+		"C2":
+			return {"col": Color(0.88, 0.55, 0.05, 1.0), "offset": 0.0, "label": "② 二渡 2/18—21"}
+		"C3":
+			return {"col": Color(0.63, 0.22, 0.50, 1.0), "offset": 0.0, "label": "③ 三渡 3/16—17"}
+		"C4":
+			return {"col": Color(0.05, 0.42, 0.30, 1.0), "offset": 0.0, "label": "④ 四渡 3/21—22"}
+	return {"col": RED, "offset": 0.0, "label": "红军主纵队"}
+
+
+func _campaign_color(route_id: String) -> Color:
+	return _campaign_style(route_id).get("col", RED)
+
+
+func _campaign_short(route_id: String) -> String:
+	return str(_campaign_style(route_id).get("label", "红军主纵队"))
 
 
 func _draw_campaign(mr: Rect2) -> void:
@@ -847,6 +892,8 @@ func _draw_campaign(mr: Rect2) -> void:
 	for item in _visible_campaign():
 		var event: Dictionary = item
 		var order := int(event.get("order", 0))
+		var route_id := "C%d" % order
+		var stage_col := _campaign_color(route_id)
 		var ids: Array = event.get("crossings", [])
 		var primary := str(event.get("primary_crossing", ""))
 		if primary == "" and not ids.is_empty():
@@ -867,10 +914,10 @@ func _draw_campaign(mr: Rect2) -> void:
 		if primary == focus_id and offset.length() > 0.1:
 			offset = offset.normalized() * 46.0
 		var badge := p + offset
-		draw_line(p, badge, RED, 1.5)
+		draw_line(p, badge, stage_col, 2.0)
 		draw_circle(badge, 13, PAPER.lightened(0.2))
-		draw_arc(badge, 13, 0, TAU, 32, RED, 2)
-		_txt(badge + Vector2(-5, 6), str(order), 18, RED)
+		draw_arc(badge, 13, 0, TAU, 32, stage_col, 2.6)
+		_txt(badge + Vector2(-5, 6), str(order), 18, stage_col)
 		_placed.append(Rect2(badge - Vector2(15, 15), Vector2(30, 30)))
 
 func _draw_locations(mr: Rect2) -> void:
@@ -944,7 +991,16 @@ func _draw_legend(_mr: Rect2) -> void:
 	draw_rect(Rect2(x - 14, 98, 326, size.y - 156), Color(0.96, 0.94, 0.87, 0.98))
 	_txt(Vector2(x, y), "读图与历史时序", 21, INK)
 	y += 34
-	_legend_line(x, y, RED, "→", "红军主纵队行动方向"); y += 28
+	_txt(Vector2(x, y + 2), "红军路线（颜色区分）", 15, INK)
+	y += 24
+	for i in 4:
+		var rid: String = ["C1", "C2", "C3", "C4"][i]
+		var col := _campaign_color(rid)
+		var lx := x + float(i % 2) * 158.0
+		var ly := y + float(int(i / 2)) * 24.0 + 2.0
+		draw_line(Vector2(lx, ly - 4), Vector2(lx + 20, ly - 4), col, 5.0, true)
+		_txt(Vector2(lx + 26, ly), _campaign_short(rid), 13, INK)
+	y += 48
 	if enemy_allowed and show_enemy:
 		_legend_line(x, y, BLUE, "⇢", "国民党军兵线 / 增援（示意）"); y += 26
 	_legend_line(x, y, RIVER, "〜", "河道 · OpenStreetMap"); y += 28
