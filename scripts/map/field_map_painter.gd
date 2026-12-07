@@ -14,6 +14,128 @@ const BLUE := Color(0.175, 0.300, 0.545)
 const RIVER := Color(0.235, 0.455, 0.545)
 const GOLD := Color(0.690, 0.505, 0.160)
 
+## 双方兵线预演：不是“补一条敌军箭头”，而是把“敌情—我情—选择”按
+## 可考的 March 10—17 节点串起来。敌军位置来自 ops_v09 的 K1/K2/K3，
+## 路线一律虚线；没有逐日档案的地方用“态势示意”箭头，不伪装成 GPS 轨迹。
+const ENEMY_BEATS := [
+	{
+		"id": "B0",
+		"label": "① 苟坝",
+		"date": "3月10—12日",
+		"title": "为什么不打打鼓新场",
+		"bbox": [105.88, 27.36, 106.66, 28.03],
+		"time": 11.2,
+		"enemy_actions": ["K1", "K2"],
+		"enemy_routes": ["K2"],
+		"enemy_labels": {"K1": "敌周浑元·碉堡", "K2": "敌黔军·新场"},
+		"enemy_route_labels": {"K2": "滇军鲁旅→新场（示意）"},
+		"red_actions": ["O2"],
+		"red_routes": [],
+		"red_labels": {"O2": "红军主力·苟坝"},
+		"red_route_labels": {},
+		"campaign_routes": [],
+		"rejected": {
+			"points": [[106.5649, 27.6524], [106.50, 27.58], [106.42, 27.51], [106.2167, 27.4625]],
+			"label": "原计划：攻新场（3/11 取消）"
+		},
+		"intent_arrows": [],
+		"why": {
+			"enemy": "周浑元纵队在鲁班场—坛厂筑碉固守；黔军驻打鼓新场；滇军鲁旅12日可到新场，安龚两旅跟进。",
+			"red": "红军主力12日才能赶到；四周还有周、吴两纵队和孙渡4个旅。攻新场，容易撞上以逸待劳的黔军，再被侧击合围。",
+			"choice": "3/11凌晨取消进攻，转兵鲁班场—茅台方向：先避开硬钉子，再找机动空间。"
+		},
+		"source": "GX-03 / GX-07 / GX-19"
+	},
+	{
+		"id": "B1",
+		"label": "② 鲁班场",
+		"date": "3月15日",
+		"title": "为什么攻而不克就撤",
+		"bbox": [106.30, 27.55, 106.60, 27.82],
+		"time": 15.9,
+		"enemy_actions": ["K3"],
+		"enemy_routes": ["K3"],
+		"enemy_labels": {"K3": "敌周浑元·碉堡"},
+		"enemy_route_labels": {},
+		"red_actions": ["O7"],
+		"red_routes": ["O7"],
+		"red_labels": {"O7": ""},
+		"red_route_labels": {"O7": "红军攻击方向"},
+		"campaign_routes": [],
+		"rejected": {},
+		"intent_arrows": [],
+		"why": {
+			"enemy": "周浑元退守鲁班场碉堡，坚守不出；敌十三师4个团由三元洞增援，红军越攻，敌援越近。",
+			"red": "3/15红军进攻，攻击未克，伤亡489人。继续硬拼，只会把有限兵力耗在碉堡前。",
+			"choice": "当夜撤出战斗，16日进占茅台，准备三渡——不再和碉堡拼消耗。"
+		},
+		"source": "GX-03 / GX-13 / GX-12"
+	},
+	{
+		"id": "B2",
+		"label": "③ 三渡",
+		"date": "3月16—17日",
+		"title": "为什么三渡赤水",
+		"bbox": [105.96, 27.55, 106.62, 28.06],
+		"time": 16.5,
+		"enemy_actions": ["K3"],
+		"enemy_routes": ["K3"],
+		"enemy_labels": {"K3": "敌周浑元·碉堡"},
+		"enemy_route_labels": {},
+		"red_actions": ["O8"],
+		"red_routes": ["O8"],
+		"red_labels": {"O8": "红军·茅台"},
+		"red_route_labels": {"O8": "红军三渡（3/16—17）"},
+		"campaign_routes": [],
+		"rejected": {},
+		"intent_arrows": [
+			{
+				"points": [[106.55, 27.98], [106.35, 28.00], [106.12, 28.02], [105.95, 28.04]],
+				"label": "敌主力西压川南（态势示意）",
+				"label_offset": [-30, 20]
+			}
+		],
+		"why": {
+			"enemy": "蒋介石判断红军将北渡长江，急调重兵向赤水河以西、川南方向压来。",
+			"red": "红军需要把敌军主力再往西调，才能争到东返的空间；三渡是一次公开的西进。",
+			"choice": "3/16—17由茅台西渡（三渡）→ 诱敌西压，为下一步秘密东返埋下伏笔。"
+		},
+		"source": "T-06 / T-07 / U-01"
+	},
+	{
+		"id": "B3",
+		"label": "④ 四渡",
+		"date": "3月21—22日",
+		"title": "为什么又折回东岸",
+		"bbox": [105.72, 27.38, 106.72, 28.28],
+		"time": 99.0,
+		"enemy_actions": ["K3"],
+		"enemy_routes": ["K3"],
+		"enemy_labels": {"K3": "敌周浑元·固守"},
+		"enemy_route_labels": {},
+		"red_actions": [],
+		"red_routes": [],
+		"red_labels": {},
+		"red_route_labels": {},
+		"campaign_labels": {"C4": "四渡东渡（3/21—22）"},
+		"campaign_routes": ["C4"],
+		"rejected": {},
+		"intent_arrows": [
+			{
+				"points": [[106.55, 28.06], [106.28, 28.10], [106.02, 28.12], [105.78, 28.14]],
+				"label": "敌按“聚歼古蔺”西压（示意）",
+				"label_offset": [-170, 34]
+			}
+		],
+		"why": {
+			"enemy": "敌按“聚歼于古蔺地区”方案继续西压；21—22日东岸没有设拦截。当日各部具体位置无档案，箭头只表示态势方向。",
+			"red": "红军截获蒋介石古蔺“聚歼”电报，必须抢在合围形成前东返，否则西岸越待越窄。",
+			"choice": "3/21—22由二郎滩—太平渡秘密东渡（四渡）→ 跳出合围圈，再南渡乌江。"
+		},
+		"source": "T-06 / U-01 / P-E2-K1-1"
+	}
+]
+
 var bbox: Array = [104.6, 26.8, 107.3, 29.0]
 var focus_id := ""
 var time_sort := 10.0
@@ -23,6 +145,9 @@ var scope := "global"
 var overview := false
 var show_debug := false
 var compact := false
+var show_enemy := true
+var enemy_allowed := false
+var rehearsal_beat := -1
 var access_state: Dictionary = {}
 var _font: Font
 var _placed: Array = []
@@ -42,6 +167,38 @@ func set_compact(v: bool) -> void:
 func set_overview(v: bool) -> void:
 	overview = v
 	queue_redraw()
+
+func set_enemy_allowed(v: bool) -> void:
+	enemy_allowed = v
+	queue_redraw()
+
+func set_show_enemy(v: bool) -> void:
+	show_enemy = v
+	queue_redraw()
+
+func rehearsal_count() -> int:
+	return ENEMY_BEATS.size()
+
+func rehearsal_info(index: int) -> Dictionary:
+	if index < 0 or index >= ENEMY_BEATS.size():
+		return {}
+	return (ENEMY_BEATS[index] as Dictionary).duplicate(true)
+
+func set_rehearsal_beat(index: int) -> void:
+	rehearsal_beat = clampi(index, -1, ENEMY_BEATS.size() - 1)
+	if rehearsal_beat >= 0:
+		var beat: Dictionary = ENEMY_BEATS[rehearsal_beat]
+		var bb: Array = beat.get("bbox", []) as Array
+		if _valid_bbox(bb):
+			bbox = bb.duplicate()
+		if not layers.has("kmt_ops"):
+			layers.append("kmt_ops")
+	else:
+		bbox = GeoData.global_bbox.duplicate()
+	queue_redraw()
+
+func current_rehearsal() -> Dictionary:
+	return rehearsal_info(rehearsal_beat)
 
 func set_view(p_bbox: Array, p_focus: String, p_time: float, p_chapter: String,
 		p_layers: Array, p_scope: String) -> void:
@@ -83,6 +240,9 @@ func _draw() -> void:
 			GeoData.node_title(chapter_id), GeoData.node_date_label(chapter_id)]
 	if bool(gate.get("campaign_review", false)):
 		sub = "完整战役复盘 · 1935年1—3月｜史料截止 3/31｜沙盘止于 3/18｜" + ("独立自由查阅" if str(gate.get("learning_mode", "")) == "free_browse" else "课程完成后复盘")
+	var beat_now := current_rehearsal()
+	if not beat_now.is_empty():
+		sub = "双方兵线预演 · %s｜%s｜敌军位置为可考要点，线段为示意" % [str(beat_now.get("date", "")), str(beat_now.get("title", ""))]
 	_txt(Vector2(30, 44), title, 29, INK)
 	_txt(Vector2(30, 72), sub, 18, INK_SOFT)
 	var mr := map_rect()
@@ -93,15 +253,21 @@ func _draw() -> void:
 	_draw_rivers(mr)
 	if overview:
 		_draw_focus(mr)
+		_draw_enemy_overview(mr)
+		_draw_rehearsal_red(mr)
 		_draw_campaign_routes(mr)
 		_draw_campaign(mr)
 		_draw_campaign_places(mr)
+		_draw_rehearsal_overlay(mr)
 	else:
+		_draw_enemy_overview(mr)
+		_draw_rehearsal_red(mr)
 		_draw_routes(mr)
 		_draw_actions(mr)
 		_draw_battles(mr)
 		_draw_campaign(mr)
 		_draw_locations(mr)
+		_draw_rehearsal_overlay(mr)
 	if not overview:
 		_draw_focus(mr)
 	_draw_map_frame(mr)
@@ -140,6 +306,13 @@ func _draw_relief(mr: Rect2) -> void:
 		var lb: Array = d.get("bbox", [])
 		if lb.size() < 4:
 			continue
+		# 预演会切到更小的视野；如果细底图没有完整覆盖这个视野，就只用全域底图，
+		# 否则会在 106.3° 附近留下一条明显的图层接缝，像“半边地图”。
+		if rehearsal_beat >= 0 and str(d.get("id", "")) == "zg":
+			var inside := float(bbox[0]) >= float(lb[0]) and float(bbox[1]) >= float(lb[1]) \
+				and float(bbox[2]) <= float(lb[2]) and float(bbox[3]) <= float(lb[3])
+			if not inside:
+				continue
 		var tex := GeoData.relief_texture_by_id(str(d.get("id", "global")))
 		if tex == null:
 			continue
@@ -194,24 +367,28 @@ func _draw_graticule(mr: Rect2) -> void:
 		lat += step
 
 func _draw_rivers(mr: Rect2) -> void:
+	var clip_rect := mr.grow(-2.0)
 	for seg in GeoData.rivers:
 		var d: Dictionary = seg
 		var pts: Array = d.get("pts", [])
 		if pts.size() < 2:
 			continue
-		var poly := PackedVector2Array()
-		for p in pts:
-			if p is Array and (p as Array).size() >= 2:
-				var arr: Array = p
-				var lon := float(arr[0])
-				var lat := float(arr[1])
-				if GeoData.bbox_contains(bbox, lon, lat, 0.4):
-					poly.append(_p(lon, lat, mr))
-		if poly.size() >= 2:
+		for i in range(pts.size() - 1):
+			var a: Array = pts[i]
+			var b: Array = pts[i + 1]
+			if a.size() < 2 or b.size() < 2:
+				continue
+			var pa := _p(float(a[0]), float(a[1]), mr)
+			var pb := _p(float(b[0]), float(b[1]), mr)
+			var clipped := _clip(pa, pb, clip_rect)
+			if clipped.size() != 2:
+				continue
+			var ca: Vector2 = clipped[0]
+			var cb: Vector2 = clipped[1]
 			# 河岸深色双线 + 青绿水面 + 高光，保证河与谷可辨
-			draw_polyline(poly, Color(0.16, 0.28, 0.30, 0.85), 6.0)
-			draw_polyline(poly, RIVER, 3.6)
-			draw_polyline(poly, Color(0.62, 0.80, 0.82, 0.85), 1.1)
+			draw_line(ca, cb, Color(0.16, 0.28, 0.30, 0.85), 6.0)
+			draw_line(ca, cb, RIVER, 3.6)
+			draw_line(ca, cb, Color(0.62, 0.80, 0.82, 0.85), 1.1)
 
 func _draw_routes(mr: Rect2) -> void:
 	for r in GeoData.routes_at(time_sort):
@@ -389,6 +566,220 @@ func _draw_battles(mr: Rect2) -> void:
 		draw_line(p + Vector2(7, -7), p + Vector2(-7, 7), GOLD.darkened(0.28), 2.4)
 		_label(p + Vector2(10, 14), str(d.get("label", "")), GOLD.darkened(0.35), 10)
 
+# ---------------------------------------------------------------- 国民党军兵线
+
+func _draw_enemy_overview(mr: Rect2) -> void:
+	if not enemy_allowed or not show_enemy or not layers.has("kmt_ops"):
+		return
+	var beat := current_rehearsal()
+	var t := float(beat.get("time", 99.0)) if not beat.is_empty() else 99.0
+	var action_ids: Array = beat.get("enemy_actions", []) if not beat.is_empty() else []
+	var route_ids: Array = beat.get("enemy_routes", []) if not beat.is_empty() else []
+	var labels: Dictionary = beat.get("enemy_labels", {}) if not beat.is_empty() else {}
+	var route_labels: Dictionary = beat.get("enemy_route_labels", {}) if not beat.is_empty() else {}
+	var default_labels := {"K1": "敌周浑元·碉堡", "K2": "敌黔军·新场", "K3": "敌周浑元·碉堡"}
+	# 先画线，再画点，最后放标签；红方路线随后覆盖，避免蓝线压住渡河主线。
+	for raw in GeoData.routes_at(t):
+		var r: Dictionary = raw
+		if str(r.get("side", "red")) != "kmt":
+			continue
+		if not route_ids.is_empty() and not route_ids.has(str(r.get("event", ""))):
+			continue
+		var rid := str(r.get("event", ""))
+		var rlab := ""
+		if not beat.is_empty():
+			rlab = str(route_labels.get(rid, ""))
+		_draw_enemy_route(r, mr, rlab)
+	for raw in GeoData.actions_at(t):
+		var a: Dictionary = raw
+		if str(a.get("side", "red")) != "kmt":
+			continue
+		if not action_ids.is_empty() and not action_ids.has(str(a.get("id", ""))):
+			continue
+		var loc := GeoData.action_location(a)
+		if loc.is_empty():
+			continue
+		# 全域总览不再给同一驻地叠两枚 K1/K3 标签；预演节拍仍按指定 ID 显示。
+		if beat.is_empty() and str(a.get("id", "")) == "K3":
+			continue
+		var p := _p(float(loc.get("lon", 0.0)), float(loc.get("lat", 0.0)), mr)
+		if not mr.has_point(p):
+			continue
+		# 钢蓝方框 + 外圈：像地图上的“碉堡/驻军”符号，和红军的三角箭头区分。
+		draw_circle(p, 17.0, Color(BLUE.r, BLUE.g, BLUE.b, 0.10))
+		draw_arc(p, 17.0, 0, TAU, 40, Color(BLUE.r, BLUE.g, BLUE.b, 0.38), 1.2)
+		draw_rect(Rect2(p - Vector2(7, 7), Vector2(14, 14)), BLUE)
+		draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color(0.96, 0.94, 0.87))
+		var text := str(labels.get(str(a.get("id", "")), default_labels.get(str(a.get("id", "")), a.get("unit", ""))))
+		if text.length() > 14:
+			text = text.substr(0, 14) + "…"
+		var lp := p + Vector2(12, 22)
+		if beat.is_empty() and str(a.get("id", "")) == "K1":
+			# 总览里鲁班场东侧紧邻苟坝标签，敌军注记放左下，避开红色 C3 进路线。
+			lp = p + Vector2(-_text_width(text, 11) - 18, 24)
+		_label_small(lp, text, BLUE.darkened(0.18), 11)
+
+func _draw_enemy_route(r: Dictionary, mr: Rect2, label_text: String = "") -> void:
+	var pts: Array = r.get("points", [])
+	if pts.size() < 2:
+		return
+	var last_a := Vector2.ZERO
+	var last_b := Vector2.ZERO
+	var drew := false
+	for i in range(pts.size() - 1):
+		var a: Array = pts[i]
+		var b: Array = pts[i + 1]
+		var pa := _p(float(a[0]), float(a[1]), mr)
+		var pb := _p(float(b[0]), float(b[1]), mr)
+		var clipped := _clip(pa, pb, mr.grow(-1.0))
+		if clipped.size() != 2:
+			continue
+		var ca: Vector2 = clipped[0]
+		var cb: Vector2 = clipped[1]
+		draw_line(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.22), 8.0)
+		draw_dashed_line(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.92), 2.8, 7.0, true, true)
+		last_a = ca
+		last_b = cb
+		drew = true
+	if not drew:
+		return
+	_arrowhead(last_b, last_b - last_a, BLUE)
+	var lab := label_text
+	if lab.length() > 24:
+		lab = lab.substr(0, 24) + "…"
+	if lab != "" and not compact:
+		_label_small((last_a + last_b) * 0.5 + Vector2(8, -14), lab, BLUE.darkened(0.12), 11)
+
+func _draw_rehearsal_red(mr: Rect2) -> void:
+	var beat := current_rehearsal()
+	if beat.is_empty():
+		return
+	var t := float(beat.get("time", 99.0))
+	var action_ids: Array = beat.get("red_actions", []) as Array
+	var route_ids: Array = beat.get("red_routes", []) as Array
+	var labels: Dictionary = beat.get("red_labels", {}) as Dictionary
+	var route_labels: Dictionary = beat.get("red_route_labels", {}) as Dictionary
+	for raw in GeoData.routes_at(t):
+		var r: Dictionary = raw
+		if str(r.get("side", "red")) != "red":
+			continue
+		var rid := str(r.get("event", ""))
+		if route_ids.is_empty() or not route_ids.has(rid):
+			continue
+		_draw_red_beat_route(r, mr, str(route_labels.get(rid, "")))
+	for raw in GeoData.actions_at(t):
+		var a: Dictionary = raw
+		if str(a.get("side", "red")) != "red":
+			continue
+		var aid := str(a.get("id", ""))
+		if action_ids.is_empty() or not action_ids.has(aid):
+			continue
+		var loc := GeoData.action_location(a)
+		if loc.is_empty():
+			continue
+		var p := _p(float(loc.get("lon", 0.0)), float(loc.get("lat", 0.0)), mr)
+		if not mr.has_point(p):
+			continue
+		var dir := -1.0
+		var poly := PackedVector2Array([
+			p + Vector2(0, -13 * dir), p + Vector2(9 * dir, 0),
+			p, p + Vector2(-9 * dir, 0),
+		])
+		draw_colored_polygon(poly, RED)
+		draw_polyline(PackedVector2Array([p + Vector2(0, -13 * dir), p + Vector2(9 * dir, 0),
+			p, p + Vector2(-9 * dir, 0), p + Vector2(0, -13 * dir)]), RED.darkened(0.3), 0.8)
+		var text := str(labels.get(aid, a.get("title", "")))
+		if text.length() > 16:
+			text = text.substr(0, 16) + "…"
+		if not text.is_empty():
+			var tw := _text_width(text, 11) + 10.0
+			_label_small(p + Vector2(-tw - 12, -26), text, RED.darkened(0.12), 11)
+
+func _draw_red_beat_route(r: Dictionary, mr: Rect2, label_text: String) -> void:
+	var pts: Array = r.get("points", [])
+	if pts.size() < 2:
+		return
+	var last_a := Vector2.ZERO
+	var last_b := Vector2.ZERO
+	var drew := false
+	for i in range(pts.size() - 1):
+		var a: Array = pts[i]
+		var b: Array = pts[i + 1]
+		var pa := _p(float(a[0]), float(a[1]), mr)
+		var pb := _p(float(b[0]), float(b[1]), mr)
+		var clipped := _clip(pa, pb, mr.grow(-1.0))
+		if clipped.size() != 2:
+			continue
+		var ca: Vector2 = clipped[0]
+		var cb: Vector2 = clipped[1]
+		draw_line(ca, cb, Color(RED.r, RED.g, RED.b, 0.28), 11.0)
+		draw_line(ca, cb, RED, 4.4)
+		last_a = ca
+		last_b = cb
+		drew = true
+	if not drew:
+		return
+	_arrowhead(last_b, last_b - last_a, RED)
+	if label_text != "":
+		_label_small((last_a + last_b) * 0.5 + Vector2(8, 22), label_text, RED.darkened(0.12), 11)
+
+func _draw_rehearsal_overlay(mr: Rect2) -> void:
+	var beat := current_rehearsal()
+	if beat.is_empty():
+		return
+	# 原计划箭头：告诉学生“不是没有别的路”，而是这条路在 3/11 被否决。
+	var rejected: Dictionary = beat.get("rejected", {}) as Dictionary
+	if not rejected.is_empty():
+		var rp: Array = rejected.get("points", [])
+		var last := Vector2.ZERO
+		var mid := Vector2.ZERO
+		for i in range(rp.size() - 1):
+			var a: Array = rp[i]
+			var b: Array = rp[i + 1]
+			var pa := _p(float(a[0]), float(a[1]), mr)
+			var pb := _p(float(b[0]), float(b[1]), mr)
+			var clipped := _clip(pa, pb, mr.grow(-1.0))
+			if clipped.size() != 2:
+				continue
+			var ca: Vector2 = clipped[0]
+			var cb: Vector2 = clipped[1]
+			draw_dashed_line(ca, cb, Color(0.42, 0.30, 0.22, 0.60), 2.0, 5.0, true, true)
+			mid = (ca + cb) * 0.5
+			last = cb
+		if last != Vector2.ZERO:
+			draw_line(last + Vector2(-7, -7), last + Vector2(7, 7), Color(0.55, 0.19, 0.14, 0.95), 2.6)
+			draw_line(last + Vector2(7, -7), last + Vector2(-7, 7), Color(0.55, 0.19, 0.14, 0.95), 2.6)
+			_label_small(mid + Vector2(8, 18), str(rejected.get("label", "取消")), Color(0.48, 0.22, 0.16), 11)
+	# 态势示意箭头：粗、淡、带“示意”字样，和可考路线分开。
+	for raw in beat.get("intent_arrows", []):
+		var arrow: Dictionary = raw
+		var pts: Array = arrow.get("points", [])
+		if pts.size() < 2:
+			continue
+		var last_a := Vector2.ZERO
+		var last_b := Vector2.ZERO
+		var mid := Vector2.ZERO
+		for i in range(pts.size() - 1):
+			var a: Array = pts[i]
+			var b: Array = pts[i + 1]
+			var pa := _p(float(a[0]), float(a[1]), mr)
+			var pb := _p(float(b[0]), float(b[1]), mr)
+			var clipped := _clip(pa, pb, mr.grow(-1.0))
+			if clipped.size() != 2:
+				continue
+			var ca: Vector2 = clipped[0]
+			var cb: Vector2 = clipped[1]
+			draw_line(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.16), 13.0)
+			draw_dashed_line(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.66), 4.2, 10.0, true, true)
+			last_a = ca
+			last_b = cb
+			mid = (ca + cb) * 0.5
+		if last_b != Vector2.ZERO:
+			_arrowhead(last_b, last_b - last_a, Color(BLUE.r, BLUE.g, BLUE.b, 0.78))
+			var loff: Array = arrow.get("label_offset", [10, 18]) as Array
+			var lv := Vector2(float(loff[0]), float(loff[1])) if loff.size() >= 2 else Vector2(10, 18)
+			_label_small(mid + lv, str(arrow.get("label", "态势示意")), BLUE.darkened(0.10), 11)
+
 func _draw_campaign_routes(mr: Rect2) -> void:
 	if scope != "global":
 		return
@@ -396,10 +787,19 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 	var segments := GeoData.campaign_route_segments(st)
 	if segments.is_empty():
 		return
+	var allowed: Array = []
+	if rehearsal_beat >= 0:
+		allowed = ENEMY_BEATS[rehearsal_beat].get("campaign_routes", []) as Array
+		if allowed.is_empty():
+			return
 	var route_col := Color(0.55, 0.13, 0.10, 0.70)
+	if rehearsal_beat >= 0:
+		route_col = Color(0.66, 0.16, 0.12, 0.95)
 	for raw in segments:
 		var seg: Dictionary = raw
 		var route_id := str(seg.get("route_id", ""))
+		if not allowed.is_empty() and not allowed.has(route_id):
+			continue
 		var pts: Array = seg.get("points", []) as Array
 		if pts.size() < 2:
 			continue
@@ -407,6 +807,8 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 		var last_b := Vector2.ZERO
 		var drew := false
 		var width := 2.6 if chapter_id == "N7_sidu" and route_id == "C4" else 2.0
+		if rehearsal_beat >= 0:
+			width = 4.4
 		for i in range(1, pts.size()):
 			var a := _p(float(pts[i - 1][0]), float(pts[i - 1][1]), mr)
 			var b := _p(float(pts[i][0]), float(pts[i][1]), mr)
@@ -422,6 +824,10 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 		if not drew:
 			continue
 		_arrowhead(last_b, last_b - last_a, route_col)
+		if rehearsal_beat >= 0:
+			var clabels: Dictionary = ENEMY_BEATS[rehearsal_beat].get("campaign_labels", {}) as Dictionary
+			if clabels.has(route_id):
+				_label_small(last_b + Vector2(34, 26), str(clabels.get(route_id, "")), route_col.darkened(0.10), 11)
 		if chapter_id == "N7_sidu" and route_id == "C4":
 			var start := _p(float(pts[0][0]), float(pts[0][1]), mr)
 			if mr.has_point(start):
@@ -431,6 +837,8 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 
 func _draw_campaign(mr: Rect2) -> void:
 	if scope != "global":
+		return
+	if rehearsal_beat >= 0:
 		return
 	for item in _visible_campaign():
 		var event: Dictionary = item
@@ -532,36 +940,81 @@ func _draw_legend(_mr: Rect2) -> void:
 	draw_rect(Rect2(x - 14, 98, 326, size.y - 156), Color(0.96, 0.94, 0.87, 0.98))
 	_txt(Vector2(x, y), "读图与历史时序", 21, INK)
 	y += 34
-	_legend_line(x, y, RED, "→", "渡河阶段 + 主纵队行动方向"); y += 30
-	_legend_line(x, y, RIVER, "〜", "河道 · OpenStreetMap"); y += 30
-	_legend_line(x, y, INK, "•", "地点 · 现代坐标 / 灰点推定"); y += 30
-	_legend_line(x, y, RED, "◎", "当前关注地点"); y += 40
+	_legend_line(x, y, RED, "→", "红军主纵队行动方向"); y += 28
+	if enemy_allowed and show_enemy:
+		_legend_line(x, y, BLUE, "⇢", "国民党军兵线 / 增援（示意）"); y += 26
+	_legend_line(x, y, RIVER, "〜", "河道 · OpenStreetMap"); y += 28
+	_legend_line(x, y, INK, "•", "地点 · 现代坐标 / 灰点推定"); y += 28
+	_legend_line(x, y, RED, "◎", "当前关注地点"); y += 32
+	var beat := current_rehearsal()
+	if not beat.is_empty():
+		_txt(Vector2(x, y), "%s  %s" % [str(beat.get("label", "")), str(beat.get("date", ""))], 19, INK); y += 28
+		_txt(Vector2(x, y), str(beat.get("title", "")), 18, RED.darkened(0.12)); y += 28
+		var why: Dictionary = beat.get("why", {}) as Dictionary
+		y = _draw_why(x, y, "敌情", str(why.get("enemy", "")), BLUE.darkened(0.08), 300.0)
+		y = _draw_why(x, y, "我情", str(why.get("red", "")), RED.darkened(0.08), 300.0)
+		y = _draw_why(x, y, "选择", str(why.get("choice", "")), GOLD.darkened(0.30), 300.0)
+		y += 6
+		_txt(Vector2(x, y), "史料边界", 14, INK_SOFT); y += 22
+		y = _draw_wrapped(x, y, "敌军点位来自 %s；无逐日 GPS 轨迹。蓝虚线为示意，粗淡箭头为态势方向，不是部队逐日坐标。" % str(beat.get("source", "")), 13, INK_SOFT, 300.0, 19.0)
+		y = _draw_wrapped(x, y, "本页只回答“为什么走这里”；不为敌军编造不存在的精确路线。", 13, INK_SOFT, 300.0, 19.0)
+		return
 	var events := _visible_campaign()
 	if events.is_empty():
-		_txt(Vector2(x, y), "本阶段先看地形与地点", 18, INK); y += 30
-		_txt(Vector2(x, y), "渡河路线会在阶段完成后出现。", 16, INK_SOFT); y += 30
+		_txt(Vector2(x, y), "本阶段先看地形与地点", 18, INK); y += 28
+		_txt(Vector2(x, y), "渡河路线会在阶段完成后出现。", 16, INK_SOFT); y += 28
 	else:
 		for item in events:
 			var event: Dictionary = item
-			_txt(Vector2(x, y), "%d  %s · %s" % [int(event.get("order", 0)), str(event.get("title", "")), str(event.get("date_label", ""))], 17, RED); y += 28
+			_txt(Vector2(x, y), "%d  %s · %s" % [int(event.get("order", 0)), str(event.get("title", "")), str(event.get("date_label", ""))], 17, RED); y += 26
 			for line_index in (event.get("summary_lines", []) as Array).size():
 				var line := str(event.get("summary_lines", [])[line_index])
 				if line_index == 0:
 					line = ("← " + line) if str(event.get("direction", "")) == "west" else (line + " →")
-				_txt(Vector2(x + 8, y), str(line), 16, INK); y += 25
-			y += 14
+				_txt(Vector2(x + 8, y), str(line), 15, INK); y += 23
+			y += 10
+	if enemy_allowed and show_enemy:
+		_txt(Vector2(x, y + 2), "为什么走这里？", 17, INK); y += 24
+		y = _draw_wrapped(x, y, "点上方「双方兵线预演」：看敌军碉堡、增援与西压如何一步步逼出红军路线。", 14, INK_SOFT, 300.0, 20.0)
+		y = _draw_wrapped(x, y, "蓝线为 3/10—3/16 可考要点叠加，不是同一时刻的完整敌军态势。", 13, INK_SOFT, 300.0, 19.0)
+		y += 4
 	if chapter_id != "N7_sidu" and not events.is_empty():
-		_txt(Vector2(x, y + 6), "C1 线经太平渡—二郎滩走廊西转，", 14, INK_SOFT); y += 24
-		_txt(Vector2(x, y + 6), "不是在这两处渡河。", 14, INK_SOFT); y += 24
-	_txt(Vector2(x, y + 8), "路线源：天地图“图”步长征路", 14, INK_SOFT); y += 26
-	_txt(Vector2(x, y + 8), "源图审图号：GS（2026）5208号", 14, INK_SOFT); y += 30
-	_txt(Vector2(x, y), "按部队/日期分段；非逐日 GPS 轨迹", 15, INK_SOFT); y += 28
-	_txt(Vector2(x, y), "教学示意 · 非精确复原 · 非审图成果", 15, INK_SOFT); y += 28
+		_txt(Vector2(x, y + 4), "C1 线经太平渡—二郎滩走廊西转，", 13, INK_SOFT); y += 21
+		_txt(Vector2(x, y + 4), "不是在这两处渡河。", 13, INK_SOFT); y += 21
+	_txt(Vector2(x, y + 4), "路线源：天地图“图”步长征路", 13, INK_SOFT); y += 22
+	_txt(Vector2(x, y + 4), "源图审图号：GS（2026）5208号", 13, INK_SOFT); y += 24
+	_txt(Vector2(x, y + 2), "按部队/日期分段；非逐日 GPS 轨迹", 14, INK_SOFT); y += 24
+	_txt(Vector2(x, y + 2), "教学示意 · 非精确复原 · 非审图成果", 14, INK_SOFT); y += 24
 	if chapter_id == "N7_sidu":
-		_txt(Vector2(x, y), "沙盘时间轴止于 3/18；3/21—22 为文字复盘。", 14, INK_SOFT); y += 24
-		_txt(Vector2(x, y), "C4 为复盘叠加线，不代表沙盘时轴推进。", 14, INK_SOFT); y += 24
-		_txt(Vector2(x, y), "C4 线到太平渡方向；二郎滩只标地名。", 14, INK_SOFT); y += 24
-		_txt(Vector2(x, y), "林滩（淋滩）位置待核实，只写地名、不标点。", 14, INK_SOFT); y += 24
+		_txt(Vector2(x, y + 2), "沙盘时间轴止于 3/18；3/21—22 为文字复盘。", 13, INK_SOFT); y += 21
+		_txt(Vector2(x, y + 2), "C4 为复盘叠加线，不代表沙盘时轴推进。", 13, INK_SOFT); y += 21
+
+func _draw_why(x: float, y: float, label: String, text: String, col: Color, max_w: float) -> float:
+	draw_circle(Vector2(x + 4, y - 4), 3.2, col)
+	_txt(Vector2(x + 12, y), label, 15, col); y += 22
+	return _draw_wrapped(x + 4, y, text, 13, INK, max_w - 4.0, 19.0) + 6.0
+
+func _draw_wrapped(x: float, y: float, text: String, size_px: int, color: Color, max_w: float, line_h: float) -> float:
+	if text == "":
+		return y
+	var line := ""
+	for i in text.length():
+		var ch := text.substr(i, 1)
+		if ch == "\n":
+			_txt(Vector2(x, y + float(size_px)), line, size_px, color)
+			y += line_h
+			line = ""
+			continue
+		if _text_width(line + ch, size_px) > max_w and line != "":
+			_txt(Vector2(x, y + float(size_px)), line, size_px, color)
+			y += line_h
+			line = ch
+		else:
+			line += ch
+	if line != "":
+		_txt(Vector2(x, y + float(size_px)), line, size_px, color)
+		y += line_h
+	return y
 
 func _legend_line(x: float, y: float, col: Color, glyph: String, label: String) -> void:
 	_txt(Vector2(x, y + 4), glyph, 15, col)
@@ -596,6 +1049,20 @@ func _label(pos: Vector2, text: String, color: Color, size_px: int) -> void:
 	var box := Rect2(pos + Vector2(-2, -size_px + 2), Vector2(w + 5, size_px + 3))
 	draw_rect(box, Color(0.945, 0.915, 0.835, 0.72))
 	_txt(pos, text, size_px, color)
+
+## 小字号标签：给敌军/红军行动和路线用，自动夹在图纸内，避免跑出边框。
+func _label_small(pos: Vector2, text: String, color: Color, size_px: int) -> void:
+	if text == "":
+		return
+	var w := _text_width(text, size_px) + 7.0
+	var h := float(size_px) + 5.0
+	var p := pos
+	if _label_bounds.size.x > 0.0:
+		p.x = clampf(p.x, _label_bounds.position.x + 2.0, _label_bounds.end.x - w - 2.0)
+		p.y = clampf(p.y, _label_bounds.position.y + float(size_px) + 2.0, _label_bounds.end.y - h - 2.0)
+	draw_rect(Rect2(p + Vector2(-3, -float(size_px)), Vector2(w, h)), Color(0.955, 0.930, 0.850, 0.92))
+	draw_rect(Rect2(p + Vector2(-3, -float(size_px)), Vector2(w, h)), Color(color.r, color.g, color.b, 0.25), false, 0.8)
+	_txt(p, text, size_px, color)
 
 ## Liang-Barsky 线段裁剪，避免行动线越出图框
 func _clip(a: Vector2, b: Vector2, r: Rect2) -> Array:

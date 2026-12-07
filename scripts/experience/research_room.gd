@@ -192,6 +192,9 @@ func _ready() -> void:
 		if a.begins_with("--mapshot="):
 			_run_mapshot(a.get_slice("=", 1))
 			return
+		if a.begins_with("--enemyshot="):
+			_run_enemyshot(a.get_slice("=", 1))
+			return
 		if a.begins_with("--startshot="):
 			_run_startshot(a.get_slice("=", 1))
 			return
@@ -2310,6 +2313,33 @@ func _run_mapshot(path: String) -> void:
 			viewer.call("open_map_inspect")
 			await get_tree().create_timer(0.6).timeout
 			await _shot(path.get_basename() + "_inspect.png")
+	get_tree().quit(0)
+
+func _run_enemyshot(dir: String) -> void:
+	## 自由查阅全图 + 双方兵线预演四拍；不是“画完就算”，每拍都导出解释面板。
+	DirAccess.make_dir_recursive_absolute(dir)
+	started = false
+	for i in 12:
+		await get_tree().process_frame
+	_browse_campaign()
+	await get_tree().create_timer(0.9).timeout
+	var reader = _viewer.get("_inspect_panel") if _viewer != null else null
+	if reader == null:
+		print("ENEMYSHOT_FAIL reader=null")
+		get_tree().quit(1)
+		return
+	await _shot(dir + "/01_enemy_overview.png")
+	reader.call("_toggle_rehearsal")
+	await get_tree().create_timer(0.6).timeout
+	await _shot(dir + "/02_beat_gouba.png")
+	for i in [1, 2, 3]:
+		reader.call("_set_beat", i)
+		await get_tree().create_timer(0.5).timeout
+		await _shot(dir + "/0%d_beat_%s.png" % [i + 2, ["gouba", "lubanchang", "sandu", "sidu"][i]])
+	var painter = reader.get("painter")
+	print("ENEMYSHOT_DONE beats=%d enemy_allowed=%s" % [
+		int(painter.call("rehearsal_count")) if painter != null else -1,
+		str(painter.get("enemy_allowed")) if painter != null else "null"])
 	get_tree().quit(0)
 
 

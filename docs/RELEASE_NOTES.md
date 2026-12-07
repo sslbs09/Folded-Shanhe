@@ -1,12 +1,11 @@
-# 折叠的山河 · 发布候选 2026-12-07-r4
+# 折叠的山河 · 发布候选 2026-12-07-r5
 
 ## 基线
 
 - 分支：`feat/spatial-history-atlas`
-- 功能代码：`f1a4689`（B2 源级路线、二维/三维地图、七阶段教学与任务卡/HUD）
+- 功能代码：以本包 `RELEASE_INFO.json` 的 `git_commit` 为准；在 r4 `d65820c` 基础上加入“双方兵线预演”。
 - 会议界面：桌面端保留旧版“人物卡 + 对话 + 地图态势 + 节拍条”记录布局；会议记录页固定座席，底部「进入堂屋漫游 (3D)」可进入同一会址的自由漫游；3D 漫游支持 WASD、右键拖动环视和堂屋/桌沿/人物碰撞。
 - 打包清单脚本：`adc9c03`（在 `RELEASE_INFO.json` 记录路线来源与“派生图未送审”）
-- 构建提交：导出时以 `RELEASE_INFO.json` 为准
 - 构建时间：2026-12-07
 - 引擎：Godot 4.7.2 stable，Windows x86_64
 
@@ -16,7 +15,16 @@
 - `XR/ShanheXR.exe`：Windows OpenXR 入口，无头显时可验证桌面回退路径。
 - `Teacher/`：本地教师控制台，Node.js 运行时随包提供，双击 `Start-Teacher.cmd` 打开 `http://127.0.0.1:8765/`。
 - `Notices/`：字体、模型、地图数据、Godot/Node 许可证与地理审查材料。
-- `验收截图/`：从本包 `Windows/Shanhe.exe` 实际窗口截取的会议 B4、B5 两态，以及堂屋 3D 漫游的入口/侧看/回看与返回会议四态；会议记录页底部节拍条可自主推进，B5 提交后可点「看后来的记载」。
+- `验收截图/`：从本包 `Windows/Shanhe.exe` 实际窗口截取的会议 B4、B5 两态、堂屋 3D 漫游四态，以及“四渡赤水·历史地图查阅”的敌军总览与四拍预演五态。
+
+## 全图敌军路线预演
+
+- 入口：自由查阅「四渡赤水·历史地图查阅」顶部「双方兵线预演」。课程阶段不显示该按钮，避免提前泄漏敌军信息。
+- 四拍：① 苟坝 3/10—12「为什么不打打鼓新场」；② 鲁班场 3/15「为什么攻而不克就撤」；③ 三渡 3/16—17「为什么三渡赤水」；④ 四渡 3/21—22「为什么又折回东岸」。
+- 每拍右侧固定给出「敌情 / 我情 / 选择 / 史料边界」，把鲁班场碉堡、打鼓新场驻军、滇军鲁旅增援、敌十三师增援、敌主力西压与红军路线放在同一张图上；B0 还画出 3/11 取消的“原计划：攻新场”虚线与叉。
+- 操作：点「播放」8 秒自动进一拍；`Space` 播放/暂停；`1–4` 跳拍；`Esc` 或「关闭」退出预演。
+- 制图边界：蓝色虚线是国民党军兵线/增援示意，粗淡蓝箭头只表示敌军西压方向；敌军点位来自 `T-06 / T-07 / U-01` 等可考要点，没有逐日 GPS 轨迹，不伪造不存在的逐日部队坐标。二维全图的静态敌军层是 3/10—3/16 可考要点的叠加，不是同一时刻的完整敌军态势。
+- 三维 N6/N7 仍只绘红军主纵队路线；完整路线与敌军预演以二维 G 图为准。
 
 ## 3D 堂屋漫游
 
@@ -28,13 +36,13 @@
 ## 验收结果
 
 - `history_guard`：PASS，19 项检查，0 失败。
+- `STUDYCHECK_PASS`：`study=true viewer=true desktop=true geo=13`。
+- `ENEMYSHOT_DONE beats=4 enemy_allowed=true`：全图静态敌军总览 + 四拍预演截图已产出；探针从自由查阅入口打开地图，不冒充真人鼠标全流程。
 - `ROUTETEST_PASS`：N2 门控 0/0→1/1；N3 2/2；N5 2/3；N6 3/4；N7 4/5；路线点 C1 22、C2 42、C3 11、C4 9，总 84。
 - `TIMELINETEST_PASS`、`SPACECHECK_PASS`、`TEACHETEST_PASS`、`COURSECHECK_PASS`：全部 PASS。
-- 视觉基线：`development/validation/flowtour-r5-walk-20261207/`，七阶段 36 张截图；`FLOWTOUR_DONE stages=7 shots=36`。
-- 会议旧版 UI 自检：`PROTOTEST_PASS`（24 项）；桌面探针日志显示 `[MEETING] mode=2d xr=false`，三态截图在 `development/validation/meeting-2d-shortbeats3-20261207/`。
-- 3D 场景自检：`V12TEST_PASS`（13 项）；自由漫游发布包探针四态与会议往返三态截图见 `validation/release-r4-walk-probe/`、`validation/release-r4-walk-roundtrip/`。
-- 发布包回归：从 `releases/Spatial-Atlas-20261207-r3/Windows/Shanhe.exe` 实际窗口复跑会议探针，底图从 PCK 正常载入，B4/B5/揭示三态截图已放入包内。
-- 真实鼠标只完整走通 N1、N2 到任务卡；七阶段全流程是 `--flowtour` 程序化操作同一套 UI，不冒充真人全鼠标验收。
+- 会议旧版 UI 自检：`PROTOTEST_PASS`（24 项）；三态截图在 `development/validation/meeting-2d-20261207/`。
+- 3D 场景自检：`V12TEST_PASS`（13 项）；自由漫游发布包探针四态与会议往返三态见 `validation/release-r4-walk-probe/`、`validation/release-r4-walk-roundtrip/`。
+- 真实鼠标只完整走通 N1、N2 到任务卡；七阶段全流程与四拍预演是程序化操作同一套 UI，不冒充真人全鼠标验收。
 
 ## 发布边界
 
