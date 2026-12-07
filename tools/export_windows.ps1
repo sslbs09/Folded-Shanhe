@@ -82,7 +82,13 @@ $manifest = [ordered]@{
     map_review = [ordered]@{
         status = 'unapproved'
         review_number = ''
-        note = '教学示意底图（OSM + AWS Terrain Tiles），未送审、无审图号；公开前须按《地图管理条例》送审或改用标准地图/天地图。'
+        note = '底图：AWS Terrain Tiles（DEM）；河道：© OpenStreetMap contributors；路线：天地图“图”步长征路专题（源图审图号 GS（2026）5208号，本项目派生图未送审）。公开前须按《地图管理条例》送审或改用标准地图/天地图。'
+    }
+    route_source = [ordered]@{
+        name = '天地图“图”步长征路专题'
+        url = 'https://www.tianditu.gov.cn/changzheng/'
+        source_map_review_number = 'GS（2026）5208号'
+        note = '源图审图号不等于本项目派生图审图号；派生图未送审。'
     }
     artifacts = $artifacts
 }
