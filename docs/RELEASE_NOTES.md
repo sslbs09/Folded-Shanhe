@@ -30,8 +30,9 @@
 - `history_guard`：PASS，19 项检查，0 失败。
 - `ROUTETEST_PASS`：N2 门控 0/0→1/1；N3 2/2；N5 2/3；N6 3/4；N7 4/5；路线点 C1 22、C2 42、C3 11、C4 9，总 84。
 - `TIMELINETEST_PASS`、`SPACECHECK_PASS`、`TEACHETEST_PASS`、`COURSECHECK_PASS`：全部 PASS。
-- 视觉基线：`validation/flowtour-r4-20261207/`，七阶段 36 张截图；`FLOWTOUR_DONE stages=7 shots=36`。
-- 会议旧版 UI 自检：`PROTOTEST_PASS`（24 项）；桌面探针日志显示 `[MEETING] mode=2d xr=false`，三态截图在 `development/validation/meeting-2d-20261207/`。
+- 视觉基线：`development/validation/flowtour-r5-walk-20261207/`，七阶段 36 张截图；`FLOWTOUR_DONE stages=7 shots=36`。
+- 会议旧版 UI 自检：`PROTOTEST_PASS`（24 项）；桌面探针日志显示 `[MEETING] mode=2d xr=false`，三态截图在 `development/validation/meeting-2d-shortbeats3-20261207/`。
+- 3D 场景自检：`V12TEST_PASS`（13 项）；自由漫游发布包探针四态与会议往返三态截图见 `validation/release-r4-walk-probe/`、`validation/release-r4-walk-roundtrip/`。
 - 发布包回归：从 `releases/Spatial-Atlas-20261207-r3/Windows/Shanhe.exe` 实际窗口复跑会议探针，底图从 PCK 正常载入，B4/B5/揭示三态截图已放入包内。
 - 真实鼠标只完整走通 N1、N2 到任务卡；七阶段全流程是 `--flowtour` 程序化操作同一套 UI，不冒充真人全鼠标验收。
 

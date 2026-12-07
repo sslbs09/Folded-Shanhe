@@ -650,7 +650,10 @@ func _build_ui() -> void:
 	bh.add_child(step_box)
 	for i in range(beats.size()):
 		var b2 := Button.new()
-		b2.text = "%d %s" % [i + 1, _short(str((beats[i] as Dictionary).get("title", "")), 5)]
+		var beat_title := str((beats[i] as Dictionary).get("title", ""))
+		var beat_short := beat_title.substr(0, 2)
+		b2.text = "%d %s" % [i + 1, beat_short]
+		b2.tooltip_text = beat_title
 		b2.custom_minimum_size = Vector2(72, 34)
 		b2.add_theme_font_size_override("font_size", 11)
 		var idx := i
