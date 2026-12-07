@@ -11,11 +11,12 @@ extends Node3D
 
 const MAIN_SCENE := "res://scenes/main/main.tscn"
 const MEETING_SCENE := "res://scenes/experience/gouba_vr.tscn"
+const MEETING_2D_SCENE := "res://scenes/prototype/gouba_dialogue.tscn"
 const NODES_JSON := "res://data/experience/timeline_nodes.json"
 const DEFAULT_LAYERS := ["terrain", "red_ops", "kmt_ops", "battle_sites"]
 
 var study: Node3D
-var meeting: Node3D
+var meeting: Node
 var ui: CanvasLayer
 var course: CanvasLayer
 var course_panel: Node
@@ -34,6 +35,7 @@ var note_label: Label
 var course_btn: Button
 var task_btn: Button
 var meeting_active := false
+var meeting_2d_layer: CanvasLayer
 var current_state: Dictionary = {}
 var pending_focus := ""
 var _saved_cam: Camera3D
@@ -1040,11 +1042,25 @@ func _enter_meeting(s: Dictionary) -> void:
 		course_panel.call("close")
 	# 先保存研究室相机，再实例化会议（会议 _ready 会把自己的相机设为 current）
 	_saved_cam = get_viewport().get_camera_3d()
+	var xr_mode := get_viewport().use_xr and study.get("xr") != null
+	var use_2d := not xr_mode
+	print("[MEETING] mode=%s xr=%s" % ["2d" if use_2d else "3d", str(xr_mode)])
 	if meeting == null:
-		var ps: PackedScene = load(MEETING_SCENE)
+		var scene_path := MEETING_2D_SCENE if use_2d else MEETING_SCENE
+		var ps: PackedScene = load(scene_path)
 		meeting = ps.instantiate()
 		meeting.name = "GoubaMeeting"
-		add_child(meeting)
+		if use_2d:
+			if meeting_2d_layer == null:
+				meeting_2d_layer = CanvasLayer.new()
+				meeting_2d_layer.name = "GoubaMeeting2D"
+				meeting_2d_layer.layer = 80
+				add_child(meeting_2d_layer)
+			meeting_2d_layer.add_child(meeting)
+			(meeting as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			meeting_2d_layer.visible = true
+		else:
+			add_child(meeting)
 		meeting.connect("exit_requested", Callable(self, "_exit_meeting"))
 		meeting.connect("judgment_submitted", Callable(self, "_on_meeting_judgment"))
 		meeting.connect("reveal_requested", Callable(self, "_on_meeting_reveal"))
@@ -1060,7 +1076,6 @@ func _enter_meeting(s: Dictionary) -> void:
 	study.set("ui_blocked", true)
 	if study.get("desktop") != null:
 		study.get("desktop").enabled = false
-	var xr_mode := get_viewport().use_xr and study.get("xr") != null
 	if xr_mode:
 		_set_xr_study_visible(false)
 		var rig = study.get("xr")
@@ -1078,7 +1093,7 @@ func _enter_meeting(s: Dictionary) -> void:
 		call_deferred("_set_xr_study_visible", false)
 	else:
 		call_deferred("_set_study_visible", false)
-	meeting.visible = true
+	meeting.set("visible", true)
 	var cam := meeting.get_node_or_null("PreviewCamera") as Camera3D
 	if cam != null and not xr_mode:
 		cam.make_current()
@@ -1180,7 +1195,9 @@ func _exit_meeting() -> void:
 		study.get("desktop").enabled = started
 	current_state["scene_mode"] = "research_room"
 	if meeting != null:
-		meeting.visible = false
+		meeting.set("visible", false)
+	if meeting_2d_layer != null:
+		meeting_2d_layer.visible = false
 	var xr_mode := get_viewport().use_xr and study.get("xr") != null
 	if xr_mode:
 		_set_xr_study_visible(true)
@@ -1680,7 +1697,7 @@ func _run_v17flow() -> void:
 	if ok:
 		meeting.call("set_beat", 4, true)
 		meeting.set("pending_stance", "against")
-		var reason: LineEdit = meeting.get("ct_reason")
+		var reason = meeting.get("ct_reason")
 		if reason != null:
 			reason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
 		meeting.call("_submit_judgment")
@@ -1724,7 +1741,7 @@ func _run_v17delivery() -> void:
 				if meeting != null and meeting_active:
 					meeting.call("set_beat", 4, true)
 					meeting.set("pending_stance", "against")
-					var reason: LineEdit = meeting.get("ct_reason")
+					var reason = meeting.get("ct_reason")
 					if reason != null:
 						reason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
 					meeting.call("_submit_judgment")
@@ -2553,10 +2570,10 @@ func _run_meetingprobe(dir: String) -> void:
 	if meeting != null:
 		meeting.call("set_beat", 4, true)
 		meeting.set("pending_stance", "against")
-		var reason: LineEdit = meeting.get("ct_reason")
+		var reason = meeting.get("ct_reason")
 		if reason != null:
 			reason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
-		var dreason: LineEdit = meeting.get("desktop_reason")
+		var dreason = meeting.get("desktop_reason")
 		if dreason != null:
 			dreason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
 		meeting.call("_submit_judgment")
@@ -2657,7 +2674,7 @@ func _run_flowtour(dir: String) -> void:
 			if meeting != null:
 				meeting.call("set_beat", 4, true)
 				meeting.set("pending_stance", "against")
-				var reason: LineEdit = meeting.get("ct_reason")
+				var reason = meeting.get("ct_reason")
 				if reason != null:
 					reason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
 				var desktop_reason: LineEdit = meeting.get("desktop_reason")
@@ -2783,7 +2800,7 @@ func _run_teachtest() -> void:
 	_apply_state({"chapter_id": "N4_gouba", "time_sort": 10.2, "focus_location": "dagu_xinchang",
 		"map_scope": "event", "map_mode": "terrain_3d", "scene_mode": "meeting", "layers": DEFAULT_LAYERS})
 	await get_tree().process_frame
-	checks["meeting_enter"] = meeting_active and meeting != null and meeting.visible and not study.visible
+	checks["meeting_enter"] = meeting_active and meeting != null and bool(meeting.get("visible")) and not study.visible
 	_exit_meeting()
 	await get_tree().process_frame
 	checks["return_study"] = (not meeting_active) and study.visible

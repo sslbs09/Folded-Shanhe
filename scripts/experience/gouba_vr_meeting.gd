@@ -115,6 +115,20 @@ var desktop_reveal_btn: Button
 var desktop_node_row: HFlowContainer
 var desktop_node_buttons: Dictionary = {}
 
+# 桌面课堂控制条：会议是固定座席场景，不把“怎么推进”藏进默认收起的抽屉。
+var meeting_hud: CanvasLayer
+var hud_beat: Label
+var hud_hint: Label
+var hud_next: Button
+var hud_prev: Button
+var hud_toast: Label
+var _toast_tween: Tween
+var _look_yaw := 0.0
+var _look_pitch := 0.0
+var _look_ready := false
+var _look_dragging := false
+var _walk_speed := 0.95
+
 var visit_only := false
 var _group_camera: Transform3D
 
@@ -133,6 +147,7 @@ func _ready() -> void:
 	_suppress_beat_focus = true
 	set_beat(0, false)
 	_suppress_beat_focus = false
+	call_deferred("_show_intro_hint")
 	LearningRecord.log_event("v12_meeting_entered", {"beats": data.get("beats", []).size()})
 	for a in OS.get_cmdline_user_args():
 		if a == "--v12test":
@@ -142,12 +157,46 @@ func _ready() -> void:
 			_run_v12shots(a.get_slice("=", 1))
 			return
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# CanvasLayer 不依赖桌面相机，但会议节点隐藏时也必须一起隐藏，避免返室残留。
 	if desktop_layer != null:
 		if not visible and desktop_drawer != null and desktop_drawer.visible:
 			_set_desktop_notes_visible(false)
 		desktop_layer.visible = visible and not _is_xr_view()
+	if meeting_hud != null:
+		meeting_hud.visible = visible and not _is_xr_view() and not visit_only
+	# 固定座席不等于钉死镜头：允许在堂屋内小幅走动、右键拖动环视，
+	# 但不把相机交给研究室的自由漫游控制器，避免回到研究室后相机错位。
+	if not visible or visit_only or _is_xr_view() or cam == null:
+		return
+	_update_look_from_camera()
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return
+	var move := Vector3.ZERO
+	if Input.is_key_pressed(KEY_W):
+		move.z -= 1.0
+	if Input.is_key_pressed(KEY_S):
+		move.z += 1.0
+	if Input.is_key_pressed(KEY_A):
+		move.x -= 1.0
+	if Input.is_key_pressed(KEY_D):
+		move.x += 1.0
+	if move != Vector3.ZERO:
+		var rot := Basis(Vector3.UP, _look_yaw)
+		var p := cam.global_position + (rot * move.normalized()) * _walk_speed * delta
+		p.x = clampf(p.x, -1.75, 1.75)
+		p.z = clampf(p.z, -2.65, 1.55)
+		p.y = cam.global_position.y
+		cam.global_position = p
+	cam.rotation = Vector3(_look_pitch, _look_yaw, 0.0)
+
+func _update_look_from_camera() -> void:
+	if _look_ready or cam == null:
+		return
+	_look_yaw = cam.rotation.y
+	_look_pitch = cam.rotation.x
+	_look_ready = true
 
 # ---------------------------------------------------------------- 数据
 
@@ -320,7 +369,7 @@ func _build_room() -> void:
 	var fill := OmniLight3D.new()
 	fill.name = "RoomFill"
 	fill.light_color = Color(1.0, 0.90, 0.74)
-	fill.light_energy = 0.28
+	fill.light_energy = 0.42
 	fill.omni_range = 9.0
 	fill.position = Vector3(0, 2.5, 1.6)
 	fill.shadow_enabled = false
@@ -329,7 +378,7 @@ func _build_room() -> void:
 	var key := SpotLight3D.new()
 	key.name = "SandboxKey"
 	key.light_color = Color(1.0, 0.94, 0.82)
-	key.light_energy = 0.65
+	key.light_energy = 0.80
 	key.spot_range = 4.0
 	key.spot_angle = 42.0
 	key.shadow_enabled = true
@@ -339,7 +388,7 @@ func _build_room() -> void:
 	var table_light := OmniLight3D.new()
 	table_light.name = "SandboxLight"
 	table_light.light_color = Color(1.0, 0.96, 0.86)
-	table_light.light_energy = 0.18
+	table_light.light_energy = 0.24
 	table_light.omni_range = 2.2
 	table_light.shadow_enabled = false
 	table_light.position = Vector3(0, 1.18, HALL_CENTER_Z)
@@ -347,14 +396,14 @@ func _build_room() -> void:
 	var front_fill := OmniLight3D.new()
 	front_fill.name = "FrontFill"
 	front_fill.light_color = Color(1.0, 0.92, 0.80)
-	front_fill.light_energy = 0.25
+	front_fill.light_energy = 0.38
 	front_fill.omni_range = 4.2
 	front_fill.shadow_enabled = false
 	front_fill.position = Vector3(0.0, 1.25, 1.05)
 	add_child(front_fill)
 	var fill2 := OmniLight3D.new()
 	fill2.light_color = Color(0.85, 0.88, 1.0)
-	fill2.light_energy = 0.12
+	fill2.light_energy = 0.18
 	fill2.omni_range = 8.0
 	fill2.position = Vector3(0, 2.2, -3.2)
 	fill2.shadow_enabled = false
@@ -363,7 +412,7 @@ func _build_room() -> void:
 	speaker_light = OmniLight3D.new()
 	speaker_light.name = "SpeakerFocus"
 	speaker_light.light_color = Color(1.0, 0.88, 0.66)
-	speaker_light.light_energy = 0.18
+	speaker_light.light_energy = 0.30
 	speaker_light.omni_range = 1.8
 	speaker_light.shadow_enabled = false
 	speaker_light.visible = false
@@ -529,10 +578,11 @@ func _build_panels() -> void:
 	# A：左，人物与当前发言
 	panel_speaker = SpatialPanel.new()
 	panel_speaker.name = "PanelSpeaker"
-	# 两块信息板移到前廊两侧并缩窄；旧位置在相机与人物同一视线上，会盖住端位人物。
-	panel_speaker.position = Vector3(-2.35, 1.48, -0.10)
+	# 回退到 5008f9c 之前：两块信息板在会议桌后方两侧，相机用 88° 广角整屋取景，
+	# 人物在中央、面板在左右，避免当前版本窄视角把面板裁到屏幕外。
+	panel_speaker.position = Vector3(-2.05, 1.42, -2.00)
 	add_child(panel_speaker)
-	var va := _panel_root(panel_speaker, Vector2i(620, 440), Vector2(0.62, 0.46), "与会人物 ｜ 当前发言")
+	var va := _panel_root(panel_speaker, Vector2i(760, 540), Vector2(0.86, 0.62), "与会人物 ｜ 当前发言")
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 14)
 	va.add_child(top)
@@ -561,9 +611,9 @@ func _build_panels() -> void:
 	# B：右，史料/观点/地点
 	panel_evidence = SpatialPanel.new()
 	panel_evidence.name = "PanelEvidence"
-	panel_evidence.position = Vector3(2.35, 1.48, -0.10)
+	panel_evidence.position = Vector3(2.05, 1.42, -2.00)
 	add_child(panel_evidence)
-	var vb := _panel_root(panel_evidence, Vector2i(600, 420), Vector2(0.60, 0.44), "史料与观点")
+	var vb := _panel_root(panel_evidence, Vector2i(720, 520), Vector2(0.78, 0.58), "史料与观点")
 	ev_title = _label("史料依据", 24, C_GOLD, true)
 	vb.add_child(ev_title)
 	ev_buttons = HFlowContainer.new()
@@ -576,9 +626,9 @@ func _build_panels() -> void:
 	# C：桌前右侧，节拍与判断（V17 演示修正：整板进入 16:9 视野，按钮可点）
 	panel_control = SpatialPanel.new()
 	panel_control.name = "PanelControl"
-	panel_control.position = Vector3(1.55, 0.88, -0.18)
+	panel_control.position = Vector3(1.36, 1.00, -0.42)
 	add_child(panel_control)
-	var vc := _panel_root(panel_control, Vector2i(860, 380), Vector2(0.72, 0.30), "")
+	var vc := _panel_root(panel_control, Vector2i(960, 420), Vector2(0.86, 0.36), "")
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	vc.add_child(head)
@@ -648,7 +698,113 @@ func _build_panels() -> void:
 	_face_player(panel_speaker, Vector3(0.0, 1.5, 0.12))
 	_face_player(panel_evidence, Vector3(0.0, 1.5, 0.12))
 	_face_player(panel_control, Vector3(0.0, 1.5, 0.12))
-	_build_desktop_notes()
+	# 回退到 5008f9c 之前的桌面形态：保留三块空间面板，不再默认弹出三栏“会议手记”。
+	# 会议推进放在常驻底部控制条里，避免学生找不到“下一步”。
+	_build_meeting_hud()
+
+
+func _build_meeting_hud() -> void:
+	meeting_hud = CanvasLayer.new()
+	meeting_hud.name = "MeetingHud"
+	meeting_hud.layer = 72
+	add_child(meeting_hud)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = _theme()
+	meeting_hud.add_child(root)
+	var bar := PanelContainer.new()
+	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_left = 18
+	bar.offset_right = -18
+	bar.offset_top = -78
+	bar.offset_bottom = -12
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	bar.add_theme_stylebox_override("panel", _style(Color(0.06, 0.055, 0.045, 0.92), Color(0.48, 0.39, 0.27), 1, 6, 10))
+	root.add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	bar.add_child(row)
+	hud_beat = _label("会议 · 第 1 / 9 拍", 18, Color(0.95, 0.88, 0.70), true)
+	hud_beat.custom_minimum_size = Vector2(205, 0)
+	row.add_child(hud_beat)
+	hud_prev = _btn("← 上一拍", 16, func() -> void: set_beat(current_beat - 1, true))
+	hud_prev.custom_minimum_size = Vector2(96, 34)
+	row.add_child(hud_prev)
+	hud_next = _btn("下一拍 →", 16, _next_beat)
+	hud_next.custom_minimum_size = Vector2(104, 34)
+	row.add_child(hud_next)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	hud_hint = _label("固定座席：WASD 走动 · 右键拖动环视 · ← → 切拍 · 提交判断后继续", 14,
+		Color(0.78, 0.72, 0.60), true)
+	hud_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hud_hint.custom_minimum_size = Vector2(360, 0)
+	row.add_child(hud_hint)
+	var exit_btn := _btn("返回研究室（Esc）", 16, func() -> void: exit_requested.emit())
+	exit_btn.custom_minimum_size = Vector2(150, 34)
+	row.add_child(exit_btn)
+	hud_toast = _label("", 18, Color(1.0, 0.92, 0.74), true)
+	hud_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	hud_toast.offset_left = -330
+	hud_toast.offset_right = 330
+	hud_toast.offset_top = 18
+	hud_toast.offset_bottom = 78
+	hud_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_toast.add_theme_stylebox_override("normal", _style(Color(0.05, 0.045, 0.038, 0.90), Color(0.50, 0.38, 0.22), 1, 7, 9))
+	hud_toast.visible = false
+	root.add_child(hud_toast)
+
+
+func _next_beat() -> void:
+	var bs := _beats()
+	if current_beat >= bs.size() - 1:
+		_show_toast("已经是最后一拍。按 Esc 返回研究室。")
+		return
+	# B5 是表决门禁：不提交判断时 set_beat 会原地 clamp 到 4，
+	# 旧版只表现为“点了没反应”，学生以为卡死/等老师。这里明确说清下一步。
+	if current_beat == 4 and not revealed and judgments.is_empty():
+		_show_toast("先在右侧选立场、写理由并提交判断；提交后才能揭示 3/11 之后。")
+		set_status("先提交判断，再进入 3/11 之后。")
+		return
+	set_beat(current_beat + 1, true)
+
+
+func _show_toast(text: String) -> void:
+	if hud_toast == null:
+		return
+	hud_toast.text = text
+	hud_toast.visible = true
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(5.0)
+	_toast_tween.tween_callback(func() -> void: hud_toast.visible = false)
+
+
+func _show_intro_hint() -> void:
+	if not is_visible_in_tree() or visit_only or _is_xr_view():
+		return
+	_show_toast("固定座席会议：WASD 走动，右键拖动环视；用底部「下一拍 →」推进，不必等老师。")
+
+
+func _refresh_meeting_hud() -> void:
+	if hud_beat == null:
+		return
+	var total := _beats().size()
+	hud_beat.text = "会议 · 第 %d / %d 拍" % [current_beat + 1, total]
+	if current_beat >= total - 1:
+		hud_next.text = "已到最后一拍"
+		hud_next.disabled = true
+	else:
+		hud_next.disabled = false
+		if current_beat == 4 and not revealed and judgments.is_empty():
+			hud_next.text = "下一拍（先提交）"
+		else:
+			hud_next.text = "下一拍 →"
+	hud_prev.disabled = current_beat <= 0
 
 func _build_desktop_notes() -> void:
 	desktop_layer = CanvasLayer.new()
@@ -844,10 +1000,8 @@ func _face_player(p: Node3D, target: Vector3) -> void:
 func _attach_control_panel_to_camera() -> void:
 	if cam == null:
 		return
-	if not _is_xr_view():
-		# 桌面有可读的“会议手记”，隐藏会内 3D 操作板，避免右下角残留裁切。
-		panel_control.visible = false
-		return
+	# 回退：桌面端重新显示旧版三维操作板。空间面板已经过 V17 视野校正，
+	# 不再用默认收起的“会议手记”替代它。
 	panel_control.visible = true
 
 # ---------------------------------------------------------------- 相机
@@ -855,11 +1009,11 @@ func _attach_control_panel_to_camera() -> void:
 func _build_camera() -> void:
 	cam = Camera3D.new()
 	cam.name = "PreviewCamera"
-	cam.fov = 66.0
-	cam.position = Vector3(0.0, 1.65, 1.75)
+	cam.fov = 88.0
+	cam.position = Vector3(0.0, 1.80, 0.02)
 	cam.environment = ImmersiveSite.viewing_environment()
 	add_child(cam)
-	cam.basis = Basis.looking_at(Vector3(0.0, 1.06, -1.55) - cam.position, Vector3.UP)
+	cam.basis = Basis.looking_at(Vector3(0.0, 0.95, -1.35) - cam.position, Vector3.UP)
 	# 真 XR 由 Study/XRRig 的 XRCamera3D 跟踪；PreviewCamera 只服务桌面回退。
 	if not _is_xr_view():
 		cam.make_current()
@@ -926,6 +1080,7 @@ func set_beat(i: int, log_view: bool) -> void:
 		desktop_node_row.visible = not is_j
 	_log_view(b)
 	_sync_desktop_notes()
+	_refresh_meeting_hud()
 
 func _log_view(b: Dictionary) -> void:
 	LearningRecord.log_event("gouba_beat_viewed", {
@@ -1286,7 +1441,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if kc == KEY_J:
 			if not _is_xr_view():
-				_toggle_desktop_notes()
+				_show_toast("固定座席会议：WASD 走动，按住右键拖动环视；用底部「下一拍 →」推进，不必等老师。")
 			get_viewport().set_input_as_handled()
 			return
 		# 键盘操作（桌面无障碍/演示）：左右切拍、F2/F3/F1 选立场、F4 写理由、F5 提交
@@ -1318,12 +1473,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			_look_dragging = mb.pressed
+			if mb.pressed:
+				_update_look_from_camera()
+			get_viewport().set_input_as_handled()
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var hit := _mouse_ray(mb.position)
 			if hit.has("panel"):
 				_last_panel = hit["panel"] as SpatialPanel
 				_last_panel.press_at(hit["point"] as Vector3)
 				get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _look_dragging and not _is_xr_view():
+		var mm := event as InputEventMouseMotion
+		_look_yaw -= mm.relative.x * 0.0032
+		_look_pitch = clampf(_look_pitch - mm.relative.y * 0.0028, deg_to_rad(-55.0), deg_to_rad(45.0))
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and _last_panel != null:
 		# 键盘转发给最后点击的面板（LineEdit 输入）
 		_last_panel.key_input(event)

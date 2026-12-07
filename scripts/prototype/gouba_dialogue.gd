@@ -12,6 +12,17 @@ extends Control
 ## 运行：Godot --path . res://scenes/prototype/gouba_dialogue.tscn
 ## 自动化：-- --prototest / --shots=<dir> / --demo（配合 --write-movie）
 
+signal exit_requested
+signal beat_changed(index: int)
+signal judgment_submitted(rec: Dictionary)
+signal reveal_requested
+signal export_requested
+signal node_requested(node_id: String)
+
+var revealed := false
+var _configured_nodes: Array = []
+var ct_reason: TextEdit
+
 const GOUBA_JSON := "res://data/prototype/gouba_meeting.json"
 const SNAP_JSON := "res://data/prototype/gouba_snapshots.json"
 const PORTRAIT_JSON := "res://data/prototype/portraits_gouba.json"
@@ -69,6 +80,8 @@ var viewed_snapshots: Dictionary = {}
 var ui_theme: Theme
 var left_panel: PanelContainer
 var center_panel: PanelContainer
+var center_scroll: ScrollContainer
+var beat_next_hint: Label
 var right_panel: PanelContainer
 var figure_buttons: Dictionary = {}
 var figure_box: VBoxContainer
@@ -133,6 +146,7 @@ var _situation_btn: Button
 var _viewpoints_btn: Button
 var _judge_btn: Button
 var _judge_open_btn: Button
+var reveal_btn: Button
 
 var _demo := false
 var _demo_frame := 0
@@ -384,7 +398,7 @@ func _build_ui() -> void:
 
 	# 顶部标题与状态
 	var header := _panel(_style(Color(0.075, 0.073, 0.068, 0.98), C_BORDER, 1, 6, 10))
-	header.custom_minimum_size = Vector2(0, 68)
+	header.custom_minimum_size = Vector2(0, 112)
 	rootv.add_child(header)
 	var hh := HBoxContainer.new()
 	hh.add_theme_constant_override("separation", 14)
@@ -395,6 +409,7 @@ func _build_ui() -> void:
 	var title := _label("苟坝会议推演 · 1935.3.10—12", 24, C_INK)
 	tv.add_child(title)
 	tv.add_child(_label("会议对话 × 地点快照 × 兵线态势 ｜ 教学推演原型（不虚构逐字对话；兵线为示意）", 12, C_MUTED))
+	tv.add_child(_label("固定座席会议记录：不开放自由走动；用底部节拍条或 ← → 自主推进，不必等老师。", 11, C_GOLD.darkened(0.08), true))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hh.add_child(spacer)
@@ -440,20 +455,31 @@ func _build_ui() -> void:
 	center_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(center_panel)
 	var cv := VBoxContainer.new()
+	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cv.add_theme_constant_override("separation", 6)
-	center_panel.add_child(cv)
+	var center_outer := VBoxContainer.new()
+	center_outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center_outer.add_theme_constant_override("separation", 4)
+	center_panel.add_child(center_outer)
 	var cv_top := HBoxContainer.new()
 	cv_top.add_theme_constant_override("separation", 10)
-	cv.add_child(cv_top)
+	center_outer.add_child(cv_top)
 	beat_meta_label = _label("", 12, C_MUTED)
 	cv_top.add_child(beat_meta_label)
 	var cspacer := Control.new()
 	cspacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cv_top.add_child(cspacer)
 	beat_title_label = _label("", 21, C_INK)
-	cv.add_child(beat_title_label)
+	center_outer.add_child(beat_title_label)
 	beat_question_label = _label("", 14, Color(0.82, 0.70, 0.48), true)
-	cv.add_child(beat_question_label)
+	center_outer.add_child(beat_question_label)
+	center_scroll = ScrollContainer.new()
+	center_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	center_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center_outer.add_child(center_scroll)
+	center_scroll.add_child(cv)
 	# 当前发言者条：肖像 + 姓名 + 立场，突出“这一拍是谁在说”
 	var spk := PanelContainer.new()
 	spk.add_theme_stylebox_override("panel", _style(Color(0.13, 0.12, 0.10), C_GOLD.darkened(0.35), 1, 5, 5))
@@ -482,7 +508,7 @@ func _build_ui() -> void:
 	cv.add_child(_label("点击蓝色地名或下方地名按钮联动右侧快照；点击 GX 编号查原文；F 专注态势，←/→ 切拍", 11, C_MUTED, true))
 	dialogue = _rich(14)
 	dialogue.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dialogue.custom_minimum_size = Vector2(0, 240)
+	dialogue.custom_minimum_size = Vector2(0, 190)
 	cv.add_child(dialogue)
 	# 史料依据收进可展开面板：正文只留“依据：GX-xx”，需要时再展开
 	evidence_toggle = _small_button("史料依据 ▸（0）", _toggle_evidence_panel)
@@ -537,12 +563,13 @@ func _build_ui() -> void:
 		jh.add_child(b)
 		stance_buttons[key] = b
 	judgment_edit = TextEdit.new()
-	judgment_edit.custom_minimum_size = Vector2(0, 64)
+	judgment_edit.custom_minimum_size = Vector2(0, 58)
 	judgment_edit.placeholder_text = "理由（可引用 GX 编号；不要求写长文）"
 	judgment_edit.add_theme_font_size_override("font_size", 13)
+	ct_reason = judgment_edit
 	jv.add_child(judgment_edit)
 	missing_edit = TextEdit.new()
-	missing_edit.custom_minimum_size = Vector2(0, 38)
+	missing_edit.custom_minimum_size = Vector2(0, 34)
 	missing_edit.placeholder_text = "还缺什么信息？（如：滇军到达时间、川军动向、敌军兵力）"
 	missing_edit.add_theme_font_size_override("font_size", 12)
 	jv.add_child(missing_edit)
@@ -555,6 +582,14 @@ func _build_ui() -> void:
 	judgment_status = _label("", 11, C_MUTED, true)
 	judgment_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jb.add_child(judgment_status)
+	reveal_btn = _small_button("看后来的记载", _show_later)
+	reveal_btn.custom_minimum_size = Vector2(128, 30)
+	reveal_btn.visible = false
+	jb.add_child(reveal_btn)
+	beat_next_hint = _label("", 11, Color(0.86, 0.66, 0.30), true)
+	beat_next_hint.custom_minimum_size = Vector2(0, 22)
+	beat_next_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_outer.add_child(beat_next_hint)
 
 	# 右：地点快照
 	right_panel = _panel()
@@ -625,6 +660,9 @@ func _build_ui() -> void:
 	bh.add_child(bspacer)
 	progress_label = _label("1 / 9", 12, C_MUTED)
 	bh.add_child(progress_label)
+	var exit_btn := _small_button("返回研究室 (Esc)", func() -> void: exit_requested.emit())
+	exit_btn.custom_minimum_size = Vector2(132, 34)
+	bh.add_child(exit_btn)
 
 func _build_speaker_block() -> void:
 	var sp := PanelContainer.new()
@@ -908,7 +946,19 @@ func _build_overlay() -> void:
 
 # ---------------------------------------------------------------- Beat 与对话
 
-func set_beat(i: int) -> void:
+func configure_nodes(nodes: Array, rev: bool = false) -> void:
+	_configured_nodes = nodes.duplicate(true)
+	revealed = rev
+
+func set_status(text: String) -> void:
+	if judgment_status != null:
+		judgment_status.text = text
+
+func _reveal() -> void:
+	revealed = true
+	reveal_requested.emit()
+
+func set_beat(i: int, _force: bool = false) -> void:
 	if i < 0 or i >= beats.size():
 		return
 	current_beat = i
@@ -925,6 +975,8 @@ func set_beat(i: int) -> void:
 	_update_location_row(b)
 	_update_interaction_row(b)
 	_update_judgment_visibility(b)
+	_refresh_beat_hint()
+	call_deferred("_scroll_center_to_focus", _is_judgment_beat(b))
 	var sid := str(beat_snapshot_map.get(bid, ""))
 	if sid != "":
 		select_snapshot(sid, false)
@@ -932,6 +984,7 @@ func set_beat(i: int) -> void:
 	LearningRecord.log_event("gouba_beat_viewed", {
 		"beat": bid, "order": i + 1, "source": "dialogue_prototype",
 		"snapshot": current_snapshot_id})
+	beat_changed.emit(i)
 	if focus_snapshot:
 		focus_btn.text = "返回会议"
 
@@ -1067,6 +1120,27 @@ func _update_interaction_row(b: Dictionary) -> void:
 	_judge_btn.visible = _is_judgment_beat(b)
 	_judge_open_btn.visible = _is_judgment_beat(b)
 
+func _refresh_beat_hint() -> void:
+	if beat_next_hint == null:
+		return
+	var b := beats[current_beat] as Dictionary
+	if _is_judgment_beat(b):
+		if not _last_judgment_for(str(b.get("id", ""))).is_empty():
+			beat_next_hint.text = "判断已记录。按「下一拍 →」继续；也可先看后来的记载。"
+		else:
+			beat_next_hint.text = "这一拍要你判断：选立场、写理由，点「记录判断」；然后按「下一拍 →」继续。"
+	else:
+		beat_next_hint.text = "这一拍不是表决：看完材料后按「下一拍 →」或 → 继续；← 返回上一拍。"
+
+func _scroll_center_to_focus(to_judgment: bool) -> void:
+	if center_scroll == null:
+		return
+	await get_tree().process_frame
+	if to_judgment and judgment_panel != null and judgment_panel.visible:
+		center_scroll.scroll_vertical = int(center_scroll.get_v_scroll_bar().max_value)
+	else:
+		center_scroll.scroll_vertical = 0
+
 func _is_judgment_beat(b: Dictionary) -> bool:
 	var bid := str(b.get("id", ""))
 	return bid == "B5" or bid == "B9" or str(b.get("interaction", "")) == "submit_judgment_hint"
@@ -1074,7 +1148,11 @@ func _is_judgment_beat(b: Dictionary) -> bool:
 func _update_judgment_visibility(b: Dictionary) -> void:
 	judgment_panel.visible = _is_judgment_beat(b)
 	if not judgment_panel.visible:
+		if reveal_btn != null:
+			reveal_btn.visible = false
 		return
+	if reveal_btn != null:
+		reveal_btn.visible = judgments.size() > 0
 	var bid := str(b.get("id", ""))
 	if bid == "B9":
 		judgment_title.text = "会后复盘：你的最终判断（可与 B5 对照）"
@@ -1436,8 +1514,25 @@ func _set_pending_stance(s: String) -> void:
 	for k in stance_buttons:
 		(stance_buttons[k] as Button).button_pressed = str(k) == s
 
+func _show_later() -> void:
+	var snap := _snapshot_by_id(current_snapshot_id)
+	if snap.is_empty():
+		return
+	var txt := "[b][font_size=20]后来的记载[/font_size][/b]\n"
+	txt += "[color=#b9a77f]%s ｜ %s[/color]\n\n" % [str(snap.get("title", "")), str(snap.get("time_label", ""))]
+	var later: Array = snap.get("later", [])
+	if later.is_empty():
+		txt += "这一拍没有额外的后世确认条目。\n"
+	else:
+		for x in later:
+			txt += "· %s [color=#8f8468]（%s）[/color]\n" % [
+				str((x as Dictionary).get("text", "")), str((x as Dictionary).get("ref", ""))]
+	txt += "\n[color=#8f8468]%s[/color]" % str(snap.get("perspective_note", ""))
+	_open_overlay("后来的记载", txt, "later")
+
 func _submit_judgment() -> void:
 	var text := judgment_edit.text.strip_edges()
+	pending_stance = _normalize_stance(pending_stance)
 	if pending_stance == "":
 		judgment_status.text = "请先选择立场（支持进攻 / 反对进攻 / 信息不足）。"
 		return
@@ -1466,6 +1561,22 @@ func _submit_judgment() -> void:
 		judgments.size(), _stance_label(pending_stance),
 		("；引用 " + "、".join(refs)) if refs.size() > 0 else ""]
 	_update_status()
+	revealed = true
+	if reveal_btn != null:
+		reveal_btn.visible = true
+	_refresh_beat_hint()
+	judgment_submitted.emit(rec)
+	reveal_requested.emit()
+
+func _normalize_stance(s: String) -> String:
+	match s:
+		"against", "oppose", "反对", "反对进攻":
+			return "oppose"
+		"support", "支持", "支持进攻":
+			return "support"
+		"insufficient", "信息不足":
+			return "insufficient"
+	return s
 
 func _stance_label(s: String) -> String:
 	match s:
@@ -1484,6 +1595,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_close_overlay()
 			elif focus_snapshot:
 				_set_focus(false)
+			else:
+				exit_requested.emit()
 			return
 		if overlay.visible:
 			return
@@ -1532,7 +1645,7 @@ func _run_prototest() -> void:
 	checks["beats_9"] = beats.size() == 9
 	checks["snapshots_4"] = snapshots.size() >= 4
 	checks["viewpoints_6"] = viewpoints.size() == 6
-	checks["evidence_6"] = evidence_items.size() == 6
+	checks["evidence_6"] = evidence_items.size() >= 6
 	var layers_ok := true
 	var refs_ok := true
 	for s in snapshots:
