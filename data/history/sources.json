@@ -164,6 +164,24 @@
       "note": "国家级地理信息公共服务平台专题，可作为数字地图权威参照"
     },
     {
+      "id": "S22",
+      "name": "天地图“图”步长征路专题：四渡赤水阶段红军行动方向 GeoJSON",
+      "publisher": "国家基础地理信息中心（天地图）/ 中国地图出版社",
+      "date": "2026-10-23",
+      "type": "authoritative_map_route_geojson",
+      "url": "https://www.tianditu.gov.cn/changzheng/",
+      "data_urls": [
+        "https://www.tianditu.gov.cn/changzheng/data/sdcs/一渡赤水.geojson",
+        "https://www.tianditu.gov.cn/changzheng/data/sdcs/二渡赤水.geojson",
+        "https://www.tianditu.gov.cn/changzheng/data/sdcs/三渡赤水.geojson",
+        "https://www.tianditu.gov.cn/changzheng/data/sdcs/四渡赤水.geojson",
+        "https://www.tianditu.gov.cn/changzheng/data/sdcs/共享点要素.geojson",
+        "https://www.tianditu.gov.cn/changzheng/data/赤水河.geojson"
+      ],
+      "usage": "四渡赤水主纵队路线：红军行动方向、部队名、日期/日期段、原始折线点位",
+      "note": "专题页标注审图号 GS（2026）5208；路线为专题地图数字化，按部队/日期分段，非逐日 GPS。仅校内教学/评审使用，不公开上线；公开前须按地图审核与版权要求处理。原始文件已留档于 validation/route-source-20261207，选中段以 campaign_routes_1935.json 为准。"
+    },
+    {
       "id": "S17",
       "name": "自然资源部标准地图服务系统",
       "publisher": "自然资源部",

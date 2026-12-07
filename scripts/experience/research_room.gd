@@ -153,6 +153,12 @@ func _ready() -> void:
 		if a == "--historycheck":
 			_run_historycheck()
 			return
+		if a == "--routetest":
+			_run_routetest()
+			return
+		if a == "--timelinetest":
+			_run_timelinetest()
+			return
 		if a.begins_with("--audioexport="):
 			var out_path := a.get_slice("=", 1)
 			var d := out_path.get_base_dir()
@@ -306,6 +312,7 @@ func _build_stage_task() -> void:
 	stage_task = panel
 	panel.setup(course_nodes)
 	panel.closed.connect(_on_stage_task_closed)
+	panel.progress_changed.connect(_update_objective)
 	panel.map_requested.connect(_on_stage_task_map)
 	panel.meeting_requested.connect(_on_stage_task_meeting)
 	_build_task_card()
@@ -376,7 +383,7 @@ var _obs_billboard: Label3D
 func _build_obs_billboard() -> void:
 	var holder := Node3D.new()
 	holder.name = "ObservationBillboard"
-	holder.position = Vector3(0.30, 1.18, -0.50)
+	holder.position = Vector3(1.35, 1.18, -0.50)
 	study.add_child(holder)
 	var lb := Label3D.new()
 	lb.text = "桌 B：○ 待观察"
@@ -395,10 +402,16 @@ func _build_obs_billboard() -> void:
 func _update_obs_billboard() -> void:
 	if _obs_billboard == null:
 		return
-	if stage_task == null or bool(stage_task.get("visible")) or meeting_active or _viewer == null or not _viewer.is_interactive():
+	if stage_task == null or bool(stage_task.get("visible")) or meeting_active or _viewer == null or not _viewer.is_interactive() \
+			or str(current_state.get("map_mode", "")) != "terrain_3d":
 		_obs_billboard.visible = false
 		return
 	var sid := str(course_panel.get("current_id")) if course_panel != null else ""
+	# 已提交后，任务卡里已经有“已在桌 B 观察”的记录；空间浮标不再重复，
+	# 也避免它在近距离镜头里被视口左边缘裁掉。
+	if sid != "" and not LearningRecord.stage_answer(sid).is_empty():
+		_obs_billboard.visible = false
+		return
 	var n := {}
 	for nd in course_nodes:
 		if str((nd as Dictionary).get("id", "")) == sid:
@@ -1479,15 +1492,17 @@ func _update_objective() -> void:
 	if target_name == "":
 		target_name = target
 	var is_meeting := bool(task.get("meeting", false))
+	var last_stage := int(node.get("order", 0)) >= course_nodes.size()
 	var steps := [
 		["read", "到桌 A 打开阶段任务卡（K），读本阶段史料"],
 		["unfold", "按 M 把桌 A 纸图展开到桌 B"],
-		["place", "在桌 B 点击 %s 观察地形" % target_name],
+		["place", "关掉任务卡，到桌 B 点击 %s 观察地形" % target_name],
 		["answer", "进入苟坝会议，听完观点后提交判断" if is_meeting else "按 K 选依据、选地点、写判断"],
-		["reveal", "按 K 揭示历史后来"],
+		["reveal", "按 K 查看后续史实"],
 	]
 	var done := 0
 	var next_txt := ""
+	var next_step := ""
 	for pair in steps:
 		var step := str(pair[0])
 		var ok := LearningRecord.stage_step_done(sid, step)
@@ -1499,8 +1514,22 @@ func _update_objective() -> void:
 			done += 1
 		elif next_txt == "":
 			next_txt = str(pair[1])
+			next_step = step
 	if next_txt == "":
-		next_txt = "本阶段已完成，可按 K 查看历史后来或进入下一阶段"
+		next_txt = "已完成，按 Tab 回顾课程" if last_stage else "已完成，按 Tab 进入下一阶段"
+	# 任务卡打开时鼠标探索被锁，HUD 不能让人误以为现在就能按 M/点桌 B。
+	var task_open := stage_task != null and bool(stage_task.get("visible"))
+	if task_open and not meeting_active:
+		if next_step == "unfold":
+			next_txt = "点本卡「展开桌 B」"
+		elif next_step == "place":
+			next_txt = "收起本卡，到桌 B 点%s" % target_name
+		elif next_step == "answer":
+			next_txt = "在本卡选依据、选地点、写判断"
+		elif next_step == "reveal":
+			next_txt = "在本卡查看后续史实"
+		elif next_step == "":
+			next_txt = "已完成；收起本卡，或按 Tab 回顾课程" if last_stage else "已完成；收起本卡，或按 Tab 继续"
 	if meeting_active:
 		hud0.call("set_objective", "苟坝会议 ｜ 听完观点与史料，到 B5 表决提交判断")
 		if note_label != null:
@@ -1510,7 +1539,7 @@ func _update_objective() -> void:
 			int(node.get("order", 0)), str(node.get("title", "")),
 			str(node.get("date_label", "")), next_txt])
 		if note_label != null:
-			var note_txt := "下一步：%s\n空间步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % [next_txt, done]
+			var note_txt := "下一步：%s\n步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % [next_txt, done]
 			note_label.text = note_txt
 	if banner != null and not meeting_active:
 		banner.text = "阶段 %d/%d ｜ %s ｜ %s" % [int(node.get("order", 0)), course_nodes.size(),
@@ -1892,6 +1921,106 @@ func _run_historycheck() -> void:
 			fails.append(k)
 	print("[HISTORYCHECK] ", checks, " fails=", fails)
 	print("HISTORYCHECK_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+# ---------------------------------------------------------------- 时间线自检
+
+func _run_timelinetest() -> void:
+	var fails: Array = []
+	var note := str(GeoData.map_view.get("course_time_note", ""))
+	if note.find("3/18") < 0 and note.find("03-18") < 0:
+		fails.append("map_view course_time_note")
+	var n7: Dictionary = {}
+	for n in course_nodes:
+		if str((n as Dictionary).get("id", "")) == "N7_sidu":
+			n7 = n as Dictionary
+			break
+	var stage_note := str(n7.get("time_axis_note", ""))
+	var route_note := str(n7.get("route_note", ""))
+	if stage_note.find("3/18") < 0:
+		fails.append("N7 time_axis_note")
+	if route_note.find("太平渡") < 0:
+		fails.append("N7 route_note")
+	print("[TIMELINETEST] note=", note, " stage=", stage_note, " route=", route_note)
+	print("TIMELINETEST_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	for f in fails:
+		print("[TIMELINETEST] FAIL ", f)
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+# ---------------------------------------------------------------- 路线数据自检
+
+func _run_routetest() -> void:
+	var fails: Array = []
+	var base_layers := ["terrain", "red_ops", "kmt_ops", "battle_sites"]
+	var cases := [
+		{"chapter": "N2_tucheng", "revealed": false, "events": 0, "segments": 0},
+		{"chapter": "N2_tucheng", "revealed": true, "events": 1, "segments": 1},
+		{"chapter": "N3_zhaxi", "revealed": true, "events": 2, "segments": 2},
+		{"chapter": "N5_lubanchang", "revealed": true, "events": 2, "segments": 3},
+		{"chapter": "N6_sandu", "revealed": true, "events": 3, "segments": 4},
+		{"chapter": "N7_sidu", "revealed": true, "events": 4, "segments": 5},
+	]
+	for c in cases:
+		var state := {
+			"chapter_id": str(c.get("chapter", "N2_tucheng")),
+			"time_sort": 99.0,
+			"layers": base_layers,
+			"stage_revealed": bool(c.get("revealed", true)),
+		}
+		var events := GeoData.campaign_visible(state)
+		var segments := GeoData.campaign_route_segments(state)
+		var ok_events := events.size() == int(c.get("events", 0))
+		var ok_segments := segments.size() == int(c.get("segments", 0))
+		print("[ROUTETEST] %s revealed=%s events=%d/%d segments=%d/%d" % [
+			state["chapter_id"], str(state["stage_revealed"]),
+			events.size(), int(c.get("events", 0)), segments.size(), int(c.get("segments", 0))])
+		if not ok_events:
+			fails.append("%s events" % state["chapter_id"])
+		if not ok_segments:
+			fails.append("%s segments" % state["chapter_id"])
+
+	var counts := {}
+	var total_points := 0
+	for route in GeoData.campaign_routes:
+		var event: Dictionary = route
+		var rid := str(event.get("id", ""))
+		var segs: Array = event.get("segments", [])
+		var primary := str(event.get("primary_crossing", ""))
+		var crossings: Array = event.get("crossings", [])
+		if primary == "" or not crossings.has(primary):
+			fails.append("%s primary_crossing" % rid)
+		elif GeoData.location(primary).is_empty():
+			fails.append("%s primary location" % rid)
+		var expected := {"C1": 1, "C2": 2, "C3": 1, "C4": 1}
+		var npoints := 0
+		for raw in segs:
+			var seg: Dictionary = raw
+			for key in ["unit", "source_date", "date_note", "source_feature"]:
+				if not seg.has(key):
+					fails.append("%s missing %s" % [rid, key])
+			var pts: Array = seg.get("points", [])
+			npoints += pts.size()
+			for p in pts:
+				if not (p is Array and (p as Array).size() >= 2):
+					fails.append("%s bad point" % rid)
+					continue
+				if not GeoData.bbox_contains(GeoData.global_bbox, float(p[0]), float(p[1]), 0.001):
+					fails.append("%s out of bbox" % rid)
+		counts[rid] = npoints
+		total_points += npoints
+		if segs.size() != int(expected.get(rid, 0)):
+			fails.append("%s segment count" % rid)
+		if rid in ["C1", "C3", "C4"] and (event.get("points", []) as Array).is_empty():
+			fails.append("%s points empty" % rid)
+	print("[ROUTETEST] point_counts=", counts, " total=", total_points)
+	if int(counts.get("C1", 0)) != 22: fails.append("C1 points")
+	if int(counts.get("C2", 0)) != 42: fails.append("C2 points")
+	if int(counts.get("C3", 0)) != 11: fails.append("C3 points")
+	if int(counts.get("C4", 0)) != 9: fails.append("C4 points")
+	if total_points != 84: fails.append("total points")
+	print("ROUTETEST_%s" % ("PASS" if fails.is_empty() else "FAIL"))
+	for f in fails:
+		print("[ROUTETEST] FAIL ", f)
 	get_tree().quit(0 if fails.is_empty() else 1)
 
 # ---------------------------------------------------------------- 空间学习路径自检
@@ -2480,6 +2609,18 @@ func _run_flowtour(dir: String) -> void:
 		await _flow_shot(dir.path_join("%02d_%s_task.png" % [int(node.get("order", 0)), sid]))
 		report["shots"].append("%02d_%s_task.png" % [int(node.get("order", 0)), sid])
 		if not is_meeting:
+			# 按真实教学顺序：先点任务卡里的「展开桌 B」，再重开任务卡提交。
+			# 这样 flowtour 的 submitted 截图不会出现“已提交但 unfold 尚未发生”
+			# 的非真实状态，也顺带覆盖按钮路径。
+			_on_stage_task_map(sid, "terrain_3d")
+			var ug0 := 0
+			while not bool(_viewer.call("is_interactive")) and ug0 < 240:
+				await get_tree().process_frame
+				ug0 += 1
+			stage_task.call("open", sid)
+			stage_task.call("_set_expanded", true)
+			await get_tree().process_frame
+			await get_tree().process_frame
 			stage_task.call("note_terrain_focus", target)
 			stage_task.call("note_focus_seconds", target, 12.0)
 			var checks: Array = stage_task.get("_checks")

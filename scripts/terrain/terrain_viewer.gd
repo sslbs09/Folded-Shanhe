@@ -116,6 +116,14 @@ func _is_xr() -> bool:
 	## 真正判断“正在用 XR 渲染”要看 Viewport.use_xr。
 	return get_viewport() != null and get_viewport().use_xr
 
+
+## 九溪口是二渡的渡口；一渡阶段只在底图上保留地理点，不提前放名字。
+## 二维在 N1/N2 已这样处理，三维屏幕图注必须同口径。
+func _label_allowed(pid: String) -> bool:
+	var chapter := str(_current_state.get("chapter_id", ""))
+	return not (pid == "jiuxikou" and chapter in ["N1_zunyi", "N2_tucheng"])
+
+
 func _update_place_labels() -> void:
 	if _place_labels == null:
 		return
@@ -127,7 +135,7 @@ func _update_place_labels() -> void:
 	if cam != null and is_interactive() and terrain_root != null and terrain_root.is_visible_in_tree() \
 			and cam.global_position.distance_to(terrain_root.global_position) < 5.2:
 		for pid in markers:
-			if not labels.has(pid):
+			if not labels.has(pid) or not _label_allowed(pid):
 				continue
 			var holder: Node3D = markers[pid]
 			var text := (labels[pid] as Label3D).text
@@ -541,12 +549,11 @@ func _build_markers() -> void:
 			label.outline_size = 16
 			label.modulate = Color(1.0, 0.965, 0.88)
 			label.outline_modulate = Color(0.06, 0.045, 0.03, 0.96)
-			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			# 相邻地名在屏幕上容易叠字：按经度顺序交错抬高，错开基线
+			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED			# 相邻地名在屏幕上容易叠字：按经度顺序交错抬高，错开基线
 			var idx := LABEL_IDS.find(pid)
 			label.position.y = 0.145 + 0.055 * float(idx % 2)
 			# 桌面端由屏幕图注层统一排版（可自动避让）；XR 里才直接显示三维字
-			label.visible = _is_xr()
+			label.visible = _is_xr() and _label_allowed(pid)
 			holder.add_child(label)
 			labels[pid] = label
 		var area := CallbackInteractable.new()
@@ -575,25 +582,49 @@ func _rebuild_military() -> void:
 		c.queue_free()
 	var t := float(_current_state.get("time_sort", 10.8))
 	var layers: Array = _current_state.get("layers", DEFAULT_LAYERS) as Array
-	var routes_now: Array = GeoData.routes_at(t)
-	# 非复盘阶段只画“当前最新”的红/蓝示意线，避免 3/10 的旧箭头一直压到
-	# 3/15 鲁班场战斗画面上，造成方向误读；N7 复盘保留全部阶段。
-	if str(_current_state.get("chapter_id", "")) != "N7_sidu":
-		var latest: Dictionary = {}
+	var chapter := str(_current_state.get("chapter_id", ""))
+	var campaign_segments: Array = []
+	# 三维是局部事件视野：N2/N3 的 90–110 km 桌面放不下完整 C1/C2，硬画只会
+	# 留下“到太平渡/扎西就断掉”的短线，反而像在渡口渡河。路线统一看二维 G 图；
+	# 三维只在 N6/N7 显示完整事件视野内的主纵队线。
+	if chapter in ["N6_sandu", "N7_sidu"]:
+		campaign_segments = GeoData.campaign_route_segments(_current_state)
+	if not layers.has("red_ops"):
+		campaign_segments = []
+	# 非复盘阶段只保留当前最新一条主纵队路线；N7 复盘保留全部。
+	if chapter != "N7_sidu" and not campaign_segments.is_empty():
+		var max_order := 0
+		for raw in campaign_segments:
+			max_order = maxi(max_order, int((raw as Dictionary).get("order", 0)))
+		var kept: Array = []
+		for raw in campaign_segments:
+			if int((raw as Dictionary).get("order", 0)) == max_order:
+				kept.append(raw)
+		campaign_segments = kept
+	if not campaign_segments.is_empty():
+		for raw in campaign_segments:
+			var seg: Dictionary = raw
+			_mil_route(seg, "red")
+	else:
+		var routes_now: Array = GeoData.routes_at(t)
+		# 非复盘阶段只画“当前最新”的红/蓝示意线，避免 3/10 的旧箭头一直压到
+		# 3/15 鲁班场战斗画面上，造成方向误读；N7 复盘保留全部阶段。
+		if chapter != "N7_sidu":
+			var latest: Dictionary = {}
+			for r in routes_now:
+				var d: Dictionary = r
+				var side := str(d.get("side", "red"))
+				if not latest.has(side) or float(d.get("time_sort", 0.0)) > float((latest[side] as Dictionary).get("time_sort", 0.0)):
+					latest[side] = d
+			routes_now = latest.values()
 		for r in routes_now:
 			var d: Dictionary = r
 			var side := str(d.get("side", "red"))
-			if not latest.has(side) or float(d.get("time_sort", 0.0)) > float((latest[side] as Dictionary).get("time_sort", 0.0)):
-				latest[side] = d
-		routes_now = latest.values()
-	for r in routes_now:
-		var d: Dictionary = r
-		var side := str(d.get("side", "red"))
-		if side == "red" and not layers.has("red_ops"):
-			continue
-		if side == "kmt" and not layers.has("kmt_ops"):
-			continue
-		_mil_route(d, side)
+			if side == "red" and not layers.has("red_ops"):
+				continue
+			if side == "kmt" and not layers.has("kmt_ops"):
+				continue
+			_mil_route(d, side)
 	for a in GeoData.actions_at(t):
 		var d: Dictionary = a
 		var side := str(d.get("side", "red"))
@@ -614,7 +645,7 @@ func _rebuild_military() -> void:
 			var b: Dictionary = bs
 			if str(b.get("location", "")) != "lubanchang":
 				continue
-			_mil_battle(str(b.get("label", "交战")))
+			_mil_battle(str(b.get("label", "交战")), campaign_segments.is_empty())
 
 func _mil_route(r: Dictionary, side: String) -> void:
 	var pts: Array = r.get("points", [])
@@ -686,7 +717,7 @@ func _mil_action(l: Dictionary, side: String) -> void:
 	mi.position = pos + Vector3(0, 0.026, 0)
 	military_root.add_child(mi)
 
-func _mil_battle(label: String) -> void:
+func _mil_battle(label: String, with_label := true) -> void:
 	var pos: Vector3 = field.local_for_lonlat(106.3108, 27.7247)
 	var gold := StandardMaterial3D.new()
 	gold.albedo_color = Color(0.80, 0.58, 0.16)
@@ -702,6 +733,8 @@ func _mil_battle(label: String) -> void:
 		mi.position = pos + Vector3(0, 0.010, 0)
 		mi.rotation.y = ang
 		military_root.add_child(mi)
+	if not with_label:
+		return
 	var lab := Label3D.new()
 	lab.text = label
 	if Fonts.get_font() != null:
@@ -913,7 +946,7 @@ func focus_place(place_id: String, observed: bool = true) -> Dictionary:
 		beacons[pid].visible = (pid == place_id)
 	for pid in labels:
 		var lab := labels[pid] as Label3D
-		lab.visible = _is_xr()
+		lab.visible = _is_xr() and _label_allowed(pid)
 		# 当前关注地点保留地名，改为朱砂色，避免“点进去反而看不到地名”
 		if pid == place_id:
 			lab.modulate = Color(1.0, 0.88, 0.72)
@@ -950,7 +983,7 @@ func clear_highlight() -> void:
 		beacons[pid].visible = false
 	for pid in labels:
 		var lab := labels[pid] as Label3D
-		lab.visible = _is_xr()
+		lab.visible = _is_xr() and _label_allowed(pid)
 		lab.modulate = Color(1.0, 0.965, 0.88)
 		lab.outline_modulate = Color(0.06, 0.045, 0.03, 0.96)
 		lab.font_size = 30

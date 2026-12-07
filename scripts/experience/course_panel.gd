@@ -260,7 +260,7 @@ func _build() -> void:
 	_submit_btn = UITheme.button("提交本阶段回答", _on_submit, UITheme.ACCENT)
 	_submit_btn.custom_minimum_size = Vector2(176, 38)
 	ansrow.add_child(_submit_btn)
-	_reveal_btn = UITheme.button("揭示：历史后来", _on_reveal, UITheme.OK)
+	_reveal_btn = UITheme.button("查看后续史实", _on_reveal, UITheme.OK)
 	_reveal_btn.custom_minimum_size = Vector2(168, 38)
 	ansrow.add_child(_reveal_btn)
 	_status = UITheme.body_label("", 14, UITheme.INK_SOFT, true)
@@ -385,7 +385,7 @@ func _select(sid: String) -> void:
 	if node.is_empty():
 		return
 	if not unlocked(node):
-		_status.text = "该阶段在完成苟坝判断并揭示后解锁。"
+		_status.text = "该阶段在完成苟坝判断并查看后续后解锁。"
 		return
 	current_id = sid
 	visited[sid] = true
@@ -400,7 +400,7 @@ func _select(sid: String) -> void:
 	var is_answered := answered.has(sid)
 	var is_revealed := revealed.has(sid)
 	_reveal_btn.disabled = not is_answered or is_revealed
-	_reveal_btn.text = "已揭示" if is_revealed else "揭示：历史后来"
+	_reveal_btn.text = "已查看" if is_revealed else "查看后续史实"
 	_meeting_btn.visible = str(node.get("mode", "")) == "meeting"
 	_map_btn.disabled = false
 	_terrain_btn.disabled = false
@@ -446,12 +446,12 @@ func _body_text(n: Dictionary) -> String:
 	if not refs.is_empty():
 		out += "[color=#6b6152]来源编号：%s[/color]\n" % "、".join(refs)
 	out += "\n[b]本阶段问题[/b]\n%s\n" % str(n.get("answer_prompt", n.get("question", "")))
-	out += "\n[b]历史后来[/b]\n"
+	out += "\n[b]后来发生了什么[/b]\n"
 	if revealed.has(str(n.get("id", ""))):
 		for x in n.get("later", []):
 			out += "· " + str(x) + "\n"
 	else:
-		out += "[color=#6b6152]先写下你的回答，再揭示这一阶段后来发生了什么。[/color]\n"
+		out += "[color=#6b6152]先写下你的回答，再看这一阶段后来发生了什么。[/color]\n"
 	out += "\n[color=#6b6152]%s[/color]" % str(n.get("note", ""))
 	return out
 
@@ -482,7 +482,7 @@ func _on_submit() -> void:
 	answered[current_id] = text
 	LearningRecord.log_event("course_stage_answered", {
 		"stage": current_id, "text": text, "chars": text.length(), "refs_cited": refs})
-	_status.text = "已记录本阶段回答（%d 字%s）。现在可以揭示“历史后来”。" % [
+	_status.text = "已记录本阶段回答（%d 字%s）。现在可以查看后续史实。" % [
 		text.length(), ("，引用 " + "、".join(refs)) if not refs.is_empty() else ""]
 	_status.add_theme_color_override("font_color", UITheme.OK)
 	_select(current_id)
@@ -490,12 +490,12 @@ func _on_submit() -> void:
 
 func _on_reveal() -> void:
 	if not answered.has(current_id):
-		_status.text = "请先提交本阶段回答，再揭示历史后来。"
+		_status.text = "请先提交本阶段回答，再查看后续史实。"
 		return
 	revealed[current_id] = true
 	LearningRecord.log_event("course_stage_revealed", {"stage": current_id})
 	reveal_changed.emit(current_id)
-	_status.text = "已揭示本阶段的历史后来；下一阶段入口已打开。"
+	_status.text = "已查看本阶段后续史实；下一阶段入口已打开。"
 	_status.add_theme_color_override("font_color", UITheme.OK)
 	_select(current_id)
 	_check_course_complete()
@@ -543,7 +543,7 @@ func _on_next() -> void:
 		if unlocked(nxt):
 			_select(str(nxt.get("id", "")))
 		else:
-			_status.text = "下一阶段尚未解锁：请先完成苟坝判断并揭示。"
+			_status.text = "下一阶段尚未解锁：请先完成苟坝判断并查看后续。"
 
 
 func _on_export() -> void:

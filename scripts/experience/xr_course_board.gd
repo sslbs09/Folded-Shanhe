@@ -193,7 +193,7 @@ func _render() -> void:
 	_add_head("可查阅史料")
 	for q in n.get("source_quotes", []):
 		_add("[%s] “%s”" % [str((q as Dictionary).get("ref", "")), str((q as Dictionary).get("text", ""))])
-	_add_head("历史后来")
+	_add_head("后来发生了什么")
 	if revealed.has(current_id):
 		for x in n.get("later", []):
 			_add("· " + str(x))

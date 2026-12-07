@@ -11,6 +11,7 @@ extends CanvasLayer
 signal closed()
 signal map_requested(stage_id: String, map_mode: String)
 signal meeting_requested(stage_id: String)
+signal progress_changed()
 
 const MIN_REASON := 12
 
@@ -24,6 +25,7 @@ var _title: Label
 var _meta: Label
 var _question: Label
 var _steps_box: VBoxContainer
+var _steps_title: Label
 var _evidence_box: VBoxContainer
 var _place: OptionButton
 var _reason: TextEdit
@@ -81,7 +83,19 @@ func open(sid: String) -> void:
 	LearningRecord.log_stage_step(sid, "read")
 	_update_steps(n)
 	_update_buttons(n)
+	# 已经观察过地点、还没揭示时，重开任务卡直接把步骤与史料展开：
+	# 否则 HUD 让用户“在本卡选依据”，史料却还藏在“展开详情”里。
+	if LearningRecord.stage_step_done(sid, "place") \
+			and not LearningRecord.stage_revealed(sid) \
+			and not bool((n.get("space_task", {}) as Dictionary).get("meeting", false)):
+		_set_expanded(true)
 	_panel_open_t = Time.get_ticks_msec() / 1000.0
+	call_deferred("_reset_scroll_top")
+
+
+func _reset_scroll_top() -> void:
+	if _extra != null:
+		_extra.scroll_vertical = 0
 
 
 func refresh_steps() -> void:
@@ -145,8 +159,8 @@ func _build() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	_expand_btn = UITheme.button("展开 ▾", _toggle_expanded, UITheme.ACCENT)
-	_expand_btn.custom_minimum_size = Vector2(72, 30)
+	_expand_btn = UITheme.button("展开详情 ▾", _toggle_expanded, UITheme.ACCENT)
+	_expand_btn.custom_minimum_size = Vector2(96, 30)
 	head.add_child(_expand_btn)
 	var close_btn := UITheme.button("K", close, UITheme.INK_SOFT)
 	close_btn.custom_minimum_size = Vector2(40, 30)
@@ -172,14 +186,14 @@ func _build() -> void:
 	_place.item_selected.connect(_on_pick_place)
 	_place_row.add_child(_place)
 	# 观察提示独立成行并自动换行：留在同一 HBox 里会把整张卡的最小宽度顶到屏幕外
-	_place_hint = UITheme.body_label("（需真实观察）", 11, UITheme.INK_SOFT, true)
+	_place_hint = UITheme.body_label("（还没选地点）", 11, UITheme.INK_SOFT, true)
 	_place_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_place_hint)
 
 	_reason_row = VBoxContainer.new()
 	_reason_row.add_theme_constant_override("separation", 3)
 	v.add_child(_reason_row)
-	_reason_row.add_child(UITheme.body_label("你的判断与理由（至少 12 字，鼓励引用 S/GX/H 编号）", 13, UITheme.INK))
+	_reason_row.add_child(UITheme.body_label("你的判断和理由（至少 12 字；可写“据 S02”）", 13, UITheme.INK))
 	_reason = TextEdit.new()
 	_reason.custom_minimum_size = Vector2(0, 52)
 	_reason.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
@@ -204,11 +218,10 @@ func _build() -> void:
 	row.add_child(mapb)
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 6)
-	v.add_child(row2)
-	_submit = UITheme.button("提交依据与判断", _on_submit, UITheme.OK)
+	_submit = UITheme.button("提交回答", _on_submit, UITheme.OK)
 	_submit.custom_minimum_size = Vector2(140, 30)
 	row2.add_child(_submit)
-	_reveal = UITheme.button("揭示历史后来", _on_reveal, UITheme.ACCENT)
+	_reveal = UITheme.button("查看后续史实", _on_reveal, UITheme.ACCENT)
 	_reveal.custom_minimum_size = Vector2(124, 30)
 	row2.add_child(_reveal)
 	_meet = UITheme.button("进入苟坝会议", func() -> void: meeting_requested.emit(current_id), Color(0.55, 0.30, 0.20))
@@ -220,20 +233,22 @@ func _build() -> void:
 	_extra.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_extra.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_extra)
+	# 操作行放在滚动区之后：学生先看到步骤与史料，再提交，不会被按钮抢在证据前面。
+	v.add_child(row2)
 	var content := VBoxContainer.new()
 	content.custom_minimum_size = Vector2(820, 0)
 	content.add_theme_constant_override("separation", 5)
 	_extra.add_child(content)
-	var st := UITheme.section_label("本阶段空间步骤", 12, UITheme.INK_SOFT)
-	content.add_child(st)
+	_steps_title = UITheme.section_label("本阶段怎么做", 12, UITheme.INK_SOFT)
+	content.add_child(_steps_title)
 	_steps_box = VBoxContainer.new()
 	_steps_box.add_theme_constant_override("separation", 2)
 	content.add_child(_steps_box)
 	var sep := HSeparator.new()
 	content.add_child(sep)
-	var et := UITheme.section_label("可查阅史料", 12, UITheme.INK_SOFT)
+	var et := UITheme.section_label("可以看的史料", 12, UITheme.INK_SOFT)
 	content.add_child(et)
-	content.add_child(UITheme.body_label("至少选择一条作为依据；引文为楷体，与叙述分开。", 11, UITheme.INK_SOFT, true))
+	content.add_child(UITheme.body_label("至少选一条；引用原文，别和自己的想法混在一起。", 11, UITheme.INK_SOFT, true))
 	_evidence_box = VBoxContainer.new()
 	_evidence_box.add_theme_constant_override("separation", 6)
 	content.add_child(_evidence_box)
@@ -248,7 +263,7 @@ func _set_expanded(on: bool) -> void:
 	_expanded = on
 	_shade.color.a = 0.25 if on else 0.0
 	_extra.visible = on
-	_expand_btn.text = "收起 ▴" if on else "展开 ▾"
+	_expand_btn.text = "收起详情 ▴" if on else "展开详情 ▾"
 	_relayout_deferred()
 
 
@@ -305,6 +320,12 @@ func _render(n: Dictionary) -> void:
 	_title.text = "阶段任务卡 · %d. %s" % [int(n.get("order", 0)), str(n.get("title", ""))]
 	_meta.text = "%s ｜ 地点：%s ｜ 桌 A 读图 → 桌 B 观察 → 写判断" % [
 		str(n.get("date_label", "")), _place_name(str(n.get("location_id", "")))]
+	var time_note := str(n.get("time_axis_note", ""))
+	if time_note != "":
+		_meta.text += "\n" + time_note
+	var route_note := str(n.get("route_note", ""))
+	if route_note != "":
+		_meta.text += "\n" + route_note
 	var task: Dictionary = n.get("space_task", {})
 	_question.text = str(task.get("prompt", n.get("question", "")))
 	_reason.placeholder_text = _build_placeholder(n)
@@ -368,7 +389,7 @@ func _build_places(n: Dictionary) -> void:
 	var restored := str(ans.get("place", "")) if not ans.is_empty() else ""
 	# 第 0 项是中性占位，程序选择它不算观察
 	_place_listen = false
-	_place.add_item("选择你观察的地点…", -1)
+	_place.add_item("选一个你观察的地点…", -1)
 	_place.set_item_metadata(0, "")
 	for pid in opts:
 		var id := str(pid)
@@ -465,11 +486,11 @@ func _update_place_hint() -> void:
 	if _place.selected >= 0:
 		cur = str(_place.get_item_metadata(_place.selected))
 	if cur == "":
-		_place_hint.text = "（还没真实观察：在桌 B 点击地名，或在此主动选择一项）"
+		_place_hint.text = "（还没选地点：可先在上方下拉选择；关掉任务卡后，也能到桌 B 点地名）"
 	elif _place_origin == "terrain_click":
 		_place_hint.text = "已在桌 B 观察：%s（聚焦 %.1f 秒）" % [_place_name(cur), float(_focus_seconds.get(cur, 0.0))]
 	else:
-		_place_hint.text = "已选择：%s（来自下拉；也可到桌 B 实地点击）" % _place_name(cur)
+		_place_hint.text = "已选择：%s（也可关掉任务卡，到桌 B 实地点击）" % _place_name(cur)
 	_fit_label(_place_hint, _inner_w)
 	_relayout_deferred()
 
@@ -481,7 +502,7 @@ func _build_later(n: Dictionary) -> void:
 	if not LearningRecord.stage_revealed(current_id):
 		return
 	_later_box.visible = true
-	_later_box.add_child(UITheme.body_label("历史后来", 17, UITheme.OK))
+	_later_box.add_child(UITheme.body_label("后来发生了什么", 17, UITheme.OK))
 	for x in n.get("later", []):
 		var lb := UITheme.body_label("· " + str(x), 14, UITheme.INK, true)
 		lb.custom_minimum_size = Vector2(770, 0)
@@ -500,10 +521,10 @@ func _update_steps(n: Dictionary) -> void:
 	var is_meeting := bool(task.get("meeting", false))
 	var defs := [
 		["read", "桌 A：打开阶段任务卡，读本阶段史料"],
-		["unfold", "按 M：把桌 A 纸图展开到桌 B"],
-		["place", "桌 B：点击 %s 观察地形" % _place_name(str(task.get("target_place", n.get("location_id", ""))))],
+		["unfold", "点「展开桌 B」或按 M"],
+		["place", "桌 B：关掉本卡，点击 %s 观察地形" % _place_name(str(task.get("target_place", n.get("location_id", ""))))],
 		["answer", "进入苟坝会议提交判断" if is_meeting else "在任务卡：选依据、选地点、写理由并提交"],
-		["reveal", "揭示历史后来"],
+		["reveal", "查看后来的史实"],
 	]
 	for pair in defs:
 		var step := str(pair[0])
@@ -518,13 +539,20 @@ func _update_steps(n: Dictionary) -> void:
 			UITheme.OK if done else UITheme.INK_SOFT, true)
 		lb.custom_minimum_size = Vector2(790, 0)
 		_steps_box.add_child(lb)
+	# 已提交后步骤清单只是“操作说明”，让位给史料勾选与后续史实；
+	# 进度仍由 HUD 的 4/5、5/5 与状态行承担。
+	var answered := not LearningRecord.stage_answer(current_id).is_empty()
+	_steps_title.visible = not answered
+	_steps_box.visible = not answered
+	progress_changed.emit()
 
 
 func _update_buttons(n: Dictionary) -> void:
 	var answered := not LearningRecord.stage_answer(current_id).is_empty()
 	var revealed := LearningRecord.stage_revealed(current_id)
+	_submit.text = "更新回答" if answered else "提交回答"
 	_reveal.disabled = not answered or revealed
-	_reveal.text = "已揭示" if revealed else "揭示历史后来"
+	_reveal.text = "已查看" if revealed else "查看后续史实"
 	_later_box.visible = revealed
 
 
@@ -566,7 +594,7 @@ func _on_submit() -> void:
 	var cites := _cites(text)
 	# 未真实观察地点时，拦下并提示，不把空默认值记为完成
 	if not place_real:
-		_set_status("还没有真实观察地点：先到桌 B 点击地名，或在上方下拉里主动选择一项，再提交。", UITheme.DANGER)
+		_set_status("还没有选地点：可在上方下拉选择，或关掉任务卡到桌 B 点地名。", UITheme.DANGER)
 		return
 	LearningRecord.log_event("stage_workspace_answer", {
 		"stage": current_id, "refs": refs, "refs_ok": refs_ok,
@@ -583,19 +611,19 @@ func _on_submit() -> void:
 	if place_ok:
 		LearningRecord.log_stage_step(current_id, "place")
 	if refs_ok and place_ok:
-		_set_status("已记录：依据相关、地点 %s 观察到位（%s，聚焦 %.1f 秒）。可以揭示历史后来。" % [
+		_set_status("已记录：依据相关、地点 %s 观察到位（%s，聚焦 %.1f 秒）。可以查看后续史实。" % [
 			_place_name(place), _place_origin, focus_secs], UITheme.OK)
 	elif refs_ok and not place_ok:
 		_set_status("已记录：依据相关；但观察地点不是本阶段目标地点 %s，可再到桌 B 确认。" % _place_name(target), UITheme.ACCENT)
 	else:
-		_set_status("已记录：你选的史料与本阶段问题不直接相关，建议再看一遍史料；仍可揭示并对照。", UITheme.ACCENT)
+		_set_status("已记录：你选的史料与本阶段问题不直接相关，建议再看一遍史料；仍可查看并对照。", UITheme.ACCENT)
 	_update_steps(n)
 	_update_buttons(n)
 
 
 func _on_reveal() -> void:
 	if LearningRecord.stage_answer(current_id).is_empty():
-		_set_status("请先提交依据与判断，再揭示。", UITheme.DANGER)
+		_set_status("请先提交回答，再看后续。", UITheme.DANGER)
 		return
 	if not LearningRecord.stage_revealed(current_id):
 		LearningRecord.log_event("course_stage_revealed", {"stage": current_id})
@@ -605,7 +633,10 @@ func _on_reveal() -> void:
 	_update_steps(n)
 	_update_buttons(n)
 	_scroll_to_later()
-	_set_status("已揭示本阶段的历史后来。按 Esc 收起，可继续在空间中观察或进入下一阶段。", UITheme.OK)
+	if int(n.get("order", 0)) >= nodes.size():
+		_set_status("已查看本阶段后续史实。按 Esc 收起，可继续观察，或按 Tab 回顾课程。", UITheme.OK)
+	else:
+		_set_status("已查看本阶段后续史实。按 Esc 收起，可继续在空间中观察或进入下一阶段。", UITheme.OK)
 
 
 func _scroll_to_later() -> void:

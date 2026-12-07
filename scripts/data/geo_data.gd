@@ -498,3 +498,43 @@ func campaign_visible(s: Dictionary) -> Array:
 		if str(event.get("available_from", "9999")) <= str(access.get("historical_cutoff", "")):
 			result.append(event)
 	return result
+
+
+## B2-源级路线段：只返回已完成阶段的主纵队行动方向。
+## 每个 segment 带 route_id/title/date_note/unit/source_date/points，供二维与三维共用。
+func campaign_route_segments(s: Dictionary) -> Array:
+	var out: Array = []
+	var cutoff := str(map_access(s).get("historical_cutoff", ""))
+	for item in campaign_visible(s):
+		var event: Dictionary = item
+		var segments: Array = event.get("segments", []) as Array
+		for raw in segments:
+			if not raw is Dictionary:
+				continue
+			var seg: Dictionary = (raw as Dictionary).duplicate(true)
+			# 事件已完成，不代表其中每一段都已发生：C2 的“过河后向黔北展开”
+			# 是 2/25，不能在 2/21 的二渡阶段提前画出来。
+			var seg_from := str(seg.get("available_from", ""))
+			if seg_from != "" and seg_from > cutoff:
+				continue
+			seg["route_id"] = str(event.get("id", ""))
+			seg["order"] = int(event.get("order", 0))
+			seg["title"] = str(event.get("title", ""))
+			seg["date_label"] = str(event.get("date_label", ""))
+			out.append(seg)
+	return out
+
+
+func campaign_route_segment_count(s: Dictionary) -> int:
+	return campaign_route_segments(s).size()
+
+
+## 所有已完成路线的原始点，用于越界/配准审计；不去重、不插值。
+func campaign_route_points(s: Dictionary) -> Array:
+	var out: Array = []
+	for seg in campaign_route_segments(s):
+		var points: Array = (seg as Dictionary).get("points", []) as Array
+		for p in points:
+			if p is Array and (p as Array).size() >= 2:
+				out.append([float((p as Array)[0]), float((p as Array)[1])])
+	return out
