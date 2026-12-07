@@ -315,6 +315,10 @@ func _render(n: Dictionary) -> void:
 		_reason.text = str(ans.get("text", ans.get("reason", "")))
 		# 恢复上次作答时的来源标记，不把它当作“本轮重新观察”
 		_place_origin = str(ans.get("place_origin", ""))
+	else:
+		# 切阶段时不能把上一阶段的理由留在输入框里，否则学生会误提交旧答案。
+		_reason.text = ""
+	_status.text = ""
 	_build_later(n)
 	var is_meeting := bool(task.get("meeting", false))
 	_reason_row.visible = not is_meeting

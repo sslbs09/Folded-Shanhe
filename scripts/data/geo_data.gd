@@ -471,7 +471,13 @@ func map_access(s: Dictionary) -> Dictionary:
 	out["learning_mode"] = "free_browse" if free else "course"
 	var full_layers: Array = map_view.get("default_layers", ["terrain", "red_ops", "kmt_ops", "battle_sites"])
 	var requested_layers: Array = s.get("layers", full_layers)
-	out["layers"] = full_layers.duplicate() if free else (["terrain"] if early else requested_layers.duplicate())
+	if free:
+		out["layers"] = full_layers.duplicate()
+	elif early:
+		# 前三个阶段未揭示时只显示地形；学生揭示后允许显示已完成的渡河阶段徽标。
+		out["layers"] = requested_layers.duplicate() if bool(s.get("stage_revealed", false)) else ["terrain"]
+	else:
+		out["layers"] = requested_layers.duplicate()
 	# The military axis contains March observations only; never let teacher time advance a course stage.
 	var time_ceiling := float((map_view.get("node_end_time", {}) as Dictionary).get(chapter, node_time(chapter))) if bool(s.get("stage_revealed", false)) else node_time(chapter)
 	out["time_sort"] = 99.0 if review else clampf(float(s.get("time_sort", node_time(chapter))), float(map_view.get("time_min", 8.0)), time_ceiling)

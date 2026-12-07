@@ -258,7 +258,18 @@ func set_access_state(s: Dictionary) -> void:
 	queue_redraw()
 
 func _visible_campaign() -> Array:
-	return GeoData.campaign_visible(access_state if not access_state.is_empty() else {"chapter_id": chapter_id, "time_sort": time_sort, "layers": layers})
+	var st: Dictionary = access_state if not access_state.is_empty() else {"chapter_id": chapter_id, "time_sort": time_sort, "layers": layers}
+	# 前三个阶段以地形为主；一旦学生揭示史实，二维读图应能显示已完成的渡河阶段，
+	# 否则会出现“已揭示二渡、右侧仍写后续未开放”的自相矛盾。
+	if bool(st.get("stage_revealed", false)):
+		var active: Array = st.get("layers", []) as Array
+		if not active.has("red_ops"):
+			var st2 := st.duplicate(true)
+			var active2: Array = active.duplicate()
+			active2.append("red_ops")
+			st2["layers"] = active2
+			st = st2
+	return GeoData.campaign_visible(st)
 
 func _draw_campaign_places(mr: Rect2) -> void:
 	_draw_locations(mr)
@@ -446,6 +457,8 @@ func _draw_legend(_mr: Rect2) -> void:
 	_txt(Vector2(x, y + 8), "时序依据：中国军网、中央网信办", 14, INK_SOFT); y += 34
 	_txt(Vector2(x, y), "箭头只示东西方位，不是行军轨迹", 15, INK_SOFT); y += 28
 	_txt(Vector2(x, y), "按序号对照渡口与阶段日期。", 15, INK_SOFT); y += 28
+	if chapter_id == "N7_sidu":
+		_txt(Vector2(x, y), "林滩（淋滩）暂无核准坐标，仅史料注记。", 14, INK_SOFT); y += 24
 	_txt(Vector2(x, y), "教学示意 · 非精确还原 · 非审图成果", 14, INK_SOFT)
 
 func _legend_line(x: float, y: float, col: Color, glyph: String, label: String) -> void:

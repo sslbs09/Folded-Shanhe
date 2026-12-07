@@ -24,7 +24,7 @@ const SCALE_MIN := 0.85
 const SCALE_MAX := 1.45
 const MAP_RENDER_SIZE := Vector2i(1400, 972)
 const DEFAULT_LAYERS := ["terrain", "red_ops", "kmt_ops", "battle_sites"]
-const LABEL_IDS := ["gouba", "dagu_xinchang", "lubanchang", "maotai", "tucheng", "zunyi_site", "zhaxi"]
+const LABEL_IDS := ["gouba", "dagu_xinchang", "lubanchang", "maotai", "tucheng", "zunyi_site", "zhaxi", "erlangtan", "taipingdu", "jiuxikou"]
 const DESK_PAPER_SCALE := 0.72   # 桌 A 纸图缩到桌面内，避免铺出桌沿
 const PAPER_W := 2.35            # 与 1400×972 纹理同比例（约 1.44），避免纸面拉伸
 const PAPER_H := 1.63
@@ -575,7 +575,18 @@ func _rebuild_military() -> void:
 		c.queue_free()
 	var t := float(_current_state.get("time_sort", 10.8))
 	var layers: Array = _current_state.get("layers", DEFAULT_LAYERS) as Array
-	for r in GeoData.routes_at(t):
+	var routes_now: Array = GeoData.routes_at(t)
+	# 非复盘阶段只画“当前最新”的红/蓝示意线，避免 3/10 的旧箭头一直压到
+	# 3/15 鲁班场战斗画面上，造成方向误读；N7 复盘保留全部阶段。
+	if str(_current_state.get("chapter_id", "")) != "N7_sidu":
+		var latest: Dictionary = {}
+		for r in routes_now:
+			var d: Dictionary = r
+			var side := str(d.get("side", "red"))
+			if not latest.has(side) or float(d.get("time_sort", 0.0)) > float((latest[side] as Dictionary).get("time_sort", 0.0)):
+				latest[side] = d
+		routes_now = latest.values()
+	for r in routes_now:
 		var d: Dictionary = r
 		var side := str(d.get("side", "red"))
 		if side == "red" and not layers.has("red_ops"):
@@ -595,8 +606,10 @@ func _rebuild_military() -> void:
 			continue
 		if not bool(geo.call("bbox_contains", bbox, float(l.get("lon", 0.0)), float(l.get("lat", 0.0)), 0.02)):
 			continue
+		if not field.contains_lonlat(float(l.get("lon", 0.0)), float(l.get("lat", 0.0))):
+			continue
 		_mil_action(l, side)
-	if layers.has("battle_sites"):
+	if layers.has("battle_sites") and str(_current_state.get("chapter_id", "")) != "N7_sidu":
 		for bs in GeoData.battle_sites(t):
 			var b: Dictionary = bs
 			if str(b.get("location", "")) != "lubanchang":
@@ -610,7 +623,8 @@ func _mil_route(r: Dictionary, side: String) -> void:
 		if p is Array and (p as Array).size() >= 2:
 			var arr: Array = p
 			var lon := float(arr[0]); var lat := float(arr[1])
-			if bool(geo.call("bbox_contains", bbox, lon, lat, 0.02)):
+			# 以真实地形网格为裁剪边界，避免示意线落到桌沿外。
+			if field.contains_lonlat(lon, lat):
 				local.append(field.local_for_lonlat(lon, lat) + Vector3(0, 0.010, 0))
 	if local.size() < 2:
 		return

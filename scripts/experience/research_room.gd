@@ -130,6 +130,12 @@ func _ready() -> void:
 		if a == "--teachtest":
 			_run_teachtest()
 			return
+		if a.begins_with("--flowtour="):
+			_run_flowtour(a.get_slice("=", 1))
+			return
+		if a.begins_with("--meetingprobe="):
+			_run_meetingprobe(a.get_slice("=", 1))
+			return
 		if a == "--studycheck":
 			print("STUDYCHECK_PASS study=true viewer=%s desktop=%s geo=%s" % [
 				str(_viewer != null), str(study.get("desktop") != null), str(GeoData.locations.size())])
@@ -2393,6 +2399,222 @@ func _clear_hud() -> void:
 		meeting.call("set_status", " ")
 
 # ---------------------------------------------------------------- 自检
+
+func _run_meetingprobe(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	LearningRecord.reset_session()
+	if course_panel != null:
+		(course_panel.get("revealed") as Dictionary).clear()
+		(course_panel.get("answered") as Dictionary).clear()
+		(course_panel.get("visited") as Dictionary).clear()
+	await get_tree().process_frame
+	started = true
+	_apply_state({"chapter_id": "N4_gouba", "time_sort": 10.2, "focus_location": "dagu_xinchang",
+		"map_scope": "event", "map_mode": "terrain_3d", "scene_mode": "meeting",
+		"layers": DEFAULT_LAYERS, "fast": true})
+	var guard := 0
+	while not meeting_active and guard < 240:
+		await get_tree().process_frame
+		guard += 1
+	await get_tree().create_timer(1.2).timeout
+	if meeting != null and meeting.has_method("_toggle_desktop_notes"):
+		meeting.call("_toggle_desktop_notes")
+		await get_tree().process_frame
+	await _flow_shot(dir.path_join("meeting_open.png"))
+	if meeting != null:
+		meeting.call("set_beat", 4, true)
+		meeting.set("pending_stance", "against")
+		var reason: LineEdit = meeting.get("ct_reason")
+		if reason != null:
+			reason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
+		var dreason: LineEdit = meeting.get("desktop_reason")
+		if dreason != null:
+			dreason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
+		meeting.call("_submit_judgment")
+		await get_tree().process_frame
+		await _flow_shot(dir.path_join("meeting_submitted.png"))
+		print("[MEETPROBE] before_reveal judgments=%s revealed=%s beat=%s stage=%s" % [
+			str(meeting.get("judgments")), str(meeting.get("revealed")),
+			str(meeting.get("current_beat")), str(LearningRecord.stage_revealed("N4_gouba"))])
+		var btn: Button = meeting.get("ct_reveal_btn")
+		if btn != null:
+			btn.emit_signal("pressed")
+		else:
+			meeting.call("_reveal")
+		await get_tree().process_frame
+		await get_tree().create_timer(0.3).timeout
+		await _flow_shot(dir.path_join("meeting_revealed.png"))
+		print("[MEETPROBE] after_reveal judgments=%s revealed=%s beat=%s stage=%s" % [
+			str(meeting.get("judgments")), str(meeting.get("revealed")),
+			str(meeting.get("current_beat")), str(LearningRecord.stage_revealed("N4_gouba"))])
+	get_tree().quit(0)
+
+
+func _run_flowtour(dir: String) -> void:
+	## 全流程视觉巡检：七阶段任务卡 → 提交 → 揭示 → 二维读图 → 三维地形。
+	## 该入口只用于开发验收，不改变正常课堂入口。
+	DirAccess.make_dir_recursive_absolute(dir)
+	LearningRecord.reset_session()
+	if course_panel != null:
+		(course_panel.get("revealed") as Dictionary).clear()
+		(course_panel.get("answered") as Dictionary).clear()
+		(course_panel.get("visited") as Dictionary).clear()
+	await get_tree().process_frame
+	started = true
+	var report := {"stages": [], "shots": []}
+	for n in course_nodes:
+		var node: Dictionary = n
+		var sid := str(node.get("id", ""))
+		if sid == "":
+			continue
+		var target := str((node.get("space_task", {}) as Dictionary).get("target_place", node.get("location_id", "")))
+		var is_meeting := str(node.get("mode", "")) == "meeting"
+		course_panel.call("set_current", sid)
+		_viewer.call("fold_back", true)
+		_apply_course_state(sid, "paper_2d")
+		await get_tree().process_frame
+		stage_task.call("open", sid)
+		stage_task.call("_set_expanded", true)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await _flow_shot(dir.path_join("%02d_%s_task.png" % [int(node.get("order", 0)), sid]))
+		report["shots"].append("%02d_%s_task.png" % [int(node.get("order", 0)), sid])
+		if not is_meeting:
+			stage_task.call("note_terrain_focus", target)
+			stage_task.call("note_focus_seconds", target, 12.0)
+			var checks: Array = stage_task.get("_checks")
+			for c in checks:
+				var d: Dictionary = c
+				(d.get("check") as CheckBox).button_pressed = true
+			var reason := _flow_reason(sid, target)
+			(stage_task.get("_reason") as TextEdit).text = reason
+			await get_tree().process_frame
+			stage_task.call("_on_submit")
+			await get_tree().process_frame
+			await _flow_shot(dir.path_join("%02d_%s_submitted.png" % [int(node.get("order", 0)), sid]))
+			report["shots"].append("%02d_%s_submitted.png" % [int(node.get("order", 0)), sid])
+			stage_task.call("_on_reveal")
+			await get_tree().process_frame
+			await _flow_shot(dir.path_join("%02d_%s_revealed.png" % [int(node.get("order", 0)), sid]))
+			report["shots"].append("%02d_%s_revealed.png" % [int(node.get("order", 0)), sid])
+			stage_task.call("close")
+		else:
+			stage_task.call("close")
+			_apply_state({"chapter_id": sid, "time_sort": float(node.get("sandbox_time", 10.0)),
+				"focus_location": target, "map_scope": "event", "map_mode": "terrain_3d",
+				"scene_mode": "meeting", "layers": DEFAULT_LAYERS, "fast": true})
+			var guard := 0
+			while not meeting_active and guard < 180:
+				await get_tree().process_frame
+				guard += 1
+			await get_tree().create_timer(1.2).timeout
+			if meeting != null and meeting.has_method("_toggle_desktop_notes"):
+				meeting.call("_toggle_desktop_notes")
+				await get_tree().process_frame
+			await _flow_shot(dir.path_join("%02d_%s_meeting.png" % [int(node.get("order", 0)), sid]))
+			report["shots"].append("%02d_%s_meeting.png" % [int(node.get("order", 0)), sid])
+			if meeting != null:
+				meeting.call("set_beat", 4, true)
+				meeting.set("pending_stance", "against")
+				var reason: LineEdit = meeting.get("ct_reason")
+				if reason != null:
+					reason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
+				var desktop_reason: LineEdit = meeting.get("desktop_reason")
+				if desktop_reason != null:
+					desktop_reason.text = "反对进攻：滇军鲁旅十二号可到新场，红军主力尚未集中，敌情不明。"
+				meeting.call("_submit_judgment")
+				await get_tree().process_frame
+				await _flow_shot(dir.path_join("%02d_%s_meeting_submitted.png" % [int(node.get("order", 0)), sid]))
+				report["shots"].append("%02d_%s_meeting_submitted.png" % [int(node.get("order", 0)), sid])
+				var reveal_btn: Button = meeting.get("ct_reveal_btn")
+				print("[FLOWTOUR] meeting before_reveal judgments=%s revealed=%s beat=%s btn=%s" % [
+					str(meeting.get("judgments")), str(meeting.get("revealed")),
+					str(meeting.get("current_beat")), str(reveal_btn != null and reveal_btn.visible)])
+				if reveal_btn != null:
+					reveal_btn.emit_signal("pressed")
+				else:
+					meeting.call("_reveal")
+				await get_tree().process_frame
+				print("[FLOWTOUR] meeting after_reveal revealed=%s stage_revealed=%s" % [
+					str(meeting.get("revealed")), str(LearningRecord.stage_revealed(sid))])
+				await _flow_shot(dir.path_join("%02d_%s_meeting_revealed.png" % [int(node.get("order", 0)), sid]))
+				report["shots"].append("%02d_%s_meeting_revealed.png" % [int(node.get("order", 0)), sid])
+			_exit_meeting()
+			await get_tree().process_frame
+		# 二维读图：保留任务卡已揭示状态，查看当前历史截止线下的地图。
+		_viewer.call("fold_back", true)
+		_apply_course_state(sid, "paper_2d")
+		await get_tree().process_frame
+		_viewer.call("open_map_inspect")
+		await get_tree().create_timer(0.5).timeout
+		await _flow_shot(dir.path_join("%02d_%s_map2d.png" % [int(node.get("order", 0)), sid]))
+		report["shots"].append("%02d_%s_map2d.png" % [int(node.get("order", 0)), sid])
+		_viewer.call("close_map_inspect")
+		await get_tree().process_frame
+		# 三维地形：每阶段都从折回状态重新展开，记录实际可见标注与路线。
+		_apply_course_state(sid, "terrain_3d")
+		if bool(_viewer.call("can_unfold")):
+			_viewer.call("start_unfold", true)
+		var ug := 0
+		while not bool(_viewer.call("is_interactive")) and ug < 240:
+			await get_tree().process_frame
+			ug += 1
+		_nudge_attention("terrain_3d")
+		await get_tree().create_timer(3.4).timeout
+		_nudge_attention("terrain_3d")
+		await get_tree().create_timer(1.2).timeout
+		await _flow_shot(dir.path_join("%02d_%s_terrain.png" % [int(node.get("order", 0)), sid]))
+		report["shots"].append("%02d_%s_terrain.png" % [int(node.get("order", 0)), sid])
+		var state := {
+			"id": sid, "order": int(node.get("order", 0)), "title": str(node.get("title", "")),
+			"date_label": str(node.get("date_label", "")), "target": target,
+			"time_sort": float(current_state.get("time_sort", 0.0)),
+			"historical_cutoff": str(current_state.get("historical_cutoff", "")),
+			"map_mode": str(current_state.get("map_mode", "")),
+			"layers": current_state.get("layers", []),
+			"stage_revealed": LearningRecord.stage_revealed(sid),
+			"answer": LearningRecord.stage_answer(sid),
+			"markers": (_viewer.get("markers") as Dictionary).keys(),
+			"labels": (_viewer.get("labels") as Dictionary).keys(),
+		}
+		report["stages"].append(state)
+		print("[FLOWTOUR] ", JSON.stringify(state))
+	var path := LearningRecord.export_learning_result()
+	report["export_path"] = path
+	var f := FileAccess.open(dir.path_join("flow_report.json"), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(report, "  "))
+		f.close()
+	print("[FLOWTOUR] export=", path)
+	print("FLOWTOUR_DONE stages=%d shots=%d" % [report["stages"].size(), report["shots"].size()])
+	get_tree().quit(0)
+
+
+func _flow_reason(sid: String, target: String) -> String:
+	match sid:
+		"N1_zunyi":
+			return "S01 指出遵义会议集中解决军事和组织问题，领导和原则改变，后面的行军更机动。"
+		"N2_tucheng":
+			return "S09 记载土城战斗后改变北渡长江计划，从战场实际出发转向扎西。"
+		"N3_zhaxi":
+			return "S08 记载扎西会议后回师东进，经太平渡、二郎滩二渡赤水。"
+		"N5_lubanchang":
+			return "GX-13 记载鲁班场进攻未克，红军随后转向茅台三渡赤水。"
+		"N6_sandu":
+			return "S01 记载三渡赤水发生在鲁班场未克之后，是连续的主动机动。"
+		"N7_sidu":
+			return "S02 部署拟21日夜渡河，S01/S03 记21—22日实际渡河，部署不等于完成。"
+		_:
+			return "依据本阶段史料与地形观察，目标地点是 %s。" % target
+
+
+func _flow_shot(path: String) -> void:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(path)
+	print("[FLOWSHOT] ", path)
+
 
 func _run_teachtest() -> void:
 	await get_tree().process_frame
