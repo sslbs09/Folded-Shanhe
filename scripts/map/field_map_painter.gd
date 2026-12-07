@@ -89,6 +89,7 @@ const ENEMY_BEATS := [
 		"red_labels": {"O8": "红军·茅台"},
 		"red_route_labels": {"O8": "红军三渡（3/16—17）"},
 		"campaign_routes": [],
+		"focus_campaign_route": "C3",
 		"rejected": {},
 		"intent_arrows": [
 			{
@@ -156,6 +157,9 @@ var access_state: Dictionary = {}
 var _font: Font
 var _placed: Array = []
 var _label_bounds := Rect2()
+var _view_from: Array = []
+var _view_to: Array = []
+var _view_t := 1.0
 
 func _ready() -> void:
 	_font = Fonts.get_font()
@@ -190,16 +194,39 @@ func rehearsal_info(index: int) -> Dictionary:
 
 func set_rehearsal_beat(index: int) -> void:
 	rehearsal_beat = clampi(index, -1, ENEMY_BEATS.size() - 1)
+	var target: Array = GeoData.global_bbox.duplicate()
 	if rehearsal_beat >= 0:
 		var beat: Dictionary = ENEMY_BEATS[rehearsal_beat]
 		var bb: Array = beat.get("bbox", []) as Array
 		if _valid_bbox(bb):
-			bbox = bb.duplicate()
+			target = bb.duplicate()
 		if not layers.has("kmt_ops"):
 			layers.append("kmt_ops")
-	else:
-		bbox = GeoData.global_bbox.duplicate()
+	_begin_view_transition(target)
 	queue_redraw()
+
+func _begin_view_transition(target: Array) -> void:
+	if not _valid_bbox(target):
+		return
+	if bbox.size() != 4:
+		bbox = target.duplicate()
+	_view_from = bbox.duplicate()
+	_view_to = target.duplicate()
+	_view_t = 0.0
+	set_process(true)
+
+func _process(delta: float) -> void:
+	if _view_t >= 1.0 or _view_from.size() != 4 or _view_to.size() != 4:
+		set_process(false)
+		return
+	_view_t = minf(1.0, _view_t + delta * 2.8)
+	# 三段缓入缓出：像镜头把这一拍从全图里“推”出来，而不是硬切。
+	var e := _view_t * _view_t * (3.0 - 2.0 * _view_t)
+	for i in 4:
+		bbox[i] = float(_view_from[i]) + (float(_view_to[i]) - float(_view_from[i])) * e
+	queue_redraw()
+	if _view_t >= 1.0:
+		set_process(false)
 
 func current_rehearsal() -> Dictionary:
 	return rehearsal_info(rehearsal_beat)
@@ -215,6 +242,10 @@ func set_view(p_bbox: Array, p_focus: String, p_time: float, p_chapter: String,
 	chapter_id = p_chapter
 	layers = p_layers.duplicate()
 	scope = p_scope
+	_view_t = 1.0
+	_view_from.clear()
+	_view_to.clear()
+	set_process(false)
 	queue_redraw()
 
 func _valid_bbox(b: Array) -> bool:
@@ -799,14 +830,25 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 	if segments.is_empty():
 		return
 	var allowed: Array = []
+	var focus_route := ""
 	if rehearsal_beat >= 0:
-		allowed = ENEMY_BEATS[rehearsal_beat].get("campaign_routes", []) as Array
-		if allowed.is_empty():
-			return
+		var beat: Dictionary = ENEMY_BEATS[rehearsal_beat]
+		allowed = beat.get("campaign_routes", []) as Array
+		focus_route = str(beat.get("focus_campaign_route", ""))
+		# 先铺一层“上一拍/下一拍”的淡线。单拍聚焦不是把全图抹掉：
+		# 学生的眼睛仍需要看见四渡之间的相对位置，只是不该和当前拍抢。
+		for raw in segments:
+			var gseg: Dictionary = raw
+			var gid := str(gseg.get("route_id", ""))
+			if allowed.has(gid):
+				continue
+			if focus_route != "" and gid == focus_route:
+				continue
+			_draw_campaign_ghost_segment(gseg, mr)
 	for raw in segments:
 		var seg: Dictionary = raw
 		var route_id := str(seg.get("route_id", ""))
-		if not allowed.is_empty() and not allowed.has(route_id):
+		if rehearsal_beat >= 0 and (allowed.is_empty() or not allowed.has(route_id)):
 			continue
 		var pts: Array = seg.get("points", []) as Array
 		if pts.size() < 2:
@@ -861,6 +903,32 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 				draw_circle(start, 2.0, PAPER.lightened(0.2))
 				_label(start + Vector2(8, 18), "西岸集结", route_col.darkened(0.12), 13)
 
+
+func _draw_campaign_ghost_segment(seg: Dictionary, mr: Rect2) -> void:
+	var pts: Array = seg.get("points", []) as Array
+	if pts.size() < 2:
+		return
+	var route_id := str(seg.get("route_id", ""))
+	var style := _campaign_style(route_id)
+	var route_col: Color = style.get("col", RED)
+	var route_offset: float = float(style.get("offset", 0.0))
+	var offset_vec := Vector2.ZERO
+	var p0 := _p(float(pts[0][0]), float(pts[0][1]), mr)
+	var pn := _p(float(pts[pts.size() - 1][0]), float(pts[pts.size() - 1][1]), mr)
+	if pn.distance_to(p0) > 2.0 and absf(route_offset) > 0.1:
+		var tangent := (pn - p0).normalized()
+		offset_vec = Vector2(-tangent.y, tangent.x) * route_offset
+	var ghost := Color(route_col.r, route_col.g, route_col.b, 0.22)
+	for i in range(1, pts.size()):
+		var a := _p(float(pts[i - 1][0]), float(pts[i - 1][1]), mr) + offset_vec
+		var b := _p(float(pts[i][0]), float(pts[i][1]), mr) + offset_vec
+		var clipped := _clip(a, b, mr)
+		if clipped.size() != 2:
+			continue
+		var ca: Vector2 = clipped[0]
+		var cb: Vector2 = clipped[1]
+		draw_line(ca, cb, Color(0.16, 0.12, 0.08, 0.08), 5.0, true)
+		draw_line(ca, cb, ghost, 2.4, true)
 
 func _campaign_style(route_id: String) -> Dictionary:
 	# 黑板书式的四色分线：先分清“哪一渡”，再读方向；颜色不是史料信息。

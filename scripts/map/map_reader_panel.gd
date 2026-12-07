@@ -231,7 +231,7 @@ func _stop_play() -> void:
 func _update_status() -> void:
 	if _rehearsal:
 		var info: Dictionary = painter.rehearsal_info(_beat) if painter != null else {}
-		_status.text = "双方兵线预演 %d/%d · %s　·　空格播放　·　1–4 切拍　·　Esc 退出" % [
+		_status.text = "单拍聚焦 %d/%d · %s　·　空格播放　·　1–4 切拍　·　Esc 退出" % [
 			_beat + 1, painter.rehearsal_count() if painter != null else 0,
 			str(info.get("title", ""))]
 		return
