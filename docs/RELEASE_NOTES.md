@@ -16,7 +16,7 @@
 - `XR/ShanheXR.exe`：Windows OpenXR 入口，无头显时可验证桌面回退路径。
 - `Teacher/`：本地教师控制台，Node.js 运行时随包提供，双击 `Start-Teacher.cmd` 打开 `http://127.0.0.1:8765/`。
 - `Notices/`：字体、模型、地图数据、Godot/Node 许可证与地理审查材料。
-- `验收截图/`：从本包 `Windows/Shanhe.exe` 的会议入口截取的 B4、B5、揭示三态；会议为固定座席，底部节拍条可自主推进。
+- `验收截图/`：从本包 `Windows/Shanhe.exe` 的会议入口截取的 B4、B5 两态；会议为固定座席，底部节拍条可自主推进，B5 提交后可点「看后来的记载」。
 
 ## 验收结果
 

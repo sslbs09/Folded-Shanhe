@@ -147,6 +147,7 @@ var _viewpoints_btn: Button
 var _judge_btn: Button
 var _judge_open_btn: Button
 var reveal_btn: Button
+var ct_reveal_btn: Button
 
 var _demo := false
 var _demo_frame := 0
@@ -584,6 +585,7 @@ func _build_ui() -> void:
 	reveal_btn = _small_button("看后来的记载", _show_later)
 	reveal_btn.custom_minimum_size = Vector2(128, 30)
 	reveal_btn.visible = false
+	ct_reveal_btn = reveal_btn
 	jb.add_child(reveal_btn)
 	beat_next_hint = _label("", 11, Color(0.86, 0.66, 0.30), true)
 	beat_next_hint.custom_minimum_size = Vector2(0, 22)
@@ -956,6 +958,7 @@ func set_status(text: String) -> void:
 func _reveal() -> void:
 	revealed = true
 	reveal_requested.emit()
+	_show_later()
 
 func set_beat(i: int, _force: bool = false) -> void:
 	if i < 0 or i >= beats.size():
