@@ -23,6 +23,8 @@ const ENEMY_BEATS := [
 		"label": "① 苟坝",
 		"date": "3月10—12日",
 		"title": "为什么不打打鼓新场",
+		"plain": "新场看似好打，其实敌人正越聚越多；先撤，才不会被合围。",
+		"coach": "先看蓝虚线：敌军正往新场集中；再看红箭头：红军停在苟坝，没有进攻。",
 		"bbox": [105.88, 27.36, 106.66, 28.03],
 		"time": 11.2,
 		"enemy_actions": ["K1", "K2"],
@@ -52,6 +54,8 @@ const ENEMY_BEATS := [
 		"label": "② 鲁班场",
 		"date": "3月15日",
 		"title": "为什么攻而不克就撤",
+		"plain": "鲁班场是硬碉堡，再攻只会把人耗光；当夜撤出，转去茅台。",
+		"coach": "先看红箭头：红军在攻鲁班场；再看蓝虚线：敌十三师正从东北增援。",
 		"bbox": [106.30, 27.55, 106.60, 27.82],
 		"time": 15.9,
 		"enemy_actions": ["K3"],
@@ -78,6 +82,8 @@ const ENEMY_BEATS := [
 		"label": "③ 三渡",
 		"date": "3月16—17日",
 		"title": "为什么三渡赤水",
+		"plain": "三渡是故意让敌人看见：把敌军主力引向西边，东岸才会出现空子。",
+		"coach": "先看紫线：红军从茅台向西渡；再看蓝箭头：敌军主力正被引向川南。",
 		"bbox": [105.96, 27.55, 106.62, 28.06],
 		"time": 16.5,
 		"enemy_actions": ["K3"],
@@ -111,6 +117,8 @@ const ENEMY_BEATS := [
 		"label": "④ 四渡",
 		"date": "3月21—22日",
 		"title": "为什么又折回东岸",
+		"plain": "一个小团装作主力往西，主力趁机东渡，再南渡乌江。",
+		"coach": "先看绿线：红军从太平渡、二郎滩东渡；再看西边：红1军团1个团在装主力。",
 		"bbox": [105.72, 27.38, 106.72, 28.28],
 		"time": 99.0,
 		"enemy_actions": ["K3"],
@@ -160,6 +168,8 @@ var _label_bounds := Rect2()
 var _view_from: Array = []
 var _view_to: Array = []
 var _view_t := 1.0
+var _anim := 0.0
+var _reveal := 1.0
 
 func _ready() -> void:
 	_font = Fonts.get_font()
@@ -202,6 +212,11 @@ func set_rehearsal_beat(index: int) -> void:
 			target = bb.duplicate()
 		if not layers.has("kmt_ops"):
 			layers.append("kmt_ops")
+		_anim = 0.0
+		_reveal = 0.0
+	else:
+		_anim = 0.0
+		_reveal = 1.0
 	_begin_view_transition(target)
 	queue_redraw()
 
@@ -216,16 +231,20 @@ func _begin_view_transition(target: Array) -> void:
 	set_process(true)
 
 func _process(delta: float) -> void:
-	if _view_t >= 1.0 or _view_from.size() != 4 or _view_to.size() != 4:
-		set_process(false)
-		return
-	_view_t = minf(1.0, _view_t + delta * 2.8)
-	# 三段缓入缓出：像镜头把这一拍从全图里“推”出来，而不是硬切。
-	var e := _view_t * _view_t * (3.0 - 2.0 * _view_t)
-	for i in 4:
-		bbox[i] = float(_view_from[i]) + (float(_view_to[i]) - float(_view_from[i])) * e
-	queue_redraw()
-	if _view_t >= 1.0:
+	var moving := _view_t < 1.0 and _view_from.size() == 4 and _view_to.size() == 4
+	if moving:
+		_view_t = minf(1.0, _view_t + delta * 2.8)
+		# 三段缓入缓出：像镜头把这一拍从全图里“推”出来，而不是硬切。
+		var e := _view_t * _view_t * (3.0 - 2.0 * _view_t)
+		for i in 4:
+			bbox[i] = float(_view_from[i]) + (float(_view_to[i]) - float(_view_from[i])) * e
+	var animating := rehearsal_beat >= 0 and overview
+	if animating:
+		_anim += delta
+		_reveal = minf(1.0, _reveal + delta * 1.8)
+	if moving or animating:
+		queue_redraw()
+	else:
 		set_process(false)
 
 func current_rehearsal() -> Dictionary:
@@ -245,6 +264,8 @@ func set_view(p_bbox: Array, p_focus: String, p_time: float, p_chapter: String,
 	_view_t = 1.0
 	_view_from.clear()
 	_view_to.clear()
+	_anim = 0.0
+	_reveal = 1.0
 	set_process(false)
 	queue_redraw()
 
@@ -562,6 +583,47 @@ func _arrowhead(tip: Vector2, dir: Vector2, col: Color, length := 15.0, half_wid
 	])
 	draw_colored_polygon(p, col)
 
+func _partial_points(pts: Array, fraction: float) -> Array:
+	if fraction >= 0.999 or pts.size() < 2:
+		return pts
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += Vector2(float(pts[i][0]), float(pts[i][1])).distance_to(
+			Vector2(float(pts[i - 1][0]), float(pts[i - 1][1])))
+	if total <= 0.001:
+		return pts
+	var budget := total * clampf(fraction, 0.0, 1.0)
+	var out: Array = [pts[0]]
+	var used := 0.0
+	for i in range(1, pts.size()):
+		var a := Vector2(float(pts[i - 1][0]), float(pts[i - 1][1]))
+		var b := Vector2(float(pts[i][0]), float(pts[i][1]))
+		var seg := a.distance_to(b)
+		if used + seg <= budget:
+			out.append(pts[i])
+			used += seg
+		else:
+			var t := (budget - used) / maxf(seg, 0.0001)
+			out.append([lerpf(a.x, b.x, t), lerpf(a.y, b.y, t)])
+			break
+	return out
+
+## 敌军虚线不是静止装饰：用相位偏移让短划缓慢向前走，方向比静态箭头更好读。
+func _draw_marching_dashes(a: Vector2, b: Vector2, col: Color, width: float,
+		dash: float, gap: float, phase: float) -> void:
+	var length := a.distance_to(b)
+	if length < 0.5:
+		return
+	var dir := (b - a) / length
+	var step := dash + gap
+	var t := fmod(phase, step) - step
+	while t < length:
+		var s := maxf(t, 0.0)
+		var e := minf(t + dash, length)
+		if e > s:
+			draw_line(a + dir * s, a + dir * e, col, width, true)
+		t += step
+
 func _draw_actions(mr: Rect2) -> void:
 	var shown := 0
 	for a in GeoData.actions_in_view(time_sort, bbox):
@@ -675,7 +737,7 @@ func _draw_enemy_route(r: Dictionary, mr: Rect2, label_text: String = "") -> voi
 		var ca: Vector2 = clipped[0]
 		var cb: Vector2 = clipped[1]
 		draw_line(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.22), 8.0)
-		draw_dashed_line(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.92), 2.8, 7.0, true, true)
+		_draw_marching_dashes(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.92), 2.8, 7.0, 6.0, _anim * 26.0)
 		last_a = ca
 		last_b = cb
 		drew = true
@@ -739,8 +801,12 @@ func _draw_rehearsal_red(mr: Rect2) -> void:
 
 func _draw_red_beat_route(r: Dictionary, mr: Rect2, label_text: String, tone: Color = RED) -> void:
 	var pts: Array = r.get("points", [])
+	if rehearsal_beat >= 0:
+		pts = _partial_points(pts, _reveal)
 	if pts.size() < 2:
 		return
+	var pulse := 1.0 + 0.10 * sin(_anim * 4.4)
+	var glow := 0.24 + 0.10 * (0.5 + 0.5 * sin(_anim * 4.0))
 	var last_a := Vector2.ZERO
 	var last_b := Vector2.ZERO
 	var drew := false
@@ -754,8 +820,8 @@ func _draw_red_beat_route(r: Dictionary, mr: Rect2, label_text: String, tone: Co
 			continue
 		var ca: Vector2 = clipped[0]
 		var cb: Vector2 = clipped[1]
-		draw_line(ca, cb, Color(tone.r, tone.g, tone.b, 0.28), 11.0)
-		draw_line(ca, cb, tone, 4.8)
+		draw_line(ca, cb, Color(tone.r, tone.g, tone.b, glow), 11.0 * pulse)
+		draw_line(ca, cb, tone, 4.8 * pulse)
 		last_a = ca
 		last_b = cb
 		drew = true
@@ -773,6 +839,8 @@ func _draw_rehearsal_overlay(mr: Rect2) -> void:
 	var rejected: Dictionary = beat.get("rejected", {}) as Dictionary
 	if not rejected.is_empty():
 		var rp: Array = rejected.get("points", [])
+		if rehearsal_beat >= 0:
+			rp = _partial_points(rp, _reveal)
 		var last := Vector2.ZERO
 		var mid := Vector2.ZERO
 		for i in range(rp.size() - 1):
@@ -812,7 +880,7 @@ func _draw_rehearsal_overlay(mr: Rect2) -> void:
 			var ca: Vector2 = clipped[0]
 			var cb: Vector2 = clipped[1]
 			draw_line(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.16), 13.0)
-			draw_dashed_line(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.66), 4.2, 10.0, true, true)
+			_draw_marching_dashes(ca, cb, Color(BLUE.r, BLUE.g, BLUE.b, 0.66), 4.2, 10.0, 8.0, _anim * 30.0)
 			last_a = ca
 			last_b = cb
 			mid = (ca + cb) * 0.5
@@ -851,6 +919,8 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 		if rehearsal_beat >= 0 and (allowed.is_empty() or not allowed.has(route_id)):
 			continue
 		var pts: Array = seg.get("points", []) as Array
+		if rehearsal_beat >= 0:
+			pts = _partial_points(pts, _reveal)
 		if pts.size() < 2:
 			continue
 		var style := _campaign_style(route_id)
@@ -859,7 +929,8 @@ func _draw_campaign_routes(mr: Rect2) -> void:
 		var last_a := Vector2.ZERO
 		var last_b := Vector2.ZERO
 		var drew := false
-		var width := 5.6 if rehearsal_beat < 0 else 6.4
+		var pulse := 1.0 + 0.08 * sin(_anim * 4.4)
+		var width := (5.6 if rehearsal_beat < 0 else 6.4) * pulse
 		# 屏幕坐标的轻微法向错位只用于同走廊分流；不改变经纬数据。
 		var offset_vec := Vector2.ZERO
 		if pts.size() >= 2:
@@ -1057,9 +1128,9 @@ func _draw_legend(_mr: Rect2) -> void:
 	var x := size.x - 342.0
 	var y := 124.0
 	draw_rect(Rect2(x - 14, 98, 326, size.y - 156), Color(0.96, 0.94, 0.87, 0.98))
-	_txt(Vector2(x, y), "读图与历史时序", 21, INK)
+	_txt(Vector2(x, y), "怎么看这张图", 21, INK)
 	y += 34
-	_txt(Vector2(x, y + 2), "红军路线（颜色区分）", 15, INK)
+	_txt(Vector2(x, y + 2), "红军路线（四种颜色）", 15, INK)
 	y += 24
 	for i in 4:
 		var rid: String = ["C1", "C2", "C3", "C4"][i]
@@ -1070,23 +1141,30 @@ func _draw_legend(_mr: Rect2) -> void:
 		_txt(Vector2(lx + 26, ly), _campaign_short(rid), 13, INK)
 	y += 48
 	if enemy_allowed and show_enemy:
-		_legend_line(x, y, BLUE, "⇢", "国民党军兵线 / 增援（示意）"); y += 26
+		_legend_line(x, y, BLUE, "⇢", "敌军兵线 / 增援（示意）"); y += 26
 	_legend_line(x, y, RIVER, "〜", "河道 · OpenStreetMap"); y += 28
-	_legend_line(x, y, INK, "•", "地点 · 现代坐标 / 灰点推定"); y += 28
-	_legend_line(x, y, RED, "◎", "当前关注地点"); y += 32
+	_legend_line(x, y, INK, "•", "地点（现代位置；灰点是推测）"); y += 28
+	_legend_line(x, y, RED, "◎", "当前重点"); y += 32
 	var beat := current_rehearsal()
 	if not beat.is_empty():
 		_txt(Vector2(x, y), "%s  %s" % [str(beat.get("label", "")), str(beat.get("date", ""))], 19, INK); y += 28
-		_txt(Vector2(x, y), str(beat.get("title", "")), 18, RED.darkened(0.12)); y += 28
+		_txt(Vector2(x, y), str(beat.get("title", "")), 18, RED.darkened(0.12)); y += 24
+		var plain := str(beat.get("plain", ""))
+		if plain != "":
+			draw_rect(Rect2(x - 6, y - 8, 320, 86), Color(0.99, 0.91, 0.68, 0.62))
+			draw_rect(Rect2(x - 6, y - 8, 320, 86), Color(0.60, 0.43, 0.18, 0.45), false, 0.8)
+			_txt(Vector2(x + 2, y + 10), "一句话", 12, Color(0.42, 0.28, 0.12))
+			_draw_wrapped(x + 4, y + 28, plain, 14, INK, 292.0, 19.0)
+			y += 90
 		var why: Dictionary = beat.get("why", {}) as Dictionary
-		y = _draw_why(x, y, "敌情", str(why.get("enemy", "")), BLUE.darkened(0.08), 300.0)
-		y = _draw_why(x, y, "我情", str(why.get("red", "")), RED.darkened(0.08), 300.0)
-		y = _draw_why(x, y, "选择", str(why.get("choice", "")), GOLD.darkened(0.30), 300.0)
+		y = _draw_why(x, y, "敌人怎么动", str(why.get("enemy", "")), BLUE.darkened(0.08), 300.0)
+		y = _draw_why(x, y, "红军怎么动", str(why.get("red", "")), RED.darkened(0.08), 300.0)
+		y = _draw_why(x, y, "为什么这样走", str(why.get("choice", "")), GOLD.darkened(0.30), 300.0)
 		if str(beat.get("small", "")) != "":
-			y = _draw_why(x, y, "小部队 → 全局", str(beat.get("small", "")), Color(0.42, 0.26, 0.48), 300.0)
+			y = _draw_why(x, y, "小动作，改变大局", str(beat.get("small", "")), Color(0.42, 0.26, 0.48), 300.0)
 		y += 6
-		_txt(Vector2(x, y), "史料边界", 14, INK_SOFT); y += 22
-		y = _draw_wrapped(x, y, "敌军点位来自 %s；无逐日 GPS 轨迹。蓝虚线/粗淡箭头为示意，不是逐日坐标。" % str(beat.get("source", "")), 13, INK_SOFT, 300.0, 19.0)
+		_txt(Vector2(x, y), "哪些是确定的", 14, INK_SOFT); y += 22
+		y = _draw_wrapped(x, y, "能查到的是敌军驻地和时间点；蓝虚线、箭头是示意，不是每天的行军 GPS。点位来自 %s。" % str(beat.get("source", "")), 13, INK_SOFT, 300.0, 19.0)
 		return
 	var events := _visible_campaign()
 	if events.is_empty():
@@ -1104,8 +1182,8 @@ func _draw_legend(_mr: Rect2) -> void:
 			y += 10
 	if enemy_allowed and show_enemy:
 		_txt(Vector2(x, y + 2), "为什么走这里？", 17, INK); y += 24
-		y = _draw_wrapped(x, y, "点上方「双方兵线预演」：看敌军碉堡、增援与西压如何一步步逼出红军路线。", 14, INK_SOFT, 300.0, 20.0)
-		y = _draw_wrapped(x, y, "蓝线为 3/10—3/16 可考要点叠加，不是同一时刻的完整敌军态势。", 13, INK_SOFT, 300.0, 19.0)
+		y = _draw_wrapped(x, y, "点上方「开始四渡预演」：先看敌人怎么动，再看红军怎么选，最后看一个小动作怎样改变全局。", 14, INK_SOFT, 300.0, 20.0)
+		y = _draw_wrapped(x, y, "蓝线是 3/10—3/16 可考要点的叠加，不是同一时刻的完整敌军态势。", 13, INK_SOFT, 300.0, 19.0)
 		y += 4
 	if chapter_id != "N7_sidu" and not events.is_empty():
 		_txt(Vector2(x, y + 4), "C1 线经太平渡—二郎滩走廊西转，", 13, INK_SOFT); y += 21
@@ -1121,7 +1199,7 @@ func _draw_legend(_mr: Rect2) -> void:
 func _draw_why(x: float, y: float, label: String, text: String, col: Color, max_w: float) -> float:
 	draw_circle(Vector2(x + 4, y - 4), 3.2, col)
 	_txt(Vector2(x + 12, y), label, 15, col); y += 22
-	return _draw_wrapped(x + 4, y, text, 13, INK, max_w - 4.0, 19.0) + 6.0
+	return _draw_wrapped(x + 4, y, text, 13, INK, max_w - 4.0, 19.0) + 18.0
 
 func _draw_wrapped(x: float, y: float, text: String, size_px: int, color: Color, max_w: float, line_h: float) -> float:
 	if text == "":

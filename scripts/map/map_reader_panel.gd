@@ -14,6 +14,8 @@ var _state: Dictionary = {}
 var _rehearsal_btn: Button
 var _beat_panel: PanelContainer
 var _beat_bar: HBoxContainer
+var _coach: Label
+var _next_btn: Button
 var _play_btn: Button
 var _beat_buttons: Array = []
 var _beat := 0
@@ -43,7 +45,7 @@ func _ready() -> void:
 	_button("－", func(): zoom_by(1.0 / 1.25))
 	_button("＋", func(): zoom_by(1.25))
 	_button("全幅复位（0）", reset_view)
-	_rehearsal_btn = _button("双方兵线预演", _toggle_rehearsal)
+	_rehearsal_btn = _button("▶ 开始四渡预演", _toggle_rehearsal)
 	_button("退出查阅（Esc）", close)
 	# 底部节拍条：预演时不靠“猜”，每一拍都给出敌情、我情和选择。
 	_beat_panel = PanelContainer.new()
@@ -58,13 +60,34 @@ func _ready() -> void:
 	_beat_panel.add_theme_stylebox_override("panel", bsb)
 	_beat_panel.visible = false
 	add_child(_beat_panel)
+	var beat_box := VBoxContainer.new()
+	beat_box.add_theme_constant_override("separation", 5)
+	_beat_panel.add_child(beat_box)
+	_coach = Label.new()
+	_coach.add_theme_font_override("font", Fonts.get_font())
+	_coach.add_theme_font_size_override("font_size", 15)
+	_coach.add_theme_color_override("font_color", Color(0.97, 0.92, 0.80))
+	_coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_coach.custom_minimum_size = Vector2(760, 0)
+	beat_box.add_child(_coach)
 	_beat_bar = HBoxContainer.new()
 	_beat_bar.add_theme_constant_override("separation", 6)
-	_beat_panel.add_child(_beat_bar)
-	_play_btn = _small_button("▶ 播放", _toggle_play)
+	beat_box.add_child(_beat_bar)
+	_play_btn = _small_button("▶ 自动讲解", _toggle_play)
 	_beat_bar.add_child(_play_btn)
+	_next_btn = _small_button("下一步 →", _next_beat)
+	_next_btn.custom_minimum_size = Vector2(92, 34)
+	var next_sb := StyleBoxFlat.new()
+	next_sb.bg_color = Color(0.70, 0.43, 0.10)
+	next_sb.corner_radius_top_left = 3
+	next_sb.corner_radius_top_right = 3
+	next_sb.corner_radius_bottom_left = 3
+	next_sb.corner_radius_bottom_right = 3
+	_next_btn.add_theme_stylebox_override("normal", next_sb)
+	_next_btn.add_theme_color_override("font_color", Color(1.0, 0.97, 0.88))
+	_beat_bar.add_child(_next_btn)
 	_timer = Timer.new()
-	_timer.wait_time = 8.0
+	_timer.wait_time = 10.0
 	_timer.one_shot = true
 	_timer.timeout.connect(_on_beat_timer)
 	add_child(_timer)
@@ -145,7 +168,7 @@ func close() -> void:
 	if _beat_panel != null:
 		_beat_panel.visible = false
 	if _rehearsal_btn != null:
-		_rehearsal_btn.text = "双方兵线预演"
+		_rehearsal_btn.text = "▶ 开始四渡预演"
 	if painter != null:
 		painter.set_rehearsal_beat(-1)
 		painter.set_enemy_allowed(false)
@@ -161,14 +184,14 @@ func _toggle_rehearsal() -> void:
 		_stop_play()
 		_rehearsal = false
 		_beat_panel.visible = false
-		_rehearsal_btn.text = "双方兵线预演"
+		_rehearsal_btn.text = "▶ 开始四渡预演"
 		painter.set_rehearsal_beat(-1)
 		painter.set_view(GeoData.global_bbox, str(_state.get("focus_location", "")), float(_state.get("time_sort", 8)), str(_state.get("chapter_id", "N1_zunyi")), _state.get("layers", ["terrain"]), "global")
 		painter.set_access_state(GeoData.map_access(_state))
 		reset_view()
 		return
 	_rehearsal = true
-	_rehearsal_btn.text = "退出兵线预演"
+	_rehearsal_btn.text = "退出四渡预演"
 	_beat_panel.visible = true
 	_make_beat_buttons()
 	_layout()
@@ -188,13 +211,28 @@ func _set_beat(index: int) -> void:
 	_update_beat_ui()
 	_update_status()
 
+func _next_beat() -> void:
+	if painter == null:
+		return
+	if _beat >= painter.rehearsal_count() - 1:
+		_stop_play()
+		_set_beat(0)
+		return
+	_set_beat(_beat + 1)
+
 func _update_beat_ui() -> void:
 	for i in _beat_buttons.size():
 		var b: Button = _beat_buttons[i]
 		b.button_pressed = (i == _beat)
 	var info: Dictionary = painter.rehearsal_info(_beat) if painter != null else {}
 	if _play_btn != null and not _playing:
-		_play_btn.text = "▶ 播放"
+		_play_btn.text = "▶ 自动讲解"
+	if _coach != null and painter != null:
+		_coach.text = "第%d/%d拍｜%s" % [
+			_beat + 1, painter.rehearsal_count(),
+			str(info.get("coach", "先看地图上的蓝色敌军线，再看红军路线。"))]
+	if _next_btn != null and painter != null:
+		_next_btn.text = "重看第1拍" if _beat >= painter.rehearsal_count() - 1 else "下一步 →"
 	_update_status()
 
 func _toggle_play() -> void:
@@ -204,12 +242,12 @@ func _toggle_play() -> void:
 			return
 	if _playing:
 		_stop_play()
-		_play_btn.text = "▶ 播放"
+		_play_btn.text = "▶ 自动讲解"
 		return
 	if painter != null and _beat >= painter.rehearsal_count() - 1:
 		_set_beat(0)
 	_playing = true
-	_play_btn.text = "⏸ 暂停"
+	_play_btn.text = "⏸ 暂停讲解"
 	_timer.start()
 
 func _on_beat_timer() -> void:
@@ -226,16 +264,17 @@ func _stop_play() -> void:
 	if _timer != null:
 		_timer.stop()
 	if _play_btn != null:
-		_play_btn.text = "▶ 播放"
+		_play_btn.text = "▶ 自动讲解"
 
 func _update_status() -> void:
 	if _rehearsal:
 		var info: Dictionary = painter.rehearsal_info(_beat) if painter != null else {}
-		_status.text = "单拍聚焦 %d/%d · %s　·　空格播放　·　1–4 切拍　·　Esc 退出" % [
+		var tip := "点「重看第1拍」或按 → 重看" if painter != null and _beat >= painter.rehearsal_count() - 1 else "点「下一步」或按 → 推进"
+		_status.text = "第%d/%d拍 · %s　·　%s　·　Esc 退出" % [
 			_beat + 1, painter.rehearsal_count() if painter != null else 0,
-			str(info.get("title", ""))]
+			str(info.get("title", "")), tip]
 		return
-	_status.text = "全幅 ×%.2f　·　滚轮缩放　·　左键拖动　·　0 复位　·　Esc / E 退出" % _zoom
+	_status.text = "第一次看：点上方「开始四渡预演」→ ①苟坝 ②鲁班场 ③三渡 ④四渡　·　滚轮缩放 · Esc 退出"
 
 func _layout() -> void:
 	if _canvas == null:
@@ -246,11 +285,12 @@ func _layout() -> void:
 	_canvas.size = Vector2(maxf(1, vp.x - 24), maxf(1, vp.y - 108))
 	_status.position = Vector2(20, vp.y - 34)
 	if _beat_panel != null:
-		var bs := _beat_bar.get_combined_minimum_size() + Vector2(18, 10)
-		_beat_panel.position = Vector2(18, vp.y - 108)
+		if _coach != null:
+			_coach.custom_minimum_size = Vector2(minf(760.0, maxf(300.0, vp.x - 80.0)), 0)
+		var bs := _beat_panel.get_combined_minimum_size() + Vector2(18, 10)
 		_beat_panel.size = bs
-		_beat_bar.position = Vector2(9, 5)
-		_beat_bar.size = bs - Vector2(18, 10)
+		# 预演时把“先看什么 / 下一步”放在页眉位置，避免盖住地图下缘的渡口和路线。
+		_beat_panel.position = Vector2(18, 58)
 	_fit = minf(_canvas.size.x / PAGE_SIZE.x, _canvas.size.y / PAGE_SIZE.y)
 	reset_view()
 
@@ -309,6 +349,12 @@ func _input(event: InputEvent) -> void:
 			KEY_SPACE:
 				if _rehearsal:
 					_toggle_play()
+			KEY_RIGHT, KEY_ENTER:
+				if _rehearsal:
+					_next_beat()
+			KEY_LEFT:
+				if _rehearsal and _beat > 0:
+					_set_beat(_beat - 1)
 			KEY_1:
 				if _rehearsal:
 					_set_beat(0)
