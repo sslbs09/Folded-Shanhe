@@ -43,6 +43,7 @@ var _viewer: Node
 var _lock_cam := false
 var _record_cam := false
 var _record_look := Vector3.ZERO
+var _walk_hud_was_visible := false
 var _status_timer := 0.0
 var _last_status := ""
 var _last_observed_place := ""
@@ -137,6 +138,12 @@ func _ready() -> void:
 			return
 		if a.begins_with("--meetingprobe="):
 			_run_meetingprobe(a.get_slice("=", 1))
+			return
+		if a.begins_with("--walkshot="):
+			_run_walkshot(a.get_slice("=", 1))
+			return
+		if a.begins_with("--walkroundtrip="):
+			_run_walkroundtrip(a.get_slice("=", 1))
 			return
 		if a == "--studycheck":
 			print("STUDYCHECK_PASS study=true viewer=%s desktop=%s geo=%s" % [
@@ -711,7 +718,7 @@ func _on_xr_menu() -> void:
 
 func _visual_test_mode() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--teacher-") or a.begins_with("--shot-dir") or a.begins_with("--startshot") or a in ["--xr-auto", "--visit-gouba"] or a.begins_with("--art="):
+		if a.begins_with("--teacher-") or a.begins_with("--shot-dir") or a.begins_with("--startshot") or a in ["--xr-auto", "--visit-gouba"] or a.begins_with("--art=") or a.begins_with("--walkshot="):
 			continue
 		if a.begins_with("--"):
 			return true
@@ -760,28 +767,138 @@ func _on_started(resumed: bool) -> void:
 func _visit_meeting() -> void:
 	if started or visiting_meeting != null or start_panel == null or browsing_atlas:
 		return
-	visiting_meeting = (load(MEETING_SCENE) as PackedScene).instantiate()
-	visiting_meeting.name = "GoubaVisit"
+	_open_gouba_walk(false)
+
+## 从课堂会议或入口进入 1:1 堂屋漫游。漫游是独立的 3D 参观层，
+## 不改变课程节拍、判断和学习记录；退出后回到原入口或会议记录页。
+func _open_gouba_walk(from_meeting: bool) -> void:
+	if visiting_meeting != null:
+		return
+	if from_meeting and not meeting_active:
+		return
+	if not from_meeting and (started or start_panel == null or browsing_atlas):
+		return
+	if study.get("hud") != null:
+		_walk_hud_was_visible = bool(study.get("hud").visible)
+	var ps: PackedScene = load(MEETING_SCENE)
+	if ps == null:
+		return
+	visiting_meeting = ps.instantiate()
+	visiting_meeting.name = "GoubaWalk"
 	visiting_meeting.set("visit_only", true)
-	start_panel.visible = false
-	start.visible = false
-	ui.visible = false
-	_set_study_visible(false)
+	if from_meeting:
+		if meeting != null:
+			meeting.set("visible", false)
+		if meeting_2d_layer != null:
+			meeting_2d_layer.visible = false
+	else:
+		start_panel.visible = false
+		start.visible = false
+		ui.visible = false
+		_set_study_visible(false)
 	add_child(visiting_meeting)
-	visiting_meeting.connect("exit_requested", _finish_meeting_visit)
+	visiting_meeting.connect("exit_requested", Callable(self, "_finish_gouba_walk").bind(from_meeting))
+	if study.get("hud") != null:
+		study.get("hud").visible = false
+	LearningRecord.log_event("gouba_walk_enter", {"from_meeting": from_meeting})
 	_report_status(true)
 
-func _finish_meeting_visit() -> void:
+func _finish_gouba_walk(from_meeting: bool) -> void:
 	if visiting_meeting == null:
 		return
 	visiting_meeting.queue_free()
 	visiting_meeting = null
+	if from_meeting:
+		if meeting != null:
+			meeting.set("visible", true)
+		if meeting_2d_layer != null:
+			meeting_2d_layer.visible = true
+		if study.get("hud") != null:
+			study.get("hud").visible = false
+		LearningRecord.log_event("gouba_walk_exit", {"to": "meeting"})
+		_report_status(true)
+		return
 	_set_study_visible(true)
 	ui.visible = true
-	study.desktop.camera.make_current()
+	if study.get("hud") != null:
+		study.get("hud").visible = _walk_hud_was_visible
+	if study.get("desktop") != null:
+		(study.get("desktop").camera as Camera3D).make_current()
 	start.visible = true
 	start_panel.show_panel(LearningRecord.has_previous_session(), LearningRecord.previous_course_done())
+	LearningRecord.log_event("gouba_walk_exit", {"to": "entrance"})
 	_report_status(true)
+
+func _on_meeting_walk_requested() -> void:
+	_open_gouba_walk(true)
+
+func _run_walkshot(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	if visiting_meeting == null:
+		_open_gouba_walk(false)
+	await get_tree().create_timer(1.5).timeout
+	await get_tree().process_frame
+	await _flow_shot(dir.path_join("01_walk_entry.png"))
+	var walk := visiting_meeting
+	if walk != null:
+		var cam := walk.get("cam") as Camera3D
+		if cam != null:
+			cam.global_position = Vector3(-1.92, 1.80, -0.22)
+			cam.rotation = Vector3(0.0, deg_to_rad(-62.0), 0.0)
+			walk.set("_look_yaw", deg_to_rad(-62.0))
+			walk.set("_look_pitch", 0.0)
+			walk.set("_look_ready", true)
+			await get_tree().create_timer(0.4).timeout
+			await _flow_shot(dir.path_join("02_walk_side.png"))
+			cam.global_position = Vector3(1.88, 1.80, -2.15)
+			cam.rotation = Vector3(0.0, deg_to_rad(114.0), 0.0)
+			walk.set("_look_yaw", deg_to_rad(114.0))
+			walk.set("_look_pitch", 0.0)
+			walk.set("_look_ready", true)
+			await get_tree().create_timer(0.4).timeout
+			await _flow_shot(dir.path_join("03_walk_back.png"))
+	if visiting_meeting != null:
+		visiting_meeting.emit_signal("exit_requested")
+		await get_tree().create_timer(0.7).timeout
+		await _flow_shot(dir.path_join("04_entrance_after_walk.png"))
+	print("[WALKPROBE] done dir=%s" % dir)
+	get_tree().quit(0)
+
+func _run_walkroundtrip(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	LearningRecord.reset_session()
+	if course_panel != null:
+		(course_panel.get("revealed") as Dictionary).clear()
+		(course_panel.get("answered") as Dictionary).clear()
+		(course_panel.get("visited") as Dictionary).clear()
+	await get_tree().process_frame
+	started = true
+	_apply_state({"chapter_id": "N4_gouba", "time_sort": 10.2, "focus_location": "dagu_xinchang",
+		"map_scope": "event", "map_mode": "terrain_3d", "scene_mode": "meeting",
+		"layers": DEFAULT_LAYERS, "fast": true})
+	var guard := 0
+	while not meeting_active and guard < 240:
+		await get_tree().process_frame
+		guard += 1
+	await get_tree().create_timer(1.0).timeout
+	await _flow_shot(dir.path_join("01_meeting_before_walk.png"))
+	if meeting != null and meeting.has_signal("walk_requested"):
+		meeting.emit_signal("walk_requested")
+	guard = 0
+	while visiting_meeting == null and guard < 240:
+		await get_tree().process_frame
+		guard += 1
+	await get_tree().create_timer(1.0).timeout
+	await _flow_shot(dir.path_join("02_walk_from_meeting.png"))
+	if visiting_meeting != null:
+		visiting_meeting.emit_signal("exit_requested")
+	await get_tree().create_timer(0.8).timeout
+	await _flow_shot(dir.path_join("03_meeting_after_walk.png"))
+	print("[WALKRT] meeting_active=%s meeting_visible=%s layer_visible=%s visit_null=%s hud_visible=%s" % [
+		str(meeting_active), str(meeting.get("visible") if meeting != null else false),
+		str(meeting_2d_layer.visible if meeting_2d_layer != null else false),
+		str(visiting_meeting == null), str(study.get("hud").visible)])
+	get_tree().quit(0)
 
 func _browse_campaign() -> void:
 	if _viewer == null or started or browsing_atlas:
@@ -1066,6 +1183,8 @@ func _enter_meeting(s: Dictionary) -> void:
 		meeting.connect("reveal_requested", Callable(self, "_on_meeting_reveal"))
 		meeting.connect("export_requested", Callable(self, "_export_record"))
 		meeting.connect("node_requested", Callable(self, "_on_meeting_node"))
+		if meeting.has_signal("walk_requested"):
+			meeting.connect("walk_requested", Callable(self, "_on_meeting_walk_requested"))
 	var rev := false
 	if course_panel != null:
 		rev = bool(course_panel.call("is_revealed", "N4_gouba"))

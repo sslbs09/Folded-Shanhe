@@ -18,6 +18,7 @@ signal judgment_submitted(rec: Dictionary)
 signal reveal_requested
 signal export_requested
 signal node_requested(node_id: String)
+signal walk_requested
 
 var revealed := false
 var _configured_nodes: Array = []
@@ -169,6 +170,8 @@ func _ready() -> void:
 	_build_focus_overlay()
 	_build_overlay()
 	set_beat(0)
+	if OS.get_cmdline_user_args().has("--prototest"):
+		LearningRecord.activate_session()
 	LearningRecord.log_event("gouba_prototype_started", {
 		"beats": beats.size(), "snapshots": snapshots.size(), "viewpoints": viewpoints.size()})
 	for a in OS.get_cmdline_user_args():
@@ -409,7 +412,7 @@ func _build_ui() -> void:
 	var title := _label("苟坝会议推演 · 1935.3.10—12", 24, C_INK)
 	tv.add_child(title)
 	tv.add_child(_label("会议对话 × 地点快照 × 兵线态势 ｜ 教学推演原型（不虚构逐字对话；兵线为示意）", 12, C_MUTED))
-	tv.add_child(_label("固定座席会议记录：不开放自由走动；用底部节拍条或 ← → 自主推进，不必等老师。", 11, C_GOLD.darkened(0.08), true))
+	tv.add_child(_label("固定座席记录：会议记录页不走动；点底部「进入堂屋漫游 (3D)」看堂屋。用底部节拍条或 ← → 自主推进，不必等老师。", 11, C_GOLD.darkened(0.08), true))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hh.add_child(spacer)
@@ -661,6 +664,9 @@ func _build_ui() -> void:
 	bh.add_child(bspacer)
 	progress_label = _label("1 / 9", 12, C_MUTED)
 	bh.add_child(progress_label)
+	var walk_btn := _small_button("进入堂屋漫游 (3D)", func() -> void: walk_requested.emit())
+	walk_btn.custom_minimum_size = Vector2(156, 34)
+	bh.add_child(walk_btn)
 	var exit_btn := _small_button("返回研究室 (Esc)", func() -> void: exit_requested.emit())
 	exit_btn.custom_minimum_size = Vector2(132, 34)
 	bh.add_child(exit_btn)

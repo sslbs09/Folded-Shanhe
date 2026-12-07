@@ -128,6 +128,7 @@ var _look_pitch := 0.0
 var _look_ready := false
 var _look_dragging := false
 var _walk_speed := 0.95
+const VISIT_WALK_SPEED := 1.25
 
 var visit_only := false
 var _group_camera: Transform3D
@@ -167,9 +168,13 @@ func _process(delta: float) -> void:
 		meeting_hud.visible = visible and not _is_xr_view() and not visit_only
 	# 固定座席不等于钉死镜头：允许在堂屋内小幅走动、右键拖动环视，
 	# 但不把相机交给研究室的自由漫游控制器，避免回到研究室后相机错位。
-	if not visible or visit_only or _is_xr_view() or cam == null:
+	if not visible or _is_xr_view() or cam == null:
 		return
 	_update_look_from_camera()
+	if visit_only:
+		_update_visit_walk(delta)
+		cam.rotation = Vector3(_look_pitch, _look_yaw, 0.0)
+		return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
 		return
@@ -191,8 +196,63 @@ func _process(delta: float) -> void:
 		cam.global_position = p
 	cam.rotation = Vector3(_look_pitch, _look_yaw, 0.0)
 
+## 堂屋自由漫游：沿视线方向行走，桌沿和堂屋边界做简单碰撞。
+## 这里不做物理刚体，避免把 1:1 会址和 XR 相机绑定搞乱。
+func _update_visit_walk(delta: float) -> void:
+	var move := Vector3.ZERO
+	if Input.is_key_pressed(KEY_W):
+		move.z -= 1.0
+	if Input.is_key_pressed(KEY_S):
+		move.z += 1.0
+	if Input.is_key_pressed(KEY_A):
+		move.x -= 1.0
+	if Input.is_key_pressed(KEY_D):
+		move.x += 1.0
+	if move == Vector3.ZERO:
+		return
+	var rot := Basis(Vector3.UP, _look_yaw)
+	var step := (rot * move.normalized()) * VISIT_WALK_SPEED * delta
+	var next := cam.global_position + step
+	next.y = cam.global_position.y
+	if _visit_can_stand(next):
+		cam.global_position = next
+		return
+	# 贴桌/贴墙时沿单轴滑动，避免完全卡住。
+	var sx := cam.global_position + Vector3(step.x, 0.0, 0.0)
+	if _visit_can_stand(sx):
+		cam.global_position = sx
+	else:
+		var sz := cam.global_position + Vector3(0.0, 0.0, step.z)
+		if _visit_can_stand(sz):
+			cam.global_position = sz
+
+func _visit_can_stand(p: Vector3) -> bool:
+	# 堂屋内部：面阔 5.4m、进深 3.2m（中心 z=-1.3）；留 0.25m 人身余量。
+	if p.x < -2.38 or p.x > 2.38:
+		return false
+	if p.z < -2.62 or p.z > 0.20:
+		return false
+	# 会议桌：1.8×1.0m，中心 z=-1.3；留 0.18m 桌沿余量。
+	if absf(p.x) < 1.16 and p.z > -1.98 and p.z < -0.62:
+		return false
+	# 六个人不是背景板：给每人留 0.42m 身体半径，避免自由漫游从人物身上穿过去。
+	for id in figures:
+		var fig := figures[id] as Node3D
+		if fig == null:
+			continue
+		var dx := p.x - fig.global_position.x
+		var dz := p.z - fig.global_position.z
+		if dx * dx + dz * dz < 0.42 * 0.42:
+			return false
+	return true
+
 func _update_look_from_camera() -> void:
 	if _look_ready or cam == null:
+		return
+	_sync_look_from_camera()
+
+func _sync_look_from_camera() -> void:
+	if cam == null:
 		return
 	_look_yaw = cam.rotation.y
 	_look_pitch = cam.rotation.x
@@ -212,6 +272,17 @@ func _build_visit_controls() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 55
 	add_child(layer)
+	# 漫游说明固定在左上角，避免学生进入 3D 后不知道可以走。
+	var hint := PanelContainer.new()
+	hint.position = Vector2(18, 18)
+	hint.custom_minimum_size = Vector2(486, 0)
+	hint.add_theme_stylebox_override("panel", UITheme.paper_stylebox())
+	layer.add_child(hint)
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 3)
+	hint.add_child(hv)
+	hv.add_child(_label("堂屋自由漫游 · 1:1 会址", 18, C_GOLD, true))
+	hv.add_child(_label("WASD 走动 ｜ 按住右键拖动环视 ｜ Esc 返回\n走近人物或桌面沙盘可看细节；这是参观模式，不改学习记录。", 12, C_MUTED, true))
 	var bar := CenterContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -84
@@ -229,12 +300,13 @@ func _build_visit_controls() -> void:
 		var figure := figures[id] as Node3D
 		var name_on_card := str(figure.get_meta("figure_display", id))
 		row.add_child(UITheme.button(name_on_card, _view_figure.bind(str(id)), UITheme.INK_SOFT))
-	row.add_child(UITheme.button("返回入口（Esc）", func(): exit_requested.emit(), UITheme.INK))
+	row.add_child(UITheme.button("返回（Esc）", func(): exit_requested.emit(), UITheme.INK))
 
 func _view_figure(id: String) -> void:
 	if id.is_empty():
 		cam.global_transform = _group_camera
 		cam.fov = 66.0
+		_sync_look_from_camera()
 		return
 	var figure := figures.get(id) as Node3D
 	if figure == null:
@@ -251,6 +323,7 @@ func _view_figure(id: String) -> void:
 	cam.global_position = target + direction * 1.10 + Vector3.UP * 0.06
 	cam.look_at(target, Vector3.UP)
 	cam.fov = 35.0
+	_sync_look_from_camera()
 
 func _load_data() -> void:
 	data = _load_json(GOUBA_JSON)
@@ -355,10 +428,35 @@ func _build_room() -> void:
 			figures[str(c.name.trim_prefix("Fig_"))] = c
 			for g in c.get_children():
 				if g is Label3D:
-					(g as Label3D).visible = false   # 3D 姓名牌并入空间面板，避免遮挡
+					# 自由漫游时另建稳定的姓名牌；原姓名牌随姿态缩放，近景容易压到帽檐。
+					(g as Label3D).visible = false
 	for c in room.get_children():
 		if c is Label3D:
 			(c as Label3D).visible = false
+	if visit_only:
+		for id in figures:
+			var fig := figures[id] as Node3D
+			if fig == null:
+				continue
+			var display := str(fig.get_meta("figure_display", id))
+			if display == "":
+				continue
+			var name_label := Label3D.new()
+			name_label.name = "VisitName_" + str(id)
+			name_label.text = display
+			if Fonts.get_font() != null:
+				name_label.font = Fonts.get_font()
+			name_label.font_size = 22
+			name_label.pixel_size = 0.0015
+			name_label.fixed_size = true
+			name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			name_label.no_depth_test = true
+			name_label.outline_size = 5
+			name_label.outline_modulate = Color(0.12, 0.08, 0.05, 0.92)
+			name_label.modulate = Color(1.0, 0.91, 0.72)
+			var fig_h := FigureV10.measured_aabb(fig).size.y * fig.scale.y
+			name_label.position = Vector3(fig.position.x, fig_h + 0.03, fig.position.z)
+			room.add_child(name_label)
 	# 桌子上的马灯会挡住沙盘：移到桌角
 	var tbl := room.find_child("MeetingTable", true, false)
 	if tbl != null:
@@ -1424,8 +1522,23 @@ func _reveal() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visit_only:
-		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			exit_requested.emit()
+		if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
+			if (event as InputEventKey).keycode == KEY_ESCAPE:
+				exit_requested.emit()
+				get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton:
+			var vmb := event as InputEventMouseButton
+			if vmb.button_index == MOUSE_BUTTON_RIGHT:
+				_look_dragging = vmb.pressed
+				if vmb.pressed:
+					_update_look_from_camera()
+				get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseMotion and _look_dragging:
+			var vmm := event as InputEventMouseMotion
+			_look_yaw -= vmm.relative.x * 0.0032
+			_look_pitch = clampf(_look_pitch - vmm.relative.y * 0.0028, deg_to_rad(-55.0), deg_to_rad(45.0))
 			get_viewport().set_input_as_handled()
 		return
 	if not is_visible_in_tree():
@@ -1601,10 +1714,7 @@ func _run_v12test() -> void:
 		var capped: bool = bool((fig_cfg.get(fid, {}) as Dictionary).get("cap", false))
 		if capped and fig.find_child("RedStar", true, false) == null:
 			star_ok = false
-		var mesh_n := 0
-		for c in fig.get_children():
-			if c is MeshInstance3D or c.find_children("*", "MeshInstance3D", true, false).size() > 0:
-				mesh_n += 1
+		var mesh_n := fig.find_children("*", "MeshInstance3D", true, false).size()
 		var h := FigureV10.measured_aabb(fig).size.y
 		if mesh_n < 10 or h < 1.2:
 			humanoid_ok = false
