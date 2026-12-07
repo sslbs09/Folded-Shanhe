@@ -215,9 +215,8 @@ func _load_data() -> bool:
 		var pid := str(rec.get("person_id", ""))
 		if pid != "":
 			portrait_by_id[pid] = rec
-	albedo = Image.new()
-	if albedo.load(ProjectSettings.globalize_path(ALBEDO_PATH)) != OK:
-		albedo = null
+	var albedo_tex := load(ALBEDO_PATH) as Texture2D
+	albedo = albedo_tex.get_image() if albedo_tex != null else null
 	return beats.size() > 0 and snapshots.size() >= 3 and locations.size() > 0 and actions.size() > 0
 
 func _beat_by_id(bid: String) -> Dictionary:
