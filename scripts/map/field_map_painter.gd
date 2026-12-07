@@ -44,6 +44,7 @@ const ENEMY_BEATS := [
 			"red": "红军主力12日才能赶到；四周还有周、吴两纵队和孙渡4个旅。攻新场，容易撞上以逸待劳的黔军，再被侧击合围。",
 			"choice": "3/11凌晨取消进攻，转兵鲁班场—茅台方向：先避开硬钉子，再找机动空间。"
 		},
+		"small": "鲁旅先到黔西、12日可到新场，安龚两旅跟进 → 新场变硬；周、吴、孙渡在外围 → 攻新场会被侧击。",
 		"source": "GX-03 / GX-07 / GX-19"
 	},
 	{
@@ -69,6 +70,7 @@ const ENEMY_BEATS := [
 			"red": "3/15红军进攻，攻击未克，伤亡489人。继续硬拼，只会把有限兵力耗在碉堡前。",
 			"choice": "当夜撤出战斗，16日进占茅台，准备三渡——不再和碉堡拼消耗。"
 		},
+		"small": "敌13师4个团增援 → 鲁班场敌军12个团；红军14个团攻碉堡未克、伤亡489 → 再拼会耗尽。",
 		"source": "GX-03 / GX-13 / GX-12"
 	},
 	{
@@ -100,6 +102,7 @@ const ENEMY_BEATS := [
 			"red": "红军需要把敌军主力再往西调，才能争到东返的空间；三渡是一次公开的西进。",
 			"choice": "3/16—17由茅台西渡（三渡）→ 诱敌西压，为下一步秘密东返埋下伏笔。"
 		},
+		"small": "三渡公开西进 → 蒋判主力北渡长江，重兵西压川南 → 东岸出现空档。",
 		"source": "T-06 / T-07 / U-01"
 	},
 	{
@@ -132,7 +135,8 @@ const ENEMY_BEATS := [
 			"red": "红军截获蒋介石古蔺“聚歼”电报，必须抢在合围形成前东返，否则西岸越待越窄。",
 			"choice": "3/21—22由二郎滩—太平渡秘密东渡（四渡）→ 跳出合围圈，再南渡乌江。"
 		},
-		"source": "T-06 / U-01 / P-E2-K1-1"
+		"small": "红1军团1个团伪装主力向古蔺 → 川滇军西追；红9军团马鬃岭钳制 → 主力东渡，随后南渡乌江。",
+		"source": "T-06 / U-01 / T-05 / P-E2-K1-1"
 	}
 ]
 
@@ -954,10 +958,11 @@ func _draw_legend(_mr: Rect2) -> void:
 		y = _draw_why(x, y, "敌情", str(why.get("enemy", "")), BLUE.darkened(0.08), 300.0)
 		y = _draw_why(x, y, "我情", str(why.get("red", "")), RED.darkened(0.08), 300.0)
 		y = _draw_why(x, y, "选择", str(why.get("choice", "")), GOLD.darkened(0.30), 300.0)
+		if str(beat.get("small", "")) != "":
+			y = _draw_why(x, y, "小部队 → 全局", str(beat.get("small", "")), Color(0.42, 0.26, 0.48), 300.0)
 		y += 6
 		_txt(Vector2(x, y), "史料边界", 14, INK_SOFT); y += 22
-		y = _draw_wrapped(x, y, "敌军点位来自 %s；无逐日 GPS 轨迹。蓝虚线为示意，粗淡箭头为态势方向，不是部队逐日坐标。" % str(beat.get("source", "")), 13, INK_SOFT, 300.0, 19.0)
-		y = _draw_wrapped(x, y, "本页只回答“为什么走这里”；不为敌军编造不存在的精确路线。", 13, INK_SOFT, 300.0, 19.0)
+		y = _draw_wrapped(x, y, "敌军点位来自 %s；无逐日 GPS 轨迹。蓝虚线/粗淡箭头为示意，不是逐日坐标。" % str(beat.get("source", "")), 13, INK_SOFT, 300.0, 19.0)
 		return
 	var events := _visible_campaign()
 	if events.is_empty():
