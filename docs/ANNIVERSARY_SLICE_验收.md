@@ -2,6 +2,7 @@
 
 - 日期：2026-12-09
 - 分支：`feat/90th-anniversary-slice`（基线 `d45c2cc`）
+- 最终代码：`f6bff1c`；最终包：`builds/AnniversarySlice/AnniversarySlice.exe`，255,664,920 bytes，2026-12-09 02:13:39
 - 目标：扩展档 20–25 分钟；8 章从第五次反“围剿”到皎平渡，收在“一代人有一代人的长征”
 - 结论：**当前范围可交付课堂试教；不满足“公开上线”和“XR 实机”两项边界。**
 
