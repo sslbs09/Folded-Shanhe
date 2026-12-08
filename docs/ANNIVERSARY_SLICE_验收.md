@@ -148,7 +148,8 @@
 - `docs/evidence/ANNIV/anniv_invalid_data_guard.log`：上一版数据缺失守卫
 - `docs/evidence/ANNIV/anniv_idle_cpu.log`：上一版静态页 CPU
 - `docs/evidence/ANNIV/anniv_teacher_student_final3.log`：上一版单实例教师端 A05 发布 → A01 重置
-- `docs/anniv_historyguard_3.log`：27 checks / 0 failures
+- `docs/evidence/ANNIV/anniv_historyguard_final.log`：最终 `checks=27 failures=0`、`HISTORYGUARD_PASS`
+- `docs/anniv_historyguard_3.log`：27 checks / 0 failures（历史）
 - `docs/anniv_export_final9.log`：最终包 `f6bff1c` 导出 102 步打包日志，退出 0
 - `docs/anniv_project_boot_2.log`：主工程启动无 UI 锚点警告
 
