@@ -1,0 +1,38 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[GEO] 载入 13 地点 / 7 章节 / 12 行动 / 5 示意路线 / 8 河道段
+[QualityTier] tier=high bench=-
+[QualityTier] 施加: msaa=2 scale=1.00 shadow=4096 ssao=true
+[QualityTier] 读回: msaa=2 scale=1.000 shadow=4096 ssao=true ssil=false
+[ANNIV] 数据准入 PASS：8 章 / 17 个地图节点 / 来源 S01–S25 / 主判断 3 + 检查 4
+[BOOT] 0/6 模式判定：桌面调试（OpenXR 接口存在=false）
+[BOOT] 1/6 构建房间…
+[BOOT] 90 周年切片：房间背景就绪（跳过主课程装配）
+[ANNIV] chapter A01 · 绝境：第五次反“围剿”为什么失败 (1/8)
+[ANNIV] cold start 303 ms（含 HistoryData/字体/UI 初始化）
+[ANNIV] chapter A01 · 绝境：第五次反“围剿”为什么失败 (1/8)
+[ANNIV-LAYOUT:A01 初始] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=196x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV-LAYOUT:A01 揭示后] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=29x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV] chapter A02 · 湘江：8.6 万到 3 万 (2/8)
+[ANNIV-LAYOUT:A02 初始] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=256x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV-LAYOUT:A02 揭示后] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=29x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV] chapter A03 · 遵义：不是一个人上台，是一套指挥关系重排 (3/8)
+[ANNIV-LAYOUT:A03 初始] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=148x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV-LAYOUT:A03 揭示后] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=29x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV] chapter A04 · 土城：打不下去，什么时候撤 (4/8)
+[ANNIV-LAYOUT:A04 初始] window=1366x768 viewport=1600x900 compact=false left=846x586 left_min=280x579 body_min_h=161 choice_h=180 footer_y=809 footer_bottom=843 choice_bottom=795 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV-LAYOUT:A04 揭示后] window=1366x768 viewport=1600x900 compact=false left=846x586 left_min=29x579 body_min_h=161 choice_h=180 footer_y=809 footer_bottom=843 choice_bottom=795 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV] chapter A05 · 苟坝：打不打打鼓新场 (5/8)
+[ANNIV-LAYOUT:A05 初始] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=208x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV-LAYOUT:A05 揭示后] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=29x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV] chapter A06 · 鲁班场：攻而不克，为什么还要三渡 (6/8)
+[ANNIV-LAYOUT:A06 初始] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=172x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV-LAYOUT:A06 揭示后] window=1366x768 viewport=1600x900 compact=false left=846x609 left_min=29x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV] chapter A07 · 四渡：走出包围，不靠一条直线 (7/8)
+[ANNIV-LAYOUT:A07 初始] window=1366x768 viewport=1600x900 compact=false left=846x617 left_min=220x579 body_min_h=161 choice_h=180 footer_y=840 footer_bottom=874 choice_bottom=826 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV-LAYOUT:A07 揭示后] window=1366x768 viewport=1600x900 compact=false left=846x617 left_min=29x579 body_min_h=161 choice_h=180 footer_y=840 footer_bottom=874 choice_bottom=826 overflow=false overlap_footer=false footer_offscreen=false
+[ANNIV] chapter A08 · 收束：一代人有一代人的长征 (8/8)
+[ANNIV-LAYOUT:A08 初始] window=1366x768 viewport=1600x900 compact=false left=846x586 left_min=29x455 body_min_h=228 choice_h=0 footer_y=809 footer_bottom=843 choice_bottom=0 overflow=false overlap_footer=false footer_offscreen=false
