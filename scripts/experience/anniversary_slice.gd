@@ -10,6 +10,8 @@ extends Node3D
 ## 命令行（-- 之后）：
 ##   --anniversary        让 main.tscn 只做背景，不执行主场景自动测试
 ##   --anniv-autotest     数据/交互自检后退出，0=通过 1=失败
+##   --anniv-layoutcheck  1600×900 布局自检后退出
+##   --anniv-recordtest   写一条学习记录并导出，验证记录链路
 ##   --chapter=A05        直接打开某一章（调试/试教）
 
 const DATA_PATH := "res://data/history/anniversary_slice.json"
@@ -39,6 +41,7 @@ var _option_ids: Array[String] = []
 var _option_buttons: Array[Button] = []
 var _autotest := false
 var _layoutcheck := false
+var _recordtest := false
 var _logging := true
 var _verbose := true
 var _start_ms := 0
@@ -277,6 +280,15 @@ func _ready() -> void:
 		TeachingSession.state_changed.connect(_on_teacher_state)
 		TeachingSession.connection_changed.connect(_on_teacher_connection)
 		_on_teacher_connection(TeachingSession.is_connected_to_teacher())
+		if _recordtest:
+			_log("anniversary_recordtest", {"chapters": _chapters.size()})
+			var path := _export_record()
+			print("[ANNIV] recordtest exported=%s path=%s exists=%s global=%s userdir=%s" % [
+				str(not path.is_empty()), path, str(FileAccess.file_exists(path)),
+				ProjectSettings.globalize_path("user://"), OS.get_user_data_dir()])
+			await get_tree().process_frame
+			get_tree().quit(0 if not path.is_empty() else 1)
+			return
 	else:
 		_show_fatal("切片数据未通过准入校验。请查看控制台 [ANNIV] 错误。")
 	if _layoutcheck:
@@ -296,6 +308,8 @@ func _parse_args() -> void:
 			_autotest = true
 		elif a == "--anniv-layoutcheck":
 			_layoutcheck = true
+		elif a == "--anniv-recordtest":
+			_recordtest = true
 
 
 # ---------------------------------------------------------------- 数据准入
@@ -902,7 +916,7 @@ func _log(type: String, payload: Dictionary) -> void:
 		LearningRecord.log_event(type, payload)
 
 
-func _export_record() -> void:
+func _export_record() -> String:
 	var path := "%sanniversary_result_%s.json" % [LearningRecord.get_record_dir(), LearningRecord.session_id]
 	DirAccess.make_dir_recursive_absolute(LearningRecord.get_record_dir())
 	var doc := {
@@ -918,11 +932,12 @@ func _export_record() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		_toast("导出失败：无法写入 " + path)
-		return
+		return ""
 	f.store_string(JSON.stringify(doc, "  "))
 	f.close()
 	_log("anniversary_result_exported", {"path": path})
 	_toast("学习记录已导出：" + path)
+	return path
 
 
 # ---------------------------------------------------------------- 自检
