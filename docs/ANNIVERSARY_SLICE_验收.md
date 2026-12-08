@@ -12,7 +12,7 @@
 | 路径 | 数据 | 证据 |
 |---|---|---|
 | 切片冷启动（窗口） | 255 / 287 / 303 / 317 / 345 / 366 / 370 / 377 / 380 / 429 ms | `docs/anniv_final_window_c9.log`、`anniv_final_layout_c9.log`、`anniv_window_1.log`、`anniv_window_2.log`、`anniv_layout_1600c.log`、`anniv_export_run_2.log` |
-| 切片冷启动（headless 自检） | 64–104 ms（导出包 74–80 ms） | `anniv_final_autotest_c9.log`、`anniv_final_recordtest_c9.log`、`anniv_final_teacher_c9.log` |
+| 切片冷启动（headless 自检） | 64–105 ms（最终导出包 71–86 ms） | `anniv_final_autotest_c9.log`、`anniv_final_autotest_1fbc.log`、`anniv_final_recordtest_1fbc.log` |
 | 主课程旧路径对比 | 背景模式跳过 `[MAP] field rebuilt 220–233 ms`，跳过档案卡/展板/面板/控制器装配 | `anniv_project_boot_2.log` 与 `anniv_layout_1600c.log` 对照 |
 | 章节切换 | 纯 UI 重建 + 2.5D 自绘，无地形重建；自检 20 次快速翻章无越界 | `--anniv-autotest` |
 
@@ -118,13 +118,13 @@
 
 ## 证据索引
 
-- `docs/anniv_final_autotest_c9.log`：最终包 8 章、判断点、教师重置、首尾边界 PASS
-- `docs/anniv_final_layout_c9.log`：最终包 1600×900 初始/揭示后布局
+- `docs/anniv_final_autotest_1fbc.log`：最终包 8 章、3 主判断 + 4 检查、首尾边界 PASS
+- `docs/anniv_final_layout_c9.log`：1600×900 初始/揭示后布局
 - `docs/anniv_layout_decision_A02.log`、`anniv_layout_decision_A04.log`、`anniv_layout_decision_A05.log`：三个主判断 1600×900 布局
-- `docs/anniv_final_layout_1366.log`：1366×768 窗口数值布局
-- `docs/anniv_historyguard_2.log`：27 checks / 0 failures
-- `docs/anniv_final_teacher_c9.log`：最终包 A05 发布 → A01 重置
-- `docs/anniv_final_recordtest_c9.log`：最终包学习记录导出
-- `docs/anniv_final_window_c9.log`：最终包窗口启动，背景模式 366ms
-- `docs/anniv_export_final2.log`：最终导出 102 步打包日志
+- `docs/anniv_layout_decision_1366.log`：1366×768 窗口数值布局
+- `docs/anniv_historyguard_3.log`：27 checks / 0 failures
+- `docs/anniv_final_teacher_app_1fbc.log`：最终包 A05 发布 → A01 重置
+- `docs/anniv_final_recordtest_1fbc.log`：最终包学习记录导出
+- `docs/anniv_final_window_1fbc.log`：最终包窗口启动，A08 章节
+- `docs/anniv_export_final4.log`：最终导出 102 步打包日志
 - `docs/anniv_project_boot_2.log`：主工程启动无 UI 锚点警告
