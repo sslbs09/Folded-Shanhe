@@ -18,7 +18,7 @@
 
 ### 100× 压力判断
 
-- 当前切片是 **8 章 / 17 节点 / 3 个判断点 / 302 行 JSON**。100× 即 800 章、1700 节点。
+- 当前切片是 **8 章 / 17 节点 / 3 个主判断 + 4 个理解检查 / 302 行 JSON**。100× 即 800 章、1700 节点。
 - 现有实现会在 `_show_chapter()` 重建正文与判断卡，`SliceMap` 每章重绘全部节点；**100× 内容量下会明显卡顿，当前不做“100× 通过”的宣称**。
 - 已避免的是旧主课程的 220ms 地图重建与整套 UI 装配；这是本轮真实收益。
 - 若未来真要做 100×，需要：章节分页/懒加载、地图节点分层与视口裁剪、来源卡按需加载。列为后续，不在本轮假装修完。
@@ -40,14 +40,17 @@
 |---|---|---|
 | 负索引 / 超界索引 | `clampi` 夹到首/末章 | `--anniv-autotest` PASS |
 | 错误选项 | 只禁用该按钮，不揭示答案 | PASS |
+| 主判断 / 理解检查混用 | JSON `choice.kind` 区分 `decision` / `check`；准入要求 3 + 4，少一个就 FAIL | `--anniv-autotest` PASS |
+| 题干与教师稿不一致 | A02/A04/A05 改为决策问法；A01/A03/A06/A07 明确为理解检查 | 本轮修复 |
 | 正确选项重复提交 | `_answered` 门控，状态不丢 | PASS |
-| 无判断点章节（A08） | 不显示判断卡；误调 `_on_option` 不崩 | PASS |
+| 无题章节（A08） | 不显示作答卡；误调 `_on_option` 不崩 | PASS |
 | 快速下一章 / 上一章 | 20 次连按不越界；末章下一章回开头 | PASS |
 | 教师发非法章号 `A99` | 忽略，不改变当前章 | 本轮新增，PASS |
 | 教师发非 anniversary 场景 | 忽略 | 本轮新增，PASS |
 | 教师重发当前章 / 重置到 A01 | 清掉旧作答，章节不漂移 | 本轮修复，PASS |
 | 揭示答案后判断卡变高 | 固定 180px 卡高，隐藏选项，页脚不动 | `anniv_layout_1600c.log`：`footer_bottom=866`、`footer_offscreen=false` |
-| 1366×768 窗口 | viewport 仍 1600×900（`canvas_items` 拉伸），左右栏与页脚数值不溢出 | `anniv_final_layout_1366.log`：`window=1366x768 viewport=1600x900`、`footer_offscreen=false` |
+| A02/A04/A05 决策题干变长 | 三个主判断逐章做 1600×900 初始/揭示后布局检查 | `anniv_layout_decision_A02/A04/A05.log`：均 `footer_offscreen=false` |
+| 1366×768 窗口 | viewport 仍 1600×900（`canvas_items` 拉伸），左右栏与页脚数值不溢出 | `anniv_layout_decision_1366.log`：`window=1366x768 viewport=1600x900`、`footer_offscreen=false` |
 | 窗口缩放 / CanvasLayer 面板 | 改用锚点撑满，消除 `non-equal opposite anchors` 警告 | `anniv_project_boot_2.log` 无该警告 |
 | 教师端断线 | `_on_teacher_connection(false)` 回本地模式，键盘 1–8 可用 | 代码路径 + 教师测试 |
 | 学习记录写失败 | `FileAccess.open` 为空时 toast“导出失败”，不静默 | 代码路径 |
@@ -61,7 +64,7 @@
 
 ### 现有数据流
 
-`anniversary_slice.json` → `_load_data()` 准入（章节数、节点、来源、事实卡）→ `_show_chapter()` 重建左栏/判断卡/地图 → `SliceMap` 自绘路线与节点 → `TeachingSession` 收发教师状态 → `LearningRecord` 写事件 → `_export_record()` 导出 JSON。
+`anniversary_slice.json` → `_load_data()` 准入（章节数、节点、来源、事实卡、3 主判断 + 4 检查）→ `_show_chapter()` 重建左栏/作答卡/地图 → `SliceMap` 自绘路线与节点 → `TeachingSession` 收发教师状态 → `LearningRecord` 写事件 → `_export_record()` 导出 JSON。
 
 ### 结论
 
@@ -70,7 +73,7 @@
 | 复用 `research_room` 主场景 | **拒绝** | 旧纸图绑定 N1–N7 与苟坝状态，会把 8 章线污染成旧课程状态机 |
 | 独立 `anniversary_slice.tscn` + 背景模式 | **保留** | 场景隔离，主课程零回归；导出包已验证主场景正确 |
 | 复用 `field_map_painter` 二维纸图 | **拒绝** | 旧地图的业务状态与 8 章节点不是一套数据；重写自绘 2.5D 更干净 |
-| 数据驱动章节 | **保留** | 8 章、17 节点、判断点都在 JSON；改内容不用改脚本 |
+| 数据驱动章节 | **保留** | 8 章、17 节点、主判断与理解检查都在 JSON；改内容不用改脚本 |
 | 教师端复用 `TeachingSession` | **保留** | 已有 WebSocket、状态回传、场景模式；只加 anniversary 分支 |
 | 学习记录复用 `LearningRecord` | **保留** | 已有 session/event/export；切片只加事件类型 |
 | 拆 `SliceMap` 为独立文件 | **延后** | 当前 938 行可维护；拆分收益在多人协作，不在课堂交付 |
@@ -117,6 +120,7 @@
 
 - `docs/anniv_final_autotest_c9.log`：最终包 8 章、判断点、教师重置、首尾边界 PASS
 - `docs/anniv_final_layout_c9.log`：最终包 1600×900 初始/揭示后布局
+- `docs/anniv_layout_decision_A02.log`、`anniv_layout_decision_A04.log`、`anniv_layout_decision_A05.log`：三个主判断 1600×900 布局
 - `docs/anniv_final_layout_1366.log`：1366×768 窗口数值布局
 - `docs/anniv_historyguard_2.log`：27 checks / 0 failures
 - `docs/anniv_final_teacher_c9.log`：最终包 A05 发布 → A01 重置

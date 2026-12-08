@@ -332,6 +332,8 @@ func _load_data() -> void:
 	if _chapters.size() != 8:
 		errors.append("章节数应为 8，实际 %d" % _chapters.size())
 	var seen := {}
+	var decision_count := 0
+	var check_count := 0
 	for i in range(_chapters.size()):
 		var ch: Variant = _chapters[i]
 		if not (ch is Dictionary):
@@ -383,6 +385,13 @@ func _load_data() -> void:
 				errors.append("%s 的 choice 不是对象" % cid)
 			else:
 				var co := choice as Dictionary
+				var kind := str(co.get("kind", ""))
+				if kind == "decision":
+					decision_count += 1
+				elif kind == "check":
+					check_count += 1
+				else:
+					errors.append("%s 的 choice.kind 必须是 decision 或 check，实际 %s" % [cid, kind])
 				var opts: Variant = co.get("options", [])
 				var correct := str(co.get("correct", ""))
 				var found := false
@@ -394,10 +403,14 @@ func _load_data() -> void:
 							found = true
 				if not found:
 					errors.append("%s 的 correct=%s 不在选项中" % [cid, correct])
+	if decision_count != 3:
+		errors.append("主判断点应为 3 个，实际 %d" % decision_count)
+	if check_count != 4:
+		errors.append("理解检查应为 4 个，实际 %d" % check_count)
 	if errors.is_empty():
 		_data_ok = true
-		print("[ANNIV] 数据准入 PASS：%d 章 / %d 个地图节点 / 来源 S01–S25" %
-			[_chapters.size(), _map_nodes.size()])
+		print("[ANNIV] 数据准入 PASS：%d 章 / %d 个地图节点 / 来源 S01–S25 / 主判断 %d + 检查 %d" %
+			[_chapters.size(), _map_nodes.size(), decision_count, check_count])
 	else:
 		for e in errors:
 			push_error("[ANNIV] " + e)
@@ -724,7 +737,9 @@ func _build_choice() -> void:
 		_choice_box.visible = false
 		return
 	_choice_box.visible = true
-	var prompt := _label(str(_choice.get("prompt", "")), 16 if _compact else 17, C_INK)
+	var kind := str(_choice.get("kind", "check"))
+	var prefix := "判断点｜" if kind == "decision" else "理解检查｜"
+	var prompt := _label(prefix + str(_choice.get("prompt", "")), 16 if _compact else 17, C_INK)
 	_choice_content.add_child(prompt)
 	for opt in _choice.get("options", []):
 		if not (opt is Dictionary):
@@ -754,7 +769,7 @@ func _on_option(id: String) -> void:
 		for i in range(_option_buttons.size()):
 			_option_buttons[i].visible = false
 			_option_buttons[i].disabled = true
-		_reveal_label.text = "判断成立｜" + str(_choice.get("reveal", ""))
+		_reveal_label.text = ("判断成立｜" if str(_choice.get("kind", "check")) == "decision" else "回答正确｜") + str(_choice.get("reveal", ""))
 		_reveal_label.add_theme_color_override("font_color", C_GOLD)
 		_reveal_label.visible = true
 		_update_progress()
@@ -1057,7 +1072,7 @@ func _run_autotest() -> void:
 	if _index != 0:
 		errors.append("末章按下一章未回到开头")
 	if errors.is_empty():
-		print("[ANNIV-AUTOTEST] PASS：8 章数据、来源/事实卡、三个判断点、首尾边界")
+		print("[ANNIV-AUTOTEST] PASS：8 章数据、来源/事实卡、3 个主判断 + 4 个理解检查、首尾边界")
 		get_tree().quit(0)
 	else:
 		for e in errors:
