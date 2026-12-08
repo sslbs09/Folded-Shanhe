@@ -10,7 +10,7 @@ extends Node3D
 ## 命令行（-- 之后）：
 ##   --anniversary        让 main.tscn 只做背景，不执行主场景自动测试
 ##   --anniv-autotest     数据/交互自检后退出，0=通过 1=失败
-##   --anniv-layoutcheck  1600×900 布局自检后退出
+##   --anniv-layoutcheck  8 章布局自检后退出（窗口分辨率由 --resolution 决定）
 ##   --anniv-recordtest   写一条学习记录并导出，验证记录链路
 ##   --chapter=A05        直接打开某一章（调试/试教）
 
@@ -959,12 +959,17 @@ func _export_record() -> String:
 
 func _run_layoutcheck() -> void:
 	var failures := 0
-	failures += _layout_probe("初始")
-	if not _choice.is_empty():
-		_on_option(str(_choice.get("correct", "")))
+	for i in range(_chapters.size()):
+		_show_chapter(i)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		failures += _layout_probe("揭示后")
+		var label := str(_chapters[i].get("id", ""))
+		failures += _layout_probe(label + " 初始")
+		if not _choice.is_empty():
+			_on_option(str(_choice.get("correct", "")))
+			await get_tree().process_frame
+			await get_tree().process_frame
+			failures += _layout_probe(label + " 揭示后")
 	get_tree().quit(0 if failures == 0 else 1)
 
 
