@@ -580,7 +580,10 @@ func _load_canonical_ids() -> void:
 	f.close()
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
-	for item in (parsed as Dictionary).get("facts", []):
+	var facts_v: Variant = (parsed as Dictionary).get("facts", [])
+	if not (facts_v is Array):
+		return
+	for item in facts_v:
 		if item is Dictionary:
 			_canonical_ids[str((item as Dictionary).get("id", ""))] = true
 

@@ -1,0 +1,40 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[HISTORY] HistoryData autoload ready
+[HISTORY] 数据加载完成，审计问题数: 0
+[GEO] 载入 13 地点 / 7 章节 / 12 行动 / 5 示意路线 / 8 河道段
+[QualityTier] tier=high bench=-
+[QualityTier] 施加: msaa=2 scale=1.00 shadow=4096 ssao=true
+[QualityTier] 读回: msaa=2 scale=1.000 shadow=4096 ssao=true ssil=false
+ERROR: [ANNIV] chapters 必须是数组
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _load_data (res://scripts/experience/anniversary_slice.gd:564)
+       [1] _ready (res://scripts/experience/anniversary_slice.gd:271)
+ERROR: [ANNIV] map_nodes 必须是数组
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _load_data (res://scripts/experience/anniversary_slice.gd:564)
+       [1] _ready (res://scripts/experience/anniversary_slice.gd:271)
+ERROR: [ANNIV] 章节数应为 8，实际 0
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _load_data (res://scripts/experience/anniversary_slice.gd:564)
+       [1] _ready (res://scripts/experience/anniversary_slice.gd:271)
+ERROR: [ANNIV] 地图节点应为 17，实际 0
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _load_data (res://scripts/experience/anniversary_slice.gd:564)
+       [1] _ready (res://scripts/experience/anniversary_slice.gd:271)
+ERROR: [ANNIV] 主判断点应为 3 个，实际 0
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _load_data (res://scripts/experience/anniversary_slice.gd:564)
+       [1] _ready (res://scripts/experience/anniversary_slice.gd:271)
+ERROR: [ANNIV] 理解检查应为 4 个，实际 0
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _load_data (res://scripts/experience/anniversary_slice.gd:564)
+       [1] _ready (res://scripts/experience/anniversary_slice.gd:271)
+[ANNIV] 数据准入 FAIL：6 项
+[ANNIV-AUTOTEST] FAIL：数据准入失败

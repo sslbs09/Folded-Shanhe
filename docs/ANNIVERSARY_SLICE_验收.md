@@ -15,12 +15,13 @@
 | 切片冷启动（headless 自检） | 64–105 ms（最终导出包 71–86 ms） | `anniv_final_autotest_c9.log`、`anniv_final_autotest_1fbc.log`、`anniv_final_recordtest_1fbc.log` |
 | 主课程旧路径对比 | 背景模式跳过 `[MAP] field rebuilt 220–233 ms`，跳过档案卡/展板/面板/控制器装配 | `anniv_project_boot_2.log` 与 `anniv_layout_1600c.log` 对照 |
 | 章节切换 | 纯 UI 重建 + 2.5D 自绘，无地形重建；自检 20 次快速翻章无越界 | `--anniv-autotest` |
-| 静态地图空闲占用 | `SliceMap` 路线动画 0.9s 后停止逐帧 `queue_redraw()`；headless 静态页 5 秒 CPU：旧包 4.047s → 新源 0.000s | 本轮修复；`docs/evidence/ANNIV/anniv_idle_cpu.log` |
+| 静态地图空闲占用 | `SliceMap` 路线动画 0.9s 后停止逐帧 `queue_redraw()`；headless 对照旧包 4.047s → 最终包 0.383s / 5s（约 10.6×）；窗口态 A02 1.56s → 1.35s / 5s，3D 房间渲染主导 | `docs/evidence/ANNIV/anniv_idle_cpu.log`、`docs/anniv_pkg_idle_1f3.txt`、`docs/anniv_bench_old_a02.log`、`docs/anniv_bench_new_a02.log` |
 
 ### 100× 压力判断
 
 - 当前切片是 **8 章 / 17 节点 / 3 个主判断 + 4 个理解检查 / 309 行 JSON**。100× 即 800 章、1700 节点。
 - `SliceMap` 每章只绘制当前路线、焦点节点与敌军箭头，不遍历全部 1700 节点；但旧实现会在动画结束后继续每帧重绘静态地图，已修复。
+- 修复后 headless 静态页 CPU 从 4.047s/5s 降到 0.383s/5s，约 10.6×；窗口态因 3D 房间持续渲染，只有约 13% 改善。**100× 不成立，不再用“旧包 4.047 → 新源 0.000”这种不同场景混比。**
 - 页脚原本按章节数创建标签；已改为 **≤12 章显示逐章点，>12 章只显示“章节 05 / 800”摘要**，避免 800 章把页脚撑爆。
 - 数据准入仍强制 8 章 + 3 主判断 + 4 检查，这是**课堂切片的内容边界**，不是 100× 内容库的通行证；100× 还需章节分页/懒加载与来源卡按需加载。
 
@@ -29,7 +30,8 @@
 
 ## 2. 删掉一半代码，同时保留所有功能
 
-- 新切片主脚本 `scripts/experience/anniversary_slice.gd` 1128 行；场景 4 行；数据 309 行；教师页 158 行。
+- 新切片主脚本 `scripts/experience/anniversary_slice.gd` 1298 行；场景 4 行；数据 309 行；教师页 163 行。
+- 本轮新增约 170 行不是功能膨胀，而是准入与边界守卫：章节/节点/证据/选项/敌军/交叉点类型校验、晚加入补状态、坏数据导出守护、重开前保存上一轮记录。
 - 逐项检查 `_layer`、`_page`、`_right`、`_main_bg`、`_canonical_ids`、`_map_nodes` 均有实际引用，未发现可直接删除的大块死代码。
 - 旧主课程死代码不在本轮范围；计划已明确“不顺手清死代码”，避免为了行数破坏 r9 基线。
 - 机械删一半会拆掉判断卡、来源卡、教师端或学习记录中的至少一块，**不符合“保留所有功能”**。
@@ -56,18 +58,22 @@
 | 1366×768 窗口 | viewport 仍 1600×900（`canvas_items` 拉伸），8 章逐章数值不溢出 | `anniv_layout_all_1366.log`：`window=1366x768 viewport=1600x900`、全部 `footer_offscreen=false` |
 | 窗口缩放 / CanvasLayer 面板 | 改用锚点撑满，消除 `non-equal opposite anchors` 警告 | `anniv_project_boot_2.log` 无该警告 |
 | 教师端断线 | `_on_teacher_connection(false)` 回本地模式，键盘 1–8 可用 | 代码路径 + 教师测试 |
-| 学习记录写失败 | `FileAccess.open` 为空时 toast“导出失败”，不静默 | 代码路径 |
-| 学习记录导出链路 | `--anniv-recordtest` 写 session/章节/事件并落盘 | 导出 JSON 1242 bytes，`exported=true`、`exists=true` |
-| 坏 JSON / 数据缺失 | `_data_ok` 门控，致命信息上屏；不进入空章节；`--anniv-layoutcheck` / `--anniv-recordtest` 遇数据失败直接 quit 1，不空跑 PASS | 代码路径 |
+| 教师先发布、学生后加入 | `TeachingSession.state` 缓存最后一帧；学生连接后补应用，连上后再回传一次当前进度 | 本轮修复；`anniv_latejoin_student.log` 最终 A05 |
+| 教师页 LAN 发布 | 页面从 `?token=` 读取配对码，所有 `/api/state` 请求自动带 token | 本轮修复；`anniv_lan_server.log` 页面 200 |
+| 坏数据类型（chapters/map_nodes 非数组） | 先类型检查再赋值，不用 `Variant` 直接塞 `Array`；准入 FAIL，不崩溃 | `anniv_malformed_guard_hardened.log`：退出 1、无 `Out of bounds` |
+| 坏数据下点“导出记录” | `_export_record()` 先查 `_data_ok` 与空章节，toast 拒绝，不访问 `_chapters[_index]` | `--anniv-autotest` 新增守护，PASS |
+| 重开丢失上一轮记录 | `_reset()` 先 `LearningRecord.save()` 再开新 session | 代码路径 |
+| 学习记录导出链路 | `--anniv-recordtest` 写 session/章节/事件并落盘 | 最终包 `exported=true`、`exists=true` |
+| 坏 JSON / 数据缺失 | `_data_ok` 门控；`--anniv-autotest`、`--anniv-layoutcheck`、`--anniv-recordtest` 遇数据失败均直接 quit 1 | `anniv_missing_*.log`、`anniv_malformed_guard_hardened.log` |
 | 100× 内容量 | 未做；见第 1 节 | 已知边界 |
 
-**判定：当前范围通过。** 100× 内容量与真实 XR 输入仍是未测边界，不写成“全边界通过”。
+**判定：当前范围通过。** 本轮补上晚加入补状态、坏数据类型不崩、坏数据导出拒绝、教师页 LAN token；100× 内容量与真实 XR 输入仍是未测边界，不写成“全边界通过”。
 
 ## 4. 假设无限时间，重新审视技术方案
 
 ### 现有数据流
 
-`anniversary_slice.json` → `_load_data()` 准入（章节数、节点、来源、事实卡、3 主判断 + 4 检查）→ `_show_chapter()` 重建左栏/作答卡/地图 → `SliceMap` 自绘路线与节点 → `TeachingSession` 收发教师状态 → `LearningRecord` 写事件 → `_export_record()` 导出 JSON。
+`anniversary_slice.json` → `_load_data()` 准入（章节数、节点、来源、事实卡、证据卡、选项、敌军/交叉点类型、3 主判断 + 4 检查）→ `_show_chapter()` 重建左栏/作答卡/地图 → `SliceMap` 自绘路线与节点 → `TeachingSession` 收发教师状态（连接后补应用缓存状态并回传进度）→ `LearningRecord` 写事件 → `_export_record()` 导出 JSON。
 
 ### 结论
 
@@ -79,7 +85,7 @@
 | 数据驱动章节 | **保留** | 8 章、17 节点、主判断与理解检查都在 JSON；改内容不用改脚本 |
 | 教师端复用 `TeachingSession` | **保留** | 已有 WebSocket、状态回传、场景模式；只加 anniversary 分支 |
 | 学习记录复用 `LearningRecord` | **保留** | 已有 session/event/export；切片只加事件类型 |
-| 拆 `SliceMap` 为独立文件 | **延后** | 当前 1128 行可维护；拆分收益在多人协作，不在课堂交付 |
+| 拆 `SliceMap` 为独立文件 | **延后** | 当前 1298 行可维护；拆分收益在多人协作，不在课堂交付 |
 | XR 头显路径 | **延后** | 无头显，不能宣称实测；桌面键鼠优先 |
 
 **判定：保留当前架构。** 没有为了“重构感”重写；独立场景是正确隔离点。
@@ -88,10 +94,10 @@
 
 ### 已做到
 
-- 运行日志干净：导出包窗口启动无脚本错误；主工程启动的 6 条 `non-equal opposite anchors` 警告已修。
+- 运行日志干净：最终包 headless 自检、A08 窗口启动、布局/记录/教师联调均无脚本错误。
 - 自检可复跑：`--anniv-autotest`、`--anniv-layoutcheck`、`--anniv-recordtest`、`history_guard`、教师端 HTTP/WS 测试。
-- 学习记录链路已实测：`--anniv-recordtest` 写出 `anniversary_result_*.json`，含 session、章节浏览、事件与 summary。
-- 发布包可复现：`export_presets.cfg` preset.2，`custom_features="anniversary"`，`export_path` 固定；导出后实测主场景为 `anniversary_slice.tscn`。
+- 学习记录链路已实测：最终包 `--anniv-recordtest` 写出 `anniversary_result_*.json`，含 session、章节浏览、事件与 summary；重开前会保存上一轮。
+- 发布包可复现：`export_presets.cfg` preset.2，`custom_features="anniversary"`，`export_path` 固定；最终包从 `1f3ee63` 导出，`AnniversarySlice.exe` 255,664,856 bytes，2026-12-09 02:10:17。
 - 发布包边界：`RELEASE_INFO.json`、`README.md`、`Notices/README.md` 已写入 `builds/AnniversarySlice/`。
 - 文档：计划、缺口表、讲授节奏、验收记录、可复跑命令齐全。
 - 数据准入：27 项 `history_guard` 全过；每条新事实有 `F-0xx.anniversary` 检查。
@@ -121,19 +127,23 @@
 
 ## 证据索引
 
-- `docs/evidence/ANNIV/anniv_autotest_final.log`：新源自检 8 章、3 主判断 + 4 检查、首尾边界 PASS
-- `docs/evidence/ANNIV/anniv_layout_all_1600_final.log`：8 章 1600×900 逐章布局
-- `docs/evidence/ANNIV/anniv_layout_all_1366_final.log`：8 章 1366×768 窗口数值布局
-- `docs/evidence/ANNIV/anniv_invalid_data_guard.log`：数据缺失时 recordtest/layoutcheck 均 quit 1，不空跑 PASS
-- `docs/evidence/ANNIV/anniv_idle_cpu.log`：静态页 5 秒 CPU，旧包 4.047s → 新源 0.000s
-- `docs/evidence/ANNIV/anniv_teacher_student_final3.log`：单实例教师端 A05 发布 → A01 重置
-- `docs/anniv_final_autotest_1fbc.log`：上一版最终包 8 章、3 主判断 + 4 检查、首尾边界 PASS
-- `docs/anniv_layout_all_1600.log`：8 章 1600×900 逐章布局（上一版）
-- `docs/anniv_layout_all_1366.log`：8 章 1366×768 窗口数值布局（上一版）
+- `docs/evidence/ANNIV/anniv_pkg_autotest_final.log`：最终包 `1f3ee63` 自检 8 章、3 主判断 + 4 检查、首尾边界 PASS
+- `docs/evidence/ANNIV/anniv_pkg_layout_1600_1f3.log`：最终包 8 章 1600×900 逐章布局
+- `docs/evidence/ANNIV/anniv_pkg_layout_1366_1f3.log`：最终包 8 章 1366×768 窗口数值布局
+- `docs/evidence/ANNIV/anniv_missing_autotest.log` / `anniv_missing_record.log` / `anniv_missing_layout.log`：缺数据三条命令均退出 1
+- `docs/evidence/ANNIV/anniv_malformed_guard_hardened.log`：坏类型数据退出 1、无越界崩溃
+- `docs/evidence/ANNIV/anniv_pkg_idle_1f3.txt`：最终包 headless A02 静态 CPU 0.766s/10s（0.383s/5s）
+- `docs/evidence/ANNIV/anniv_bench_old_a02.log` / `anniv_bench_new_a02.log`：窗口态 A02 旧/新 CPU 对照
+- `docs/evidence/ANNIV/anniv_pkg_teacher_student2_1f3.log`：最终包 A05 发布 → A01 重置
+- `docs/evidence/ANNIV/anniv_pkg_late_student_1f3.log`：教师先发布 A05、学生后打开补追
+- `docs/evidence/ANNIV/anniv_pkg_window_final.log`：最终包 A08 窗口启动，无脚本错误
+- `docs/evidence/ANNIV/anniv_autotest_final.log`：上一版新源自检（历史）
+- `docs/evidence/ANNIV/anniv_layout_all_1600_final.log`：上一版 8 章 1600×900 逐章布局
+- `docs/evidence/ANNIV/anniv_layout_all_1366_final.log`：上一版 8 章 1366×768 窗口数值布局
+- `docs/evidence/ANNIV/anniv_invalid_data_guard.log`：上一版数据缺失守卫
+- `docs/evidence/ANNIV/anniv_idle_cpu.log`：上一版静态页 CPU
+- `docs/evidence/ANNIV/anniv_teacher_student_final3.log`：上一版单实例教师端 A05 发布 → A01 重置
 - `docs/anniv_historyguard_3.log`：27 checks / 0 failures
-- `docs/anniv_final_teacher_app_1fbc.log`：上一版最终包 A05 发布 → A01 重置
-- `docs/anniv_final_recordtest_1fbc.log`：上一版最终包学习记录导出
-- `docs/anniv_final_window_1fbc.log`：上一版最终包窗口启动，A08 章节
-- `docs/anniv_export_final4.log`：上一版最终导出 102 步打包日志
+- `docs/anniv_export_final8.log`：最终包导出 102 步打包日志，退出 0
 - `docs/anniv_project_boot_2.log`：主工程启动无 UI 锚点警告
 
