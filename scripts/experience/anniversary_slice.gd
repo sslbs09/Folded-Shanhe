@@ -69,6 +69,7 @@ var _choice_content: VBoxContainer
 var _reveal_label: Label
 var _progress_box: HBoxContainer
 var _progress_labels: Array[Label] = []
+var _progress_summary: Label
 var _prev_button: Button
 var _next_button: Button
 var _teacher_label: Label
@@ -93,13 +94,18 @@ class SliceMap extends Control:
 	func set_chapter(ch: Dictionary) -> void:
 		chapter = ch.duplicate(true)
 		_anim = 0.0
+		set_process(true)
 		queue_redraw()
 
 	func _process(delta: float) -> void:
 		if not visible:
 			return
-		_anim += delta
-		queue_redraw()
+		if _anim < 0.9:
+			_anim = minf(_anim + delta, 0.9)
+			queue_redraw()
+		else:
+			# 路线展开完成后停止逐帧重绘，避免静态地图长期占用 CPU。
+			set_process(false)
 
 	func _node_pos(id: String, inner: Rect2) -> Vector2:
 		var n: Dictionary = nodes.get(id, {})
@@ -291,7 +297,15 @@ func _ready() -> void:
 			return
 	else:
 		_show_fatal("切片数据未通过准入校验。请查看控制台 [ANNIV] 错误。")
+		if _recordtest:
+			print("[ANNIV] recordtest FAIL：数据准入失败")
+			get_tree().quit(1)
+			return
 	if _layoutcheck:
+		if not _data_ok:
+			print("[ANNIV-LAYOUT] FAIL：数据准入失败")
+			get_tree().quit(1)
+			return
 		await get_tree().process_frame
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -360,7 +374,10 @@ func _load_data() -> void:
 				if HistoryData.get_source(str(sid)).is_empty():
 					errors.append("%s 引用了未登记来源 %s" % [cid, str(sid)])
 		var fids: Variant = cd.get("fact_ids", [])
-		if fids is Array:
+		if not (fids is Array) or (fids as Array).is_empty():
+			if cid != "A08":
+				errors.append("%s 缺事实卡编号" % cid)
+		else:
 			for fid in fids:
 				if not _canonical_ids.has(str(fid)):
 					errors.append("%s 引用了未登记事实卡 %s" % [cid, str(fid)])
@@ -598,12 +615,18 @@ func _build_ui() -> void:
 	_progress_box.add_theme_constant_override("separation", 5)
 	_progress_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_progress_box)
-	for i in range(_chapters.size()):
-		var pl := _label("%02d" % (i + 1), 11, C_MUTED)
-		pl.custom_minimum_size = Vector2(25, 0)
-		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_progress_box.add_child(pl)
-		_progress_labels.append(pl)
+	if _chapters.size() <= 12:
+		for i in range(_chapters.size()):
+			var pl := _label("%02d" % (i + 1), 11, C_MUTED)
+			pl.custom_minimum_size = Vector2(25, 0)
+			pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_progress_box.add_child(pl)
+			_progress_labels.append(pl)
+	else:
+		# 长课程不为每章建一个页脚标签，避免 100× 章节量把页脚撑爆。
+		_progress_summary = _label("", 12, C_MUTED)
+		_progress_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_progress_box.add_child(_progress_summary)
 	_prev_button = _button("← 上一章")
 	_prev_button.pressed.connect(_prev)
 	footer.add_child(_prev_button)
@@ -708,7 +731,9 @@ func _show_chapter(i: int) -> void:
 	var ev: Dictionary = ch.get("evidence", {})
 	_evidence_title.text = "史料 · " + str(ev.get("label", "证据"))
 	_evidence_text.text = str(ev.get("text", ""))
-	_evidence_source.text = "来源：" + _cite(ev.get("source_ids", ch.get("source_ids", [])))
+	_evidence_source.text = "来源：%s   ·   事实卡：%s" % [
+		_cite(ev.get("source_ids", ch.get("source_ids", []))),
+		_fact_cite(ev.get("fact_ids", ch.get("fact_ids", [])))]
 	_map_panel.set_chapter(ch)
 	_source_text.text = _source_lines(ch.get("source_ids", []))
 	_choice = ch.get("choice", {}) if ch.get("choice", null) is Dictionary else {}
@@ -760,6 +785,9 @@ func _build_choice() -> void:
 func _on_option(id: String) -> void:
 	if _choice.is_empty() or _answered:
 		return
+	var opt_index := _option_ids.find(id)
+	if opt_index >= 0 and _option_buttons[opt_index].disabled:
+		return
 	var correct := str(_choice.get("correct", ""))
 	var ok := id == correct
 	_log("anniversary_choice", {"chapter": str(_chapters[_index].get("id", "")),
@@ -786,13 +814,18 @@ func _on_option(id: String) -> void:
 
 
 func _update_progress() -> void:
+	if _progress_summary != null:
+		var c := C_GREEN if _answered else C_GOLD
+		_progress_summary.text = "章节 %02d / %02d" % [_index + 1, _chapters.size()]
+		_progress_summary.add_theme_color_override("font_color", c)
+		return
 	for i in range(_progress_labels.size()):
-		var c := C_MUTED
+		var col := C_MUTED
 		if i == _index:
-			c = C_GREEN if _answered else C_GOLD
+			col = C_GREEN if _answered else C_GOLD
 		elif i < _index:
-			c = C_GREEN
-		_progress_labels[i].add_theme_color_override("font_color", c)
+			col = C_GREEN
+		_progress_labels[i].add_theme_color_override("font_color", col)
 
 
 func _update_buttons() -> void:
@@ -828,6 +861,15 @@ func _cite(ids: Variant) -> String:
 	for sid in ids:
 		parts.append(str(sid))
 	return " / ".join(parts) if not parts.is_empty() else "—"
+
+
+func _fact_cite(ids: Variant) -> String:
+	if not (ids is Array) or (ids as Array).is_empty():
+		return "综合收束（不新增史实）"
+	var parts: Array[String] = []
+	for fid in ids:
+		parts.append(str(fid))
+	return " / ".join(parts)
 
 
 func _source_lines(ids: Variant) -> String:
@@ -1029,6 +1071,11 @@ func _run_autotest() -> void:
 		errors.append("A05 错误选项被当成正确")
 	if _reveal_label != null and _reveal_label.visible:
 		errors.append("A05 错误选项直接揭示答案")
+	var wrong_index := _option_ids.find(wrong)
+	var wrong_text := _option_buttons[wrong_index].text if wrong_index >= 0 else ""
+	_on_option(wrong)
+	if wrong_index >= 0 and _option_buttons[wrong_index].text != wrong_text:
+		errors.append("A05 重复点错误选项被重复标记")
 	_on_option(str(ch5.get("correct", "")))
 	if not _answered:
 		errors.append("A05 正确选项未触发揭示")

@@ -15,19 +15,21 @@
 | 切片冷启动（headless 自检） | 64–105 ms（最终导出包 71–86 ms） | `anniv_final_autotest_c9.log`、`anniv_final_autotest_1fbc.log`、`anniv_final_recordtest_1fbc.log` |
 | 主课程旧路径对比 | 背景模式跳过 `[MAP] field rebuilt 220–233 ms`，跳过档案卡/展板/面板/控制器装配 | `anniv_project_boot_2.log` 与 `anniv_layout_1600c.log` 对照 |
 | 章节切换 | 纯 UI 重建 + 2.5D 自绘，无地形重建；自检 20 次快速翻章无越界 | `--anniv-autotest` |
+| 静态地图空闲占用 | `SliceMap` 路线动画 0.9s 后停止逐帧 `queue_redraw()`；headless 静态页 5 秒 CPU：旧包 4.047s → 新源 0.000s | 本轮修复；`docs/anniv_idle_cpu.log` |
 
 ### 100× 压力判断
 
-- 当前切片是 **8 章 / 17 节点 / 3 个主判断 + 4 个理解检查 / 302 行 JSON**。100× 即 800 章、1700 节点。
-- 现有实现会在 `_show_chapter()` 重建正文与判断卡，`SliceMap` 每章重绘全部节点；**100× 内容量下会明显卡顿，当前不做“100× 通过”的宣称**。
-- 已避免的是旧主课程的 220ms 地图重建与整套 UI 装配；这是本轮真实收益。
-- 若未来真要做 100×，需要：章节分页/懒加载、地图节点分层与视口裁剪、来源卡按需加载。列为后续，不在本轮假装修完。
+- 当前切片是 **8 章 / 17 节点 / 3 个主判断 + 4 个理解检查 / 309 行 JSON**。100× 即 800 章、1700 节点。
+- `SliceMap` 每章只绘制当前路线、焦点节点与敌军箭头，不遍历全部 1700 节点；但旧实现会在动画结束后继续每帧重绘静态地图，已修复。
+- 页脚原本按章节数创建标签；已改为 **≤12 章显示逐章点，>12 章只显示“章节 05 / 800”摘要**，避免 800 章把页脚撑爆。
+- 数据准入仍强制 8 章 + 3 主判断 + 4 检查，这是**课堂切片的内容边界**，不是 100× 内容库的通行证；100× 还需章节分页/懒加载与来源卡按需加载。
+
 
 **判定：部分通过。** 单课冷启动与切章足够课堂使用；100× 内容量未通过，已写清物理上限与改造路径。
 
 ## 2. 删掉一半代码，同时保留所有功能
 
-- 新切片主脚本 `scripts/experience/anniversary_slice.gd` 938 行；场景 4 行；数据 302 行；教师页 158 行。
+- 新切片主脚本 `scripts/experience/anniversary_slice.gd` 1128 行；场景 4 行；数据 309 行；教师页 158 行。
 - 逐项检查 `_layer`、`_page`、`_right`、`_main_bg`、`_canonical_ids`、`_map_nodes` 均有实际引用，未发现可直接删除的大块死代码。
 - 旧主课程死代码不在本轮范围；计划已明确“不顺手清死代码”，避免为了行数破坏 r9 基线。
 - 机械删一半会拆掉判断卡、来源卡、教师端或学习记录中的至少一块，**不符合“保留所有功能”**。
@@ -39,8 +41,9 @@
 | 边界 | 处理 | 回归 |
 |---|---|---|
 | 负索引 / 超界索引 | `clampi` 夹到首/末章 | `--anniv-autotest` PASS |
-| 错误选项 | 只禁用该按钮，不揭示答案 | PASS |
+| 错误选项 | 只禁用该按钮，不揭示答案；重复点已禁用项直接返回，不重复加“✗” | PASS |
 | 主判断 / 理解检查混用 | JSON `choice.kind` 区分 `decision` / `check`；准入要求 3 + 4，少一个就 FAIL | `--anniv-autotest` PASS |
+| 上屏来源与事实卡 | 证据栏显示“来源 S× / 事实卡 F-×”；A01–A07 必须有事实卡，A08 标“综合收束（不新增史实）” | 布局复测 8 章通过 |
 | 题干与教师稿不一致 | A02/A04/A05 改为决策问法；A01/A03/A06/A07 明确为理解检查 | 本轮修复 |
 | 正确选项重复提交 | `_answered` 门控，状态不丢 | PASS |
 | 无题章节（A08） | 不显示作答卡；误调 `_on_option` 不崩 | PASS |
@@ -55,7 +58,7 @@
 | 教师端断线 | `_on_teacher_connection(false)` 回本地模式，键盘 1–8 可用 | 代码路径 + 教师测试 |
 | 学习记录写失败 | `FileAccess.open` 为空时 toast“导出失败”，不静默 | 代码路径 |
 | 学习记录导出链路 | `--anniv-recordtest` 写 session/章节/事件并落盘 | 导出 JSON 1242 bytes，`exported=true`、`exists=true` |
-| 坏 JSON / 数据缺失 | `_data_ok` 门控，致命信息上屏；不进入空章节 | 代码路径 |
+| 坏 JSON / 数据缺失 | `_data_ok` 门控，致命信息上屏；不进入空章节；`--anniv-layoutcheck` / `--anniv-recordtest` 遇数据失败直接 quit 1，不空跑 PASS | 代码路径 |
 | 100× 内容量 | 未做；见第 1 节 | 已知边界 |
 
 **判定：当前范围通过。** 100× 内容量与真实 XR 输入仍是未测边界，不写成“全边界通过”。
@@ -76,7 +79,7 @@
 | 数据驱动章节 | **保留** | 8 章、17 节点、主判断与理解检查都在 JSON；改内容不用改脚本 |
 | 教师端复用 `TeachingSession` | **保留** | 已有 WebSocket、状态回传、场景模式；只加 anniversary 分支 |
 | 学习记录复用 `LearningRecord` | **保留** | 已有 session/event/export；切片只加事件类型 |
-| 拆 `SliceMap` 为独立文件 | **延后** | 当前 938 行可维护；拆分收益在多人协作，不在课堂交付 |
+| 拆 `SliceMap` 为独立文件 | **延后** | 当前 1128 行可维护；拆分收益在多人协作，不在课堂交付 |
 | XR 头显路径 | **延后** | 无头显，不能宣称实测；桌面键鼠优先 |
 
 **判定：保留当前架构。** 没有为了“重构感”重写；独立场景是正确隔离点。
@@ -118,13 +121,18 @@
 
 ## 证据索引
 
-- `docs/anniv_final_autotest_1fbc.log`：最终包 8 章、3 主判断 + 4 检查、首尾边界 PASS
-- `docs/anniv_final_layout_c9.log`：1600×900 初始/揭示后布局
-- `docs/anniv_layout_all_1600.log`：8 章 1600×900 逐章布局
-- `docs/anniv_layout_all_1366.log`：8 章 1366×768 窗口数值布局
+- `docs/anniv_autotest_final.log`：新源自检 8 章、3 主判断 + 4 检查、首尾边界 PASS
+- `docs/anniv_layout_all_1600_final.log`：8 章 1600×900 逐章布局
+- `docs/anniv_layout_all_1366_final.log`：8 章 1366×768 窗口数值布局
+- `docs/anniv_invalid_data_guard.log`：数据缺失时 recordtest/layoutcheck 均 quit 1，不空跑 PASS
+- `docs/anniv_idle_cpu.log`：静态页 5 秒 CPU，旧包 4.047s → 新源 0.000s
+- `docs/anniv_teacher_student_final3.log`：单实例教师端 A05 发布 → A01 重置
+- `docs/anniv_final_autotest_1fbc.log`：上一版最终包 8 章、3 主判断 + 4 检查、首尾边界 PASS
+- `docs/anniv_layout_all_1600.log`：8 章 1600×900 逐章布局（上一版）
+- `docs/anniv_layout_all_1366.log`：8 章 1366×768 窗口数值布局（上一版）
 - `docs/anniv_historyguard_3.log`：27 checks / 0 failures
-- `docs/anniv_final_teacher_app_1fbc.log`：最终包 A05 发布 → A01 重置
-- `docs/anniv_final_recordtest_1fbc.log`：最终包学习记录导出
-- `docs/anniv_final_window_1fbc.log`：最终包窗口启动，A08 章节
-- `docs/anniv_export_final4.log`：最终导出 102 步打包日志
+- `docs/anniv_final_teacher_app_1fbc.log`：上一版最终包 A05 发布 → A01 重置
+- `docs/anniv_final_recordtest_1fbc.log`：上一版最终包学习记录导出
+- `docs/anniv_final_window_1fbc.log`：上一版最终包窗口启动，A08 章节
+- `docs/anniv_export_final4.log`：上一版最终导出 102 步打包日志
 - `docs/anniv_project_boot_2.log`：主工程启动无 UI 锚点警告
