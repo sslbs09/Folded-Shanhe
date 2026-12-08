@@ -47,6 +47,7 @@
 | 教师发非 anniversary 场景 | 忽略 | 本轮新增，PASS |
 | 教师重发当前章 / 重置到 A01 | 清掉旧作答，章节不漂移 | 本轮修复，PASS |
 | 揭示答案后判断卡变高 | 固定 180px 卡高，隐藏选项，页脚不动 | `anniv_layout_1600c.log`：`footer_bottom=866`、`footer_offscreen=false` |
+| 1366×768 窗口 | viewport 仍 1600×900（`canvas_items` 拉伸），左右栏与页脚数值不溢出 | `anniv_final_layout_1366.log`：`window=1366x768 viewport=1600x900`、`footer_offscreen=false` |
 | 窗口缩放 / CanvasLayer 面板 | 改用锚点撑满，消除 `non-equal opposite anchors` 警告 | `anniv_project_boot_2.log` 无该警告 |
 | 教师端断线 | `_on_teacher_connection(false)` 回本地模式，键盘 1–8 可用 | 代码路径 + 教师测试 |
 | 学习记录写失败 | `FileAccess.open` 为空时 toast“导出失败”，不静默 | 代码路径 |
@@ -116,6 +117,7 @@
 
 - `docs/anniv_final_autotest_c9.log`：最终包 8 章、判断点、教师重置、首尾边界 PASS
 - `docs/anniv_final_layout_c9.log`：最终包 1600×900 初始/揭示后布局
+- `docs/anniv_final_layout_1366.log`：1366×768 窗口数值布局
 - `docs/anniv_historyguard_2.log`：27 checks / 0 failures
 - `docs/anniv_final_teacher_c9.log`：最终包 A05 发布 → A01 重置
 - `docs/anniv_final_recordtest_c9.log`：最终包学习记录导出
