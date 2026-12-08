@@ -11,11 +11,11 @@
 
 | 路径 | 数据 | 证据 |
 |---|---|---|
-| 切片冷启动（窗口） | 255 / 287 / 303 / 317 / 345 / 366 / 370 / 377 / 380 / 429 ms | `docs/anniv_final_window_c9.log`、`anniv_final_layout_c9.log`、`anniv_window_1.log`、`anniv_window_2.log`、`anniv_layout_1600c.log`、`anniv_export_run_2.log` |
-| 切片冷启动（headless 自检） | 64–105 ms（最终导出包 71–86 ms） | `anniv_final_autotest_c9.log`、`anniv_final_autotest_1fbc.log`、`anniv_final_recordtest_1fbc.log` |
+| 切片冷启动（窗口） | 264 / 511 ms（最终包 `f6bff1c`，1366×768 / 1600×900 布局启动） | `docs/evidence/ANNIV/anniv_pkg_layout_1366_final2.log`、`anniv_pkg_layout_1600_final2.log` |
+| 切片冷启动（headless 自检） | 120 ms（最终包 `f6bff1c` recordtest，含 HistoryData/字体/UI 初始化） | `docs/evidence/ANNIV/anniv_pkg_record_final2.log` |
 | 主课程旧路径对比 | 背景模式跳过 `[MAP] field rebuilt 220–233 ms`，跳过档案卡/展板/面板/控制器装配 | `anniv_project_boot_2.log` 与 `anniv_layout_1600c.log` 对照 |
 | 章节切换 | 纯 UI 重建 + 2.5D 自绘，无地形重建；自检 20 次快速翻章无越界 | `--anniv-autotest` |
-| 静态地图空闲占用 | `SliceMap` 路线动画 0.9s 后停止逐帧 `queue_redraw()`；headless 对照旧包 4.047s → 最终包 0.383s / 5s（约 10.6×）；窗口态 A02 1.56s → 1.35s / 5s，3D 房间渲染主导 | `docs/evidence/ANNIV/anniv_idle_cpu.log`、`docs/anniv_pkg_idle_1f3.txt`、`docs/anniv_bench_old_a02.log`、`docs/anniv_bench_new_a02.log` |
+| 静态地图空闲占用 | `SliceMap` 路线动画 0.9s 后停止逐帧 `queue_redraw()`；headless 对照旧包 4.047s → 最终包 0.383s / 5s（约 10.6×）；窗口态 A02 1.56s → 1.35s / 5s，3D 房间渲染主导 | `docs/evidence/ANNIV/anniv_idle_cpu.log`、`docs/evidence/ANNIV/anniv_pkg_idle_1f3.txt`、`docs/evidence/ANNIV/anniv_bench_old_a02.log`、`docs/evidence/ANNIV/anniv_bench_new_a02.log` |
 
 ### 100× 压力判断
 
