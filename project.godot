@@ -11,6 +11,7 @@ config/name="折叠的山河·第一关：一封电报与一条河"
 config/description="历史档案与空间推演相结合的 VR 交互教学作品（高校思政课教学模块）。历史内容以《第一关_四渡赤水_历史内容基线 v0.1》为唯一准入基线；教学流程数据见 data/history/teaching_flow.json。"
 config/version="20.0.0"
 run/main_scene="res://scenes/experience/research_room.tscn"
+run/main_scene.anniversary="res://scenes/experience/anniversary_slice.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 run/main_scene.shanhe_xr="res://scenes/xr/research_room_xr.tscn"
 run/max_fps=60

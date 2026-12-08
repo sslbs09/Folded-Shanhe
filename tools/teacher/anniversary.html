@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>折叠山河 · 90 周年实机切片 · 教师端</title>
+<style>
+  :root { --ink:#ece5d8; --muted:#9e9484; --gold:#d2aa63; --red:#c45b4d;
+    --card:#121a1f; --line:#2c3b42; --green:#6aa886; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#080d10; color:var(--ink);
+    font-family:"Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif; }
+  header { display:flex; align-items:baseline; justify-content:space-between;
+    padding:22px 28px 14px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-family:"Noto Serif SC","Songti SC",serif; font-size:24px; letter-spacing:.04em; }
+  header a { color:var(--muted); font-size:13px; text-decoration:none; }
+  header a:hover { color:var(--gold); }
+  .wrap { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:24px; padding:22px 28px 40px; }
+  .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .chapter { text-align:left; background:var(--card); border:1px solid var(--line);
+    color:var(--ink); border-radius:10px; padding:14px; cursor:pointer; min-height:104px;
+    transition:border-color .15s, background .15s; }
+  .chapter:hover { border-color:var(--gold); background:#172127; }
+  .chapter.active { border-color:var(--gold); background:#1d2626; box-shadow:0 0 0 1px var(--gold) inset; }
+  .chapter .no { color:var(--gold); font-size:12px; letter-spacing:.12em; }
+  .chapter .t { display:block; margin-top:6px; font-family:"Noto Serif SC","Songti SC",serif;
+    font-size:16px; line-height:1.35; }
+  .chapter .d { display:block; margin-top:6px; color:var(--muted); font-size:11px; }
+  .side { border-left:1px solid var(--line); padding-left:24px; }
+  .side h2 { margin:0 0 12px; font-size:14px; color:var(--gold); font-weight:500; }
+  .now { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .now .k { color:var(--muted); font-size:11px; }
+  .now .v { font-size:20px; margin:4px 0 10px; font-family:"Noto Serif SC","Songti SC",serif; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  button.act { background:var(--card); color:var(--ink); border:1px solid var(--line);
+    border-radius:8px; padding:8px 12px; cursor:pointer; font-size:13px; }
+  button.act:hover { border-color:var(--gold); color:var(--gold); }
+  button.act.primary { border-color:var(--gold); color:var(--gold); }
+  #status { margin-top:14px; min-height:20px; font-size:12px; color:var(--muted); line-height:1.6; }
+  .hint { margin-top:18px; color:var(--muted); font-size:12px; line-height:1.8; }
+  .hint code { color:var(--gold); background:#10181c; padding:2px 5px; border-radius:4px; }
+  @media (max-width:1100px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .wrap { grid-template-columns:1fr; } .side { border-left:0; padding-left:0; border-top:1px solid var(--line); padding-top:18px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>折叠山河 · 90 周年实机切片</h1>
+  <a href="/">← 返回战役地图（N1–N7）</a>
+</header>
+<div class="wrap">
+  <main>
+    <div class="grid" id="grid"></div>
+  </main>
+  <aside class="side">
+    <h2>教师发布</h2>
+    <div class="now">
+      <div class="k">当前章节</div>
+      <div class="v" id="nowTitle">未连接</div>
+      <div class="k" id="nowMeta">Godot 学生端打开后会自动连接本页</div>
+      <div class="row">
+        <button class="act" id="prev">← 上一章</button>
+        <button class="act primary" id="next">下一章 →</button>
+        <button class="act" id="reset">重置 A01</button>
+      </div>
+    </div>
+    <div id="status">本页只发布章节；学生端本地也可用 1–8 翻章。</div>
+    <div class="hint">
+      启动学生端：<br>
+      <code>Godot ... --path . res://scenes/experience/anniversary_slice.tscn -- --anniversary</code><br><br>
+      教师服务：<code>node tools/teacher/server.js</code><br>
+      本页地址：<code>http://127.0.0.1:8765/anniversary</code>
+    </div>
+  </aside>
+</div>
+<script>
+const chapters = [
+  ["A01","绝境","第五次反“围剿”为什么失败","1933秋—1934.10"],
+  ["A02","湘江","8.6 万到 3 万","1934.11.27—12.1"],
+  ["A03","遵义","不是一个人上台，是一套指挥关系重排","1935.1.15—17"],
+  ["A04","土城","打不下去，什么时候撤","1935.1.28—2.9"],
+  ["A05","苟坝","打不打打鼓新场","1935.3.10—12"],
+  ["A06","鲁班场—三渡","攻而不克，为什么还要三渡","1935.3.15—17"],
+  ["A07","四渡—皎平渡","走出包围，不靠一条直线","1935.3.21—5.9"],
+  ["A08","收束","一代人有一代人的长征","1936—2026"]
+];
+let current = -1, busy = false;
+const grid = document.getElementById("grid");
+chapters.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.className = "chapter";
+  b.dataset.idx = i;
+  b.innerHTML = `<span class="no">${c[0]}</span><span class="t">${c[1]}</span>
+    <span class="d">${c[2]}<br>${c[3]}</span>`;
+  b.onclick = () => go(i);
+  grid.appendChild(b);
+});
+function paint() {
+  document.querySelectorAll(".chapter").forEach((b, i) => {
+    b.classList.toggle("active", i === current);
+  });
+  const t = document.getElementById("nowTitle");
+  const m = document.getElementById("nowMeta");
+  if (current < 0) { t.textContent = "未连接 / 未发布"; m.textContent = "学生端打开后会自动连接本页"; }
+  else {
+    t.textContent = `${chapters[current][0]} · ${chapters[current][1]}`;
+    m.textContent = `${chapters[current][2]} · ${chapters[current][3]}`;
+  }
+  document.getElementById("prev").disabled = current <= 0;
+  document.getElementById("next").disabled = current >= chapters.length - 1 || current < 0;
+}
+async function post(patch) {
+  if (busy) return;
+  busy = true;
+  const status = document.getElementById("status");
+  status.textContent = "发布中…";
+  try {
+    const r = await fetch("/api/state", { method:"POST", headers:{"content-type":"application/json"},
+      body: JSON.stringify(patch) });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "发布失败");
+    status.textContent = `已发布 ${d.state.chapter_id} · revision ${d.state.revision}`;
+  } catch (e) {
+    status.textContent = "发布失败：" + e.message;
+  } finally {
+    busy = false;
+  }
+}
+function go(i) {
+  if (i < 0 || i >= chapters.length) return;
+  current = i;
+  paint();
+  post({ chapter_id: chapters[i][0], scene_mode:"anniversary", time_sort:0,
+    map_scope:"global", map_mode:"paper_2d", layers:["terrain"], focus_location:"gouba" });
+}
+document.getElementById("prev").onclick = () => go(current - 1);
+document.getElementById("next").onclick = () => go(current + 1);
+document.getElementById("reset").onclick = () => go(0);
+document.addEventListener("keydown", (e) => {
+  if (e.key >= "1" && e.key <= "8") go(Number(e.key) - 1);
+  if (e.key === "ArrowRight") go(current + 1);
+  if (e.key === "ArrowLeft") go(current - 1);
+});
+async function sync() {
+  try {
+    const r = await fetch("/api/state");
+    const s = await r.json();
+    if (s.scene_mode === "anniversary") {
+      const i = chapters.findIndex(c => c[0] === s.chapter_id);
+      if (i >= 0) current = i;
+    }
+  } catch (e) { /* 服务未启动时保持未连接 */ }
+  paint();
+}
+sync();
+</script>
+</body>
+</html>

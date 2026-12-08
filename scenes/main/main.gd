@@ -49,9 +49,17 @@ var _hovercheck := false
 var _shot_dir := ""
 var _autoquit := 0.0
 var _maponly := ""
+var _anniversary_background := false
 
 func _ready() -> void:
 	_parse_args()
+	if _anniversary_background:
+		# 90 周年切片把研究室当作 3D 背景：不让主场景的自动测试/截图/自退出逻辑接管。
+		_autotest = false
+		_hovercheck = false
+		_screenshots = false
+		_autoquit = 0.0
+		course_mode = true
 	_detect_mode()
 	_build_everything()
 
@@ -59,6 +67,8 @@ func _parse_args() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--autotest":
 			_autotest = true
+		elif a == "--anniversary":
+			_anniversary_background = true
 		elif a == "--hovercheck":
 			_hovercheck = true
 		elif a == "--screenshots":
@@ -100,6 +110,20 @@ func _build_everything() -> void:
 	room.build()
 	room.evidence_requested.connect(_open_evidence)
 	room.review_requested.connect(_open_review)
+
+	if _anniversary_background:
+		# 90 周年切片只需要研究室的“空间感”：房间 + 一台固定相机。
+		# 不构建地形、档案卡、展板、面板和控制器，避免把主课程的 UI/状态带进切片。
+		var cam := Camera3D.new()
+		cam.name = "AnniversaryBackgroundCamera"
+		add_child(cam)
+		cam.global_position = room.desk_anchor.global_position + Vector3(0.0, 1.35, 2.35)
+		cam.look_at(room.desk_anchor.global_position + Vector3(0.0, 0.05, 0.0), Vector3.UP)
+		cam.fov = 52.0
+		cam.current = true
+		_boot_done = true
+		print("[BOOT] 90 周年切片：房间背景就绪（跳过主课程装配）")
+		return
 
 	# 2. V17：统一历史地理数据（桌 A 战役地图 + 桌 B 真实 DEM 地形）
 	print("[BOOT] 2/6 载入统一地理数据…")

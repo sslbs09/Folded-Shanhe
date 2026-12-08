@@ -1,5 +1,5 @@
 {
-  "checks": 19,
+  "checks": 27,
   "details": [
     {
       "file": "data/prototype/gouba_meeting.json",
@@ -95,10 +95,50 @@
       "file": "data/prototype/gouba_meeting.json",
       "id": "F-010.meeting",
       "ok": true
+    },
+    {
+      "file": "data/history/anniversary_slice.json",
+      "id": "F-011.anniversary",
+      "ok": true
+    },
+    {
+      "file": "data/history/anniversary_slice.json",
+      "id": "F-012.anniversary",
+      "ok": true
+    },
+    {
+      "file": "data/history/anniversary_slice.json",
+      "id": "F-013.anniversary",
+      "ok": true
+    },
+    {
+      "file": "data/history/anniversary_slice.json",
+      "id": "F-014.anniversary",
+      "ok": true
+    },
+    {
+      "file": "data/history/anniversary_slice.json",
+      "id": "F-015.anniversary",
+      "ok": true
+    },
+    {
+      "file": "data/history/anniversary_slice.json",
+      "id": "F-016.anniversary",
+      "ok": true
+    },
+    {
+      "file": "data/history/anniversary_slice.json",
+      "id": "F-017.anniversary",
+      "ok": true
+    },
+    {
+      "file": "data/history/anniversary_slice.json",
+      "id": "F-018.anniversary",
+      "ok": true
     }
   ],
   "failure_count": 0,
   "failures": [],
-  "generated": "2026-12-08 00:18:57",
+  "generated": "2026-12-09 01:16:21",
   "result": "PASS"
 }

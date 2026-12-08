@@ -46,6 +46,7 @@ const P_RELIEF = path.join(ROOT, "data", "terrain_real", "hillshade", "manifest.
 const P_GLOBAL_IMG = path.join(ROOT, "data", "terrain_real", "hillshade", "global_relief.jpg");
 const P_ZG_IMG = path.join(ROOT, "data", "terrain_real", "hillshade", "zg_relief.jpg");
 const P_INDEX = path.join(__dirname, "index.html");
+const P_ANNIV = path.join(__dirname, "anniversary.html");
 
 // 数据文件路径全部是编译期常量；不接受请求参数拼路径。
 const locRoot = JSON.parse(fs.readFileSync(P_LOC, "utf8"));
@@ -187,6 +188,15 @@ function studentRevealed(chapter) {
 }
 function teachingState(patch) {
   const next = { ...state, ...patch };
+  // 90 周年切片是独立 8 章线，不复用 N1–N7 的章节/地点/图层门禁。
+  if (next.scene_mode === "anniversary") {
+    if (!/^A0[1-8]$/.test(String(next.chapter_id || ""))) throw new Error("unknown anniversary chapter");
+    return { ...next,
+      learning_mode: "course", campaign_review: false, course_completed: false,
+      stage_revealed: false, historical_cutoff: "", time_key: "", time_sort: 0,
+      map_scope: "global", map_mode: "paper_2d", layers: ["terrain"],
+      focus_location: next.focus_location || "gouba" };
+  }
   const chapter = nodes.find(n => n.id === next.chapter_id);
   if (!chapter) throw new Error("unknown chapter");
   if (!locations.some(l => l.location_id === next.focus_location)) throw new Error("unknown location");
@@ -296,6 +306,12 @@ const server = http.createServer((req, res) => {
   }
   if (u.pathname === "/" || u.pathname === "/index.html") {
     const html = fs.readFileSync(P_INDEX);
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    res.end(html);
+    return;
+  }
+  if (u.pathname === "/anniversary" || u.pathname === "/anniversary.html") {
+    const html = fs.readFileSync(P_ANNIV);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
     res.end(html);
     return;

@@ -190,8 +190,8 @@ static func fit_wrap(node: Control, w: float) -> void:
 			fit_wrap(c, cw)
 
 ## CanvasLayer 直接子 Control 的锚定兜底：
-## 部分场合（CanvasLayer 下）FULL_RECT 预设不产生实际尺寸，显式撑满视口。
+## 部分场合（CanvasLayer 下）FULL_RECT 预设不产生实际尺寸，这里统一用锚点撑满视口。
 static func fill_canvaslayer_rect(c: Control) -> void:
-	if c.size != c.get_viewport_rect().size:
-		c.size = c.get_viewport_rect().size
-		c.position = Vector2.ZERO
+	# 用锚点撑满，避免直接写 size 触发
+	# “non-equal opposite anchors … size overridden after _ready()” 警告。
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -92,6 +92,78 @@
       "confidence": "黄道炫文引档案统计；中国军网另记战前守军8个团，口径不同",
       "variants": ["中国军网2019-07-14记战前鲁班场守军8个团；12个团为应战总数口径"],
       "used_in": ["gouba_meeting.json E-GX20"]
+    },
+    {
+      "id": "F-011",
+      "topic": "第五次反“围剿”的兵力与失败原因",
+      "statement": "1933年秋，国民党调集约100万军队，以其中约50万进攻中央苏区；博古、李德主张“御敌于国门之外”，受挫后转为消极防御、分兵把口和“短促突击”；1933年11月福建事变未获配合，1934年4月广昌失守。",
+      "source_ids": ["S23", "S24"],
+      "confidence": "中央党史和文献研究院文章与共产党员网党史文本一致；此处讲军事路线与指挥问题，不把复杂历史压成单一原因",
+      "variants": ["不同著作对“短促突击”评价有差异；本切片只把它作为当时的战术主张，不作全面军事学评价"],
+      "used_in": ["anniversary_slice.json A01"]
+    },
+    {
+      "id": "F-012",
+      "topic": "中央红军撤离中央苏区",
+      "statement": "1934年10月，中央红军8.6万多人从于都出发，开始战略转移。",
+      "source_ids": ["S24"],
+      "confidence": "共产党员网党史文本；与S25的湘江出发人数口径一致",
+      "variants": ["有著作按“8.6万余人”表述，数值相同"],
+      "used_in": ["anniversary_slice.json A01"]
+    },
+    {
+      "id": "F-013",
+      "topic": "湘江战役时间、代价与掩护部队",
+      "statement": "1934年11月27日红军先头部队渡过湘江；12月1日敌军全线进攻，红军苦战五昼夜，中央领导机关和红军大部渡过湘江；中央红军由出发时8.6万余人锐减至3万余人；红五军团第三十四师、红三军团第十八团担任掩护，大部牺牲。",
+      "source_ids": ["S25", "S24"],
+      "confidence": "《中国共产党历史（第一卷）上册》与共产党员网党史文本一致",
+      "variants": ["个别通俗叙述把“8.6万”写成“8万”，本切片采用8.6万余人的党史正本口径"],
+      "used_in": ["anniversary_slice.json A02"]
+    },
+    {
+      "id": "F-014",
+      "topic": "遵义会议的组织变化",
+      "statement": "1935年1月15日至17日遵义会议召开；毛泽东被选为政治局常委，取消长征前成立的旧三人团，朱德、周恩来负责军事指挥，周恩来是最后决心者；2月5日张闻天代替博古负总责；3月12日成立毛泽东、周恩来、王稼祥的新三人团。",
+      "source_ids": ["S13", "S12"],
+      "confidence": "中央党史和文献研究院文章与人民网、新华网苟坝报道一致",
+      "variants": ["“毛泽东上台”是通俗简化说法，本切片用“指挥关系重排”解释"],
+      "used_in": ["anniversary_slice.json A03"]
+    },
+    {
+      "id": "F-015",
+      "topic": "土城战斗、一渡与扎西整编",
+      "statement": "1935年1月28日土城青杠坡战斗，红军原判断敌军4个团6000人，实际为9个团1万多人；1月29日从元厚、土城西渡赤水；2月7日决定转兵扎西；2月5日至9日扎西会议，部队缩编为16个团。",
+      "source_ids": ["S13", "S25"],
+      "confidence": "中央党史和文献研究院文章与《中国共产党历史（第一卷）上册》一致；兵力口径采用9个团1万余人，与项目旧卡“8个团”异说并列保留",
+      "variants": ["项目旧卡F-006记“实际有8个团”，另有权威报道记6个团1万余人；本切片采用9个团1万余人，教师可对照说明口径差异"],
+      "used_in": ["anniversary_slice.json A04"]
+    },
+    {
+      "id": "F-016",
+      "topic": "苟坝会议不进攻打鼓新场",
+      "statement": "1935年3月10日苟坝会议讨论进攻打鼓新场，多数主张打；毛泽东反对，理由是一旦粘住就难以脱身；3月11日发出《关于我军不进攻新场的指令》；3月12日成立毛泽东、周恩来、王稼祥的新三人团。",
+      "source_ids": ["S12"],
+      "confidence": "人民网、新华网苟坝报道与中央党史和文献研究院文章一致",
+      "variants": ["会议具体发言顺序有不同回忆版本；本切片只保留“打不打”和“能否走掉”的核心判断"],
+      "used_in": ["anniversary_slice.json A05"]
+    },
+    {
+      "id": "F-017",
+      "topic": "鲁班场战斗与三渡赤水",
+      "statement": "1935年3月15日红军主力进攻鲁班场周浑元纵队，攻击未克，敌十三师4个团从三元洞增援，红军当晚撤出战斗，自身伤亡489人；3月16日进占茅台，3月16日至17日从茅台及附近第三次渡赤水，且白天大张旗鼓渡河。",
+      "source_ids": ["S19", "S20", "S13"],
+      "confidence": "黄道炫文、国防部／中国军网与中央党史和文献研究院文章一致；489人为3月17日报告口径",
+      "variants": ["三渡具体渡口与时间在不同著作中有细微差异；本切片用“茅台及附近”这一稳妥表述"],
+      "used_in": ["anniversary_slice.json A06"]
+    },
+    {
+      "id": "F-018",
+      "topic": "四渡赤水与皎平渡",
+      "statement": "1935年3月20日中革军委下达四渡赤水行动部署，3月21日至22日中央红军从二郎滩、太平渡等地第四次渡赤水；3月31日南渡乌江；随后佯攻贵阳、逼近昆明；5月3日至9日主力在皎平渡渡过金沙江。皎平渡常见口径为7条船、37名船工、9天9夜，另有6条船、36名船工、7天的说法。",
+      "source_ids": ["S14", "S03", "S13"],
+      "confidence": "四渡赤水纪念馆、中央党史和文献研究院与项目既有S14来源；船工/船只/天数存在两种权威口径，并列保留",
+      "variants": ["6条船、36名船工、7天；7条船、37名船工、9天9夜。两者不强行合并"],
+      "used_in": ["anniversary_slice.json A07"]
     }
   ],
   "checks": [
@@ -193,6 +265,46 @@
       "id": "F-010.meeting",
       "file": "data/prototype/gouba_meeting.json",
       "contains": ["红军投入14个团", "国民党军应战12个团"]
+    },
+    {
+      "id": "F-011.anniversary",
+      "file": "data/history/anniversary_slice.json",
+      "contains": ["约100万军队", "约50万", "御敌于国门之外"]
+    },
+    {
+      "id": "F-012.anniversary",
+      "file": "data/history/anniversary_slice.json",
+      "contains": ["8.6万多人从于都出发"]
+    },
+    {
+      "id": "F-013.anniversary",
+      "file": "data/history/anniversary_slice.json",
+      "contains": ["8.6万余人锐减到3万余人", "红五军团第三十四师"]
+    },
+    {
+      "id": "F-014.anniversary",
+      "file": "data/history/anniversary_slice.json",
+      "contains": ["毛泽东被选为政治局常委", "取消长征前成立的旧三人团"]
+    },
+    {
+      "id": "F-015.anniversary",
+      "file": "data/history/anniversary_slice.json",
+      "contains": ["4个团6000人", "9个团1万多人", "缩编为16个团"]
+    },
+    {
+      "id": "F-016.anniversary",
+      "file": "data/history/anniversary_slice.json",
+      "contains": ["3月11日发出《关于我军不进攻新场的指令》"]
+    },
+    {
+      "id": "F-017.anniversary",
+      "file": "data/history/anniversary_slice.json",
+      "contains": ["伤亡489人", "白天大张旗鼓"]
+    },
+    {
+      "id": "F-018.anniversary",
+      "file": "data/history/anniversary_slice.json",
+      "contains": ["7条船、37名船工、9天9夜", "6条船、36名船工、7天"]
     }
   ],
   "scan_files": [
@@ -202,8 +314,10 @@
     "data/experience/timeline_nodes.json",
     "data/history/documents.json",
     "data/history/sources.json",
+    "data/history/anniversary_slice.json",
     "scripts/event/gouba_meeting.gd",
-    "scripts/experience/experience_hub.gd"
+    "scripts/experience/experience_hub.gd",
+    "scripts/experience/anniversary_slice.gd"
   ],
   "global_forbidden": [
     {"phrase": "伤亡约1500人", "reason": "未溯源的旧说"},

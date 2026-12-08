@@ -135,7 +135,7 @@ func _valid_state(sd: Dictionary) -> bool:
 				return false
 	if sd.has("map_mode") and str(sd["map_mode"]) not in ["paper_2d", "terrain_3d"]:
 		return false
-	if sd.has("scene_mode") and str(sd["scene_mode"]) not in ["research_room", "meeting"]:
+	if sd.has("scene_mode") and str(sd["scene_mode"]) not in ["research_room", "meeting", "anniversary"]:
 		return false
 	if sd.has("map_scope") and str(sd["map_scope"]) not in ["global", "event"]:
 		return false
