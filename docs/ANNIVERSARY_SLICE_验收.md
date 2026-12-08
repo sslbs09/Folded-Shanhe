@@ -11,8 +11,8 @@
 
 | 路径 | 数据 | 证据 |
 |---|---|---|
-| 切片冷启动（窗口） | 287 / 303 / 317 / 345 / 370 / 380 ms | `docs/anniv_window_1.log`、`anniv_window_2.log`、`anniv_layout_1600c.log`、`anniv_export_run_2.log` |
-| 切片冷启动（headless 自检） | 54–100 ms（导出包 71–80 ms） | `anniv_autotest_3.log`、`anniv_export_run_1.log`、`anniv_teacher_test_3.log` |
+| 切片冷启动（窗口） | 255 / 287 / 303 / 317 / 345 / 366 / 370 / 377 / 380 / 429 ms | `docs/anniv_final_window_c9.log`、`anniv_final_layout_c9.log`、`anniv_window_1.log`、`anniv_window_2.log`、`anniv_layout_1600c.log`、`anniv_export_run_2.log` |
+| 切片冷启动（headless 自检） | 64–104 ms（导出包 74–80 ms） | `anniv_final_autotest_c9.log`、`anniv_final_recordtest_c9.log`、`anniv_final_teacher_c9.log` |
 | 主课程旧路径对比 | 背景模式跳过 `[MAP] field rebuilt 220–233 ms`，跳过档案卡/展板/面板/控制器装配 | `anniv_project_boot_2.log` 与 `anniv_layout_1600c.log` 对照 |
 | 章节切换 | 纯 UI 重建 + 2.5D 自绘，无地形重建；自检 20 次快速翻章无越界 | `--anniv-autotest` |
 
@@ -50,6 +50,7 @@
 | 窗口缩放 / CanvasLayer 面板 | 改用锚点撑满，消除 `non-equal opposite anchors` 警告 | `anniv_project_boot_2.log` 无该警告 |
 | 教师端断线 | `_on_teacher_connection(false)` 回本地模式，键盘 1–8 可用 | 代码路径 + 教师测试 |
 | 学习记录写失败 | `FileAccess.open` 为空时 toast“导出失败”，不静默 | 代码路径 |
+| 学习记录导出链路 | `--anniv-recordtest` 写 session/章节/事件并落盘 | 导出 JSON 1242 bytes，`exported=true`、`exists=true` |
 | 坏 JSON / 数据缺失 | `_data_ok` 门控，致命信息上屏；不进入空章节 | 代码路径 |
 | 100× 内容量 | 未做；见第 1 节 | 已知边界 |
 
@@ -81,7 +82,8 @@
 ### 已做到
 
 - 运行日志干净：导出包窗口启动无脚本错误；主工程启动的 6 条 `non-equal opposite anchors` 警告已修。
-- 自检可复跑：`--anniv-autotest`、`--anniv-layoutcheck`、`history_guard`、教师端 HTTP/WS 测试。
+- 自检可复跑：`--anniv-autotest`、`--anniv-layoutcheck`、`--anniv-recordtest`、`history_guard`、教师端 HTTP/WS 测试。
+- 学习记录链路已实测：`--anniv-recordtest` 写出 `anniversary_result_*.json`，含 session、章节浏览、事件与 summary。
 - 发布包可复现：`export_presets.cfg` preset.2，`custom_features="anniversary"`，`export_path` 固定；导出后实测主场景为 `anniversary_slice.tscn`。
 - 发布包边界：`RELEASE_INFO.json`、`README.md`、`Notices/README.md` 已写入 `builds/AnniversarySlice/`。
 - 文档：计划、缺口表、讲授节奏、验收记录、可复跑命令齐全。
@@ -112,11 +114,11 @@
 
 ## 证据索引
 
-- `docs/anniv_autotest_3.log`：8 章、判断点、教师重置、首尾边界 PASS
-- `docs/anniv_layout_1600c.log`：1600×900 初始/揭示后布局
+- `docs/anniv_final_autotest_c9.log`：最终包 8 章、判断点、教师重置、首尾边界 PASS
+- `docs/anniv_final_layout_c9.log`：最终包 1600×900 初始/揭示后布局
 - `docs/anniv_historyguard_2.log`：27 checks / 0 failures
-- `docs/anniv_teacher_test_3.log`：A05 发布 → A01 重置
-- `docs/anniv_export_run_1.log`：导出包 headless 启动，主场景 anniversary
-- `docs/anniv_export_run_2.log`：导出包窗口启动，背景模式 380ms
+- `docs/anniv_final_teacher_c9.log`：最终包 A05 发布 → A01 重置
+- `docs/anniv_final_recordtest_c9.log`：最终包学习记录导出
+- `docs/anniv_final_window_c9.log`：最终包窗口启动，背景模式 366ms
+- `docs/anniv_export_final2.log`：最终导出 102 步打包日志
 - `docs/anniv_project_boot_2.log`：主工程启动无 UI 锚点警告
-- `docs/anniv_export_1.log`：导出 102 步打包日志
