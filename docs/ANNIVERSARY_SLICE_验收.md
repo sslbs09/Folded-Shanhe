@@ -15,7 +15,7 @@
 | 切片冷启动（headless 自检） | 64–105 ms（最终导出包 71–86 ms） | `anniv_final_autotest_c9.log`、`anniv_final_autotest_1fbc.log`、`anniv_final_recordtest_1fbc.log` |
 | 主课程旧路径对比 | 背景模式跳过 `[MAP] field rebuilt 220–233 ms`，跳过档案卡/展板/面板/控制器装配 | `anniv_project_boot_2.log` 与 `anniv_layout_1600c.log` 对照 |
 | 章节切换 | 纯 UI 重建 + 2.5D 自绘，无地形重建；自检 20 次快速翻章无越界 | `--anniv-autotest` |
-| 静态地图空闲占用 | `SliceMap` 路线动画 0.9s 后停止逐帧 `queue_redraw()`；headless 静态页 5 秒 CPU：旧包 4.047s → 新源 0.000s | 本轮修复；`docs/anniv_idle_cpu.log` |
+| 静态地图空闲占用 | `SliceMap` 路线动画 0.9s 后停止逐帧 `queue_redraw()`；headless 静态页 5 秒 CPU：旧包 4.047s → 新源 0.000s | 本轮修复；`docs/evidence/ANNIV/anniv_idle_cpu.log` |
 
 ### 100× 压力判断
 
@@ -121,12 +121,12 @@
 
 ## 证据索引
 
-- `docs/anniv_autotest_final.log`：新源自检 8 章、3 主判断 + 4 检查、首尾边界 PASS
-- `docs/anniv_layout_all_1600_final.log`：8 章 1600×900 逐章布局
-- `docs/anniv_layout_all_1366_final.log`：8 章 1366×768 窗口数值布局
-- `docs/anniv_invalid_data_guard.log`：数据缺失时 recordtest/layoutcheck 均 quit 1，不空跑 PASS
-- `docs/anniv_idle_cpu.log`：静态页 5 秒 CPU，旧包 4.047s → 新源 0.000s
-- `docs/anniv_teacher_student_final3.log`：单实例教师端 A05 发布 → A01 重置
+- `docs/evidence/ANNIV/anniv_autotest_final.log`：新源自检 8 章、3 主判断 + 4 检查、首尾边界 PASS
+- `docs/evidence/ANNIV/anniv_layout_all_1600_final.log`：8 章 1600×900 逐章布局
+- `docs/evidence/ANNIV/anniv_layout_all_1366_final.log`：8 章 1366×768 窗口数值布局
+- `docs/evidence/ANNIV/anniv_invalid_data_guard.log`：数据缺失时 recordtest/layoutcheck 均 quit 1，不空跑 PASS
+- `docs/evidence/ANNIV/anniv_idle_cpu.log`：静态页 5 秒 CPU，旧包 4.047s → 新源 0.000s
+- `docs/evidence/ANNIV/anniv_teacher_student_final3.log`：单实例教师端 A05 发布 → A01 重置
 - `docs/anniv_final_autotest_1fbc.log`：上一版最终包 8 章、3 主判断 + 4 检查、首尾边界 PASS
 - `docs/anniv_layout_all_1600.log`：8 章 1600×900 逐章布局（上一版）
 - `docs/anniv_layout_all_1366.log`：8 章 1366×768 窗口数值布局（上一版）
@@ -136,3 +136,4 @@
 - `docs/anniv_final_window_1fbc.log`：上一版最终包窗口启动，A08 章节
 - `docs/anniv_export_final4.log`：上一版最终导出 102 步打包日志
 - `docs/anniv_project_boot_2.log`：主工程启动无 UI 锚点警告
+

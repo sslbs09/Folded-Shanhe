@@ -1,0 +1,5 @@
+[teacher] 教师控制台： http://127.0.0.1:8799/?token=4P3rr32eDZWkrpyX
+[teacher] 本次配对码（随机生成，仅本次运行有效）： 4P3rr32eDZWkrpyX
+[teacher] 仅本机访问（加 --lan 开启局域网）
+[teacher] 本机 Godot 学生端：ws://127.0.0.1:8799/ws（回环免配对）
+[teacher] ws client connected 1
