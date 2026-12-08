@@ -97,10 +97,10 @@
 - 运行日志干净：最终包 headless 自检、A08 窗口启动、布局/记录/教师联调均无脚本错误。
 - 自检可复跑：`--anniv-autotest`、`--anniv-layoutcheck`、`--anniv-recordtest`、`history_guard`、教师端 HTTP/WS 测试。
 - 学习记录链路已实测：最终包 `--anniv-recordtest` 写出 `anniversary_result_*.json`，含 session、章节浏览、事件与 summary；重开前会保存上一轮。
-- 发布包可复现：`export_presets.cfg` preset.2，`custom_features="anniversary"`，`export_path` 固定；最终包从 `1f3ee63` 导出，`AnniversarySlice.exe` 255,664,856 bytes，2026-12-09 02:10:17。
+- 发布包可复现：`export_presets.cfg` preset.2，`custom_features="anniversary"`，`export_path` 固定；最终包从 `f6bff1c` 导出，`AnniversarySlice.exe` 255,664,920 bytes，2026-12-09 02:13:39。
 - 发布包边界：`RELEASE_INFO.json`、`README.md`、`Notices/README.md` 已写入 `builds/AnniversarySlice/`。
 - 文档：计划、缺口表、讲授节奏、验收记录、可复跑命令齐全。
-- 数据准入：27 项 `history_guard` 全过；每条新事实有 `F-0xx.anniversary` 检查。
+- 数据准入：27 项 `history_guard` 全过；每条新事实有 `F-0xx.anniversary` 检查；`canonical_facts.json` 的 `facts` 若被写成非数组，索引读取直接返回空并让准入报错，不再迭代 `null` 崩溃。
 
 ### 仍未做到（诚实列出）
 
@@ -127,16 +127,21 @@
 
 ## 证据索引
 
-- `docs/evidence/ANNIV/anniv_pkg_autotest_final.log`：最终包 `1f3ee63` 自检 8 章、3 主判断 + 4 检查、首尾边界 PASS
-- `docs/evidence/ANNIV/anniv_pkg_layout_1600_1f3.log`：最终包 8 章 1600×900 逐章布局
-- `docs/evidence/ANNIV/anniv_pkg_layout_1366_1f3.log`：最终包 8 章 1366×768 窗口数值布局
+- `docs/evidence/ANNIV/anniv_pkg_autotest_final2.log`：最终包 `f6bff1c` 自检 8 章、3 主判断 + 4 检查、首尾边界 PASS
+- `docs/evidence/ANNIV/anniv_pkg_layout_1600_final2.log`：最终包 8 章 1600×900 逐章布局
+- `docs/evidence/ANNIV/anniv_pkg_layout_1366_final2.log`：最终包 8 章 1366×768 窗口数值布局
+- `docs/evidence/ANNIV/anniv_pkg_record_final2.log`：最终包学习记录导出
+- `docs/evidence/ANNIV/anniv_pkg_teacher_student_final2.log`：最终包 A05 发布 → A01 重置
+- `docs/evidence/ANNIV/anniv_pkg_late_student_final2.log`：最终包教师先发布 A05、学生后打开补追
+- `docs/evidence/ANNIV/anniv_pkg_window_final2.log`：最终包 A08 窗口启动，无脚本错误
+- `docs/evidence/ANNIV/anniv_pkg_autotest_final.log`：上一构建 `1f3ee63` 自检（历史）
 - `docs/evidence/ANNIV/anniv_missing_autotest.log` / `anniv_missing_record.log` / `anniv_missing_layout.log`：缺数据三条命令均退出 1
 - `docs/evidence/ANNIV/anniv_malformed_guard_hardened.log`：坏类型数据退出 1、无越界崩溃
 - `docs/evidence/ANNIV/anniv_pkg_idle_1f3.txt`：最终包 headless A02 静态 CPU 0.766s/10s（0.383s/5s）
 - `docs/evidence/ANNIV/anniv_bench_old_a02.log` / `anniv_bench_new_a02.log`：窗口态 A02 旧/新 CPU 对照
-- `docs/evidence/ANNIV/anniv_pkg_teacher_student2_1f3.log`：最终包 A05 发布 → A01 重置
-- `docs/evidence/ANNIV/anniv_pkg_late_student_1f3.log`：教师先发布 A05、学生后打开补追
-- `docs/evidence/ANNIV/anniv_pkg_window_final.log`：最终包 A08 窗口启动，无脚本错误
+- `docs/evidence/ANNIV/anniv_pkg_teacher_student2_1f3.log`：上一构建 A05 发布 → A01 重置（历史）
+- `docs/evidence/ANNIV/anniv_pkg_late_student_1f3.log`：上一构建晚加入补追（历史）
+- `docs/evidence/ANNIV/anniv_pkg_window_final.log`：上一构建 A08 窗口（历史）
 - `docs/evidence/ANNIV/anniv_autotest_final.log`：上一版新源自检（历史）
 - `docs/evidence/ANNIV/anniv_layout_all_1600_final.log`：上一版 8 章 1600×900 逐章布局
 - `docs/evidence/ANNIV/anniv_layout_all_1366_final.log`：上一版 8 章 1366×768 窗口数值布局
@@ -144,6 +149,6 @@
 - `docs/evidence/ANNIV/anniv_idle_cpu.log`：上一版静态页 CPU
 - `docs/evidence/ANNIV/anniv_teacher_student_final3.log`：上一版单实例教师端 A05 发布 → A01 重置
 - `docs/anniv_historyguard_3.log`：27 checks / 0 failures
-- `docs/anniv_export_final8.log`：最终包导出 102 步打包日志，退出 0
+- `docs/anniv_export_final9.log`：最终包 `f6bff1c` 导出 102 步打包日志，退出 0
 - `docs/anniv_project_boot_2.log`：主工程启动无 UI 锚点警告
 
