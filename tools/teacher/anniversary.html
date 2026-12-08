@@ -85,6 +85,11 @@ const chapters = [
   ["A08","收束","一代人有一代人的长征","1936—2026"]
 ];
 let current = -1, busy = false;
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+function api(url) {
+  if (!TOKEN) return url;
+  return url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN);
+}
 const grid = document.getElementById("grid");
 chapters.forEach((c, i) => {
   const b = document.createElement("button");
@@ -115,7 +120,7 @@ async function post(patch) {
   const status = document.getElementById("status");
   status.textContent = "发布中…";
   try {
-    const r = await fetch("/api/state", { method:"POST", headers:{"content-type":"application/json"},
+    const r = await fetch(api("/api/state"), { method:"POST", headers:{"content-type":"application/json"},
       body: JSON.stringify(patch) });
     const d = await r.json();
     if (!d.ok) throw new Error(d.error || "发布失败");
@@ -143,7 +148,7 @@ document.addEventListener("keydown", (e) => {
 });
 async function sync() {
   try {
-    const r = await fetch("/api/state");
+    const r = await fetch(api("/api/state"));
     const s = await r.json();
     if (s.scene_mode === "anniversary") {
       const i = chapters.findIndex(c => c[0] === s.chapter_id);

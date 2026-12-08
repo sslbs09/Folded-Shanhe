@@ -285,6 +285,10 @@ func _ready() -> void:
 		_show_chapter(start)
 		TeachingSession.state_changed.connect(_on_teacher_state)
 		TeachingSession.connection_changed.connect(_on_teacher_connection)
+		# 老师可能先发布、学生后打开：TeachingSession 已缓存最后一帧状态，
+		# 先补应用一次，避免晚加入的学生停在 A01。
+		if not TeachingSession.state.is_empty():
+			_on_teacher_state(TeachingSession.state)
 		_on_teacher_connection(TeachingSession.is_connected_to_teacher())
 		if _recordtest:
 			_log("anniversary_recordtest", {"chapters": _chapters.size()})
@@ -301,6 +305,10 @@ func _ready() -> void:
 			print("[ANNIV] recordtest FAIL：数据准入失败")
 			get_tree().quit(1)
 			return
+	if _autotest and not _data_ok:
+		print("[ANNIV-AUTOTEST] FAIL：数据准入失败")
+		get_tree().quit(1)
+		return
 	if _layoutcheck:
 		if not _data_ok:
 			print("[ANNIV-LAYOUT] FAIL：数据准入失败")
@@ -339,13 +347,46 @@ func _load_data() -> void:
 		push_error("[ANNIV] 数据不是 JSON 对象")
 		return
 	_data = parsed as Dictionary
-	_chapters = _data.get("chapters", [])
-	_map_nodes = _data.get("map_nodes", [])
-	_load_canonical_ids()
 	var errors: Array[String] = []
+	var chapters_v: Variant = _data.get("chapters", [])
+	if chapters_v is Array:
+		_chapters = chapters_v
+	else:
+		_chapters = []
+		errors.append("chapters 必须是数组")
+	var nodes_v: Variant = _data.get("map_nodes", [])
+	if nodes_v is Array:
+		_map_nodes = nodes_v
+	else:
+		_map_nodes = []
+		errors.append("map_nodes 必须是数组")
+	_load_canonical_ids()
 	if _chapters.size() != 8:
 		errors.append("章节数应为 8，实际 %d" % _chapters.size())
 	var seen := {}
+	var node_seen := {}
+	if _map_nodes.size() != 17:
+		errors.append("地图节点应为 17，实际 %d" % _map_nodes.size())
+	for n in _map_nodes:
+		if not (n is Dictionary):
+			errors.append("地图节点不是对象")
+			continue
+		var nd := n as Dictionary
+		var nid := str(nd.get("id", ""))
+		if nid == "":
+			errors.append("地图节点缺 id")
+			continue
+		if node_seen.has(nid):
+			errors.append("地图节点 id 重复：%s" % nid)
+		node_seen[nid] = true
+		if str(nd.get("label", "")).strip_edges() == "":
+			errors.append("地图节点 %s 缺 label" % nid)
+		for axis in ["x", "y"]:
+			var av: Variant = nd.get(axis, null)
+			if typeof(av) != TYPE_INT and typeof(av) != TYPE_FLOAT:
+				errors.append("地图节点 %s 的 %s 不是数字" % [nid, axis])
+			elif not is_finite(float(av)) or float(av) < 0.0 or float(av) > 1.0:
+				errors.append("地图节点 %s 的 %s 越界" % [nid, axis])
 	var decision_count := 0
 	var check_count := 0
 	for i in range(_chapters.size()):
@@ -357,6 +398,9 @@ func _load_data() -> void:
 		var cid := str(cd.get("id", ""))
 		if cid == "":
 			errors.append("第 %d 章缺 id" % (i + 1))
+		var expect_id := "A%02d" % (i + 1)
+		if cid != expect_id:
+			errors.append("第 %d 章 id 应为 %s，实际 %s" % [i + 1, expect_id, cid])
 		if seen.has(cid):
 			errors.append("章节 id 重复：%s" % cid)
 		seen[cid] = true
@@ -369,33 +413,114 @@ func _load_data() -> void:
 		var sids: Variant = cd.get("source_ids", [])
 		if not (sids is Array) or (sids as Array).is_empty():
 			errors.append("%s 缺来源编号" % cid)
-		elif sids is Array:
+		else:
 			for sid in sids:
-				if HistoryData.get_source(str(sid)).is_empty():
+				if typeof(sid) != TYPE_STRING:
+					errors.append("%s 的来源编号不是字符串" % cid)
+				elif HistoryData.get_source(str(sid)).is_empty():
 					errors.append("%s 引用了未登记来源 %s" % [cid, str(sid)])
-		var fids: Variant = cd.get("fact_ids", [])
-		if not (fids is Array) or (fids as Array).is_empty():
+		var fids: Variant = cd.get("fact_ids", null)
+		if fids == null:
+			if cid != "A08":
+				errors.append("%s 缺事实卡编号" % cid)
+		elif not (fids is Array):
+			errors.append("%s 的 fact_ids 不是数组" % cid)
+		elif (fids as Array).is_empty():
 			if cid != "A08":
 				errors.append("%s 缺事实卡编号" % cid)
 		else:
 			for fid in fids:
-				if not _canonical_ids.has(str(fid)):
+				if typeof(fid) != TYPE_STRING:
+					errors.append("%s 的事实卡编号不是字符串" % cid)
+				elif not _canonical_ids.has(str(fid)):
 					errors.append("%s 引用了未登记事实卡 %s" % [cid, str(fid)])
+		# 证据栏是上屏文字，evidence 里的 S/F 编号也必须可回溯；不能只校验章节级编号。
+		var evv: Variant = cd.get("evidence", {})
+		if evv != null and not (evv is Dictionary):
+			errors.append("%s 的 evidence 不是对象" % cid)
+		elif evv is Dictionary:
+			var evd := evv as Dictionary
+			for key in ["source_ids", "fact_ids"]:
+				var ids: Variant = evd.get(key, null)
+				if ids == null:
+					continue
+				if not (ids is Array):
+					errors.append("%s 的 evidence.%s 不是数组" % [cid, key])
+					continue
+				for xid in ids:
+					if typeof(xid) != TYPE_STRING:
+						errors.append("%s 的 evidence.%s 含非字符串编号" % [cid, key])
+					elif key == "source_ids" and HistoryData.get_source(str(xid)).is_empty():
+						errors.append("%s 的 evidence 引用了未登记来源 %s" % [cid, str(xid)])
+					elif key == "fact_ids" and not _canonical_ids.has(str(xid)):
+						errors.append("%s 的 evidence 引用了未登记事实卡 %s" % [cid, str(xid)])
 		var m: Variant = cd.get("map", {})
 		if not (m is Dictionary):
 			errors.append("%s 的 map 不是对象" % cid)
 		else:
 			var md := m as Dictionary
-			for nid in md.get("route", []):
-				if not _has_map_node(str(nid)):
-					errors.append("%s 路线引用了未登记节点 %s" % [cid, str(nid)])
+			var mode := str(md.get("mode", "route"))
+			if not (mode in ["route", "region"]):
+				errors.append("%s 的 map.mode 非法：%s" % [cid, mode])
+			var route_v: Variant = md.get("route", [])
+			if not (route_v is Array):
+				errors.append("%s 的 map.route 不是数组" % cid)
+			else:
+				var valid_route := 0
+				for nid in route_v:
+					if not _has_map_node(str(nid)):
+						errors.append("%s 路线引用了未登记节点 %s" % [cid, str(nid)])
+					else:
+						valid_route += 1
+				if mode == "route" and valid_route < 2:
+					errors.append("%s 的路线少于 2 个有效节点" % cid)
 			var focus := str(md.get("focus", ""))
 			if focus != "" and not _has_map_node(focus):
 				errors.append("%s focus 引用了未登记节点 %s" % [cid, focus])
-			var cr: Variant = md.get("crossing", {})
-			if cr is Dictionary and str((cr as Dictionary).get("node", "")) != "":
-				if not _has_map_node(str((cr as Dictionary).get("node", ""))):
-					errors.append("%s crossing 引用了未登记节点" % cid)
+			var cr: Variant = md.get("crossing", null)
+			if cr != null:
+				if not (cr is Dictionary):
+					errors.append("%s 的 map.crossing 不是对象" % cid)
+				else:
+					var crd := cr as Dictionary
+					var cr_node := str(crd.get("node", ""))
+					if cr_node != "" and not _has_map_node(cr_node):
+						errors.append("%s crossing 引用了未登记节点 %s" % [cid, cr_node])
+					if cr_node == "" and (not crd.has("x") or not crd.has("y")):
+						errors.append("%s 的 crossing 缺 node 或 x/y" % cid)
+					if cr_node == "":
+						for key in ["x", "y"]:
+							var cv: Variant = crd.get(key, null)
+							if typeof(cv) != TYPE_INT and typeof(cv) != TYPE_FLOAT:
+								errors.append("%s 的 crossing.%s 不是数字" % [cid, key])
+							elif not is_finite(float(cv)) or float(cv) < 0.0 or float(cv) > 1.0:
+								errors.append("%s 的 crossing.%s 越界" % [cid, key])
+			var region_v: Variant = md.get("region", null)
+			if region_v != null and not (region_v is Dictionary):
+				errors.append("%s 的 map.region 不是对象" % cid)
+			elif mode == "region" and not (region_v is Dictionary):
+				errors.append("%s 的 region 模式缺 region" % cid)
+			elif region_v is Dictionary:
+				var rd := region_v as Dictionary
+				for key in ["x", "y", "w", "h"]:
+					var rv: Variant = rd.get(key, null)
+					if typeof(rv) != TYPE_INT and typeof(rv) != TYPE_FLOAT:
+						errors.append("%s 的 region.%s 不是数字" % [cid, key])
+					elif not is_finite(float(rv)) or float(rv) < 0.0 or float(rv) > 1.0:
+						errors.append("%s 的 region.%s 越界" % [cid, key])
+			var enemy_v: Variant = md.get("enemy", [])
+			if not (enemy_v is Array):
+				errors.append("%s 的 map.enemy 不是数组" % cid)
+			else:
+				for en in enemy_v:
+					if not (en is Dictionary):
+						errors.append("%s 的 enemy 条目不是对象" % cid)
+						continue
+					var ed := en as Dictionary
+					for key in ["from", "to"]:
+						var eid := str(ed.get(key, ""))
+						if not _has_map_node(eid):
+							errors.append("%s 的 enemy.%s 引用了未登记节点 %s" % [cid, key, eid])
 		var choice: Variant = cd.get("choice", null)
 		if choice != null:
 			if not (choice is Dictionary):
@@ -412,11 +537,24 @@ func _load_data() -> void:
 				var opts: Variant = co.get("options", [])
 				var correct := str(co.get("correct", ""))
 				var found := false
+				var opt_seen := {}
 				if not (opts is Array) or (opts as Array).size() < 2:
 					errors.append("%s 选项少于 2 个" % cid)
 				else:
 					for opt in opts:
-						if opt is Dictionary and str((opt as Dictionary).get("id", "")) == correct:
+						if not (opt is Dictionary):
+							errors.append("%s 的选项不是对象" % cid)
+							continue
+						var od := opt as Dictionary
+						var oid := str(od.get("id", ""))
+						if oid == "":
+							errors.append("%s 的选项缺 id" % cid)
+						if opt_seen.has(oid):
+							errors.append("%s 的选项 id 重复：%s" % [cid, oid])
+						opt_seen[oid] = true
+						if str(od.get("text", "")).strip_edges() == "":
+							errors.append("%s 的选项 %s 缺文字" % [cid, oid])
+						if oid == correct:
 							found = true
 				if not found:
 					errors.append("%s 的 correct=%s 不在选项中" % [cid, correct])
@@ -731,9 +869,14 @@ func _show_chapter(i: int) -> void:
 	var ev: Dictionary = ch.get("evidence", {})
 	_evidence_title.text = "史料 · " + str(ev.get("label", "证据"))
 	_evidence_text.text = str(ev.get("text", ""))
+	var ev_sids: Variant = ev.get("source_ids", null)
+	if not (ev_sids is Array) or (ev_sids as Array).is_empty():
+		ev_sids = ch.get("source_ids", [])
+	var ev_fids: Variant = ev.get("fact_ids", null)
+	if not (ev_fids is Array) or (ev_fids as Array).is_empty():
+		ev_fids = ch.get("fact_ids", [])
 	_evidence_source.text = "来源：%s   ·   事实卡：%s" % [
-		_cite(ev.get("source_ids", ch.get("source_ids", []))),
-		_fact_cite(ev.get("fact_ids", ch.get("fact_ids", [])))]
+		_cite(ev_sids), _fact_cite(ev_fids)]
 	_map_panel.set_chapter(ch)
 	_source_text.text = _source_lines(ch.get("source_ids", []))
 	_choice = ch.get("choice", {}) if ch.get("choice", null) is Dictionary else {}
@@ -849,6 +992,8 @@ func _next() -> void:
 
 func _reset() -> void:
 	if _logging:
+		# 重开前先把上一轮记录留在自己的 record_*.json，不能只覆盖 latest.json。
+		LearningRecord.save()
 		LearningRecord.start_session()
 		LearningRecord.log_event("anniversary_slice_started", {"chapters": _chapters.size(), "mode": "restarted"})
 	_show_chapter(0)
@@ -933,6 +1078,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- 教师端 / 学习记录
 
 func _on_teacher_state(state: Dictionary) -> void:
+	if not _data_ok or _chapters.is_empty():
+		return
 	if str(state.get("scene_mode", "")) != "anniversary":
 		return
 	var cid := str(state.get("chapter_id", ""))
@@ -951,12 +1098,17 @@ func _on_teacher_connection(connected: bool) -> void:
 	if connected:
 		_teacher_label.text = "教师端：已连接 " + TeachingSession.endpoint_label()
 		_teacher_label.add_theme_color_override("font_color", C_GREEN)
+		# 连接建立后主动回传一次当前进度，教师页不必等学生翻章才看到状态。
+		if _data_ok and not _chapters.is_empty():
+			_report_status()
 	else:
 		_teacher_label.text = "教师端：本地模式（键盘 1–8 翻章）"
 		_teacher_label.add_theme_color_override("font_color", C_MUTED)
 
 
 func _report_status() -> void:
+	if not _data_ok or _chapters.is_empty():
+		return
 	var ch: Dictionary = _chapters[_index]
 	TeachingSession.report_status({
 		"scene_mode": "anniversary",
@@ -974,6 +1126,9 @@ func _log(type: String, payload: Dictionary) -> void:
 
 
 func _export_record() -> String:
+	if not _data_ok or _chapters.is_empty():
+		_toast("导出失败：切片数据未通过准入校验")
+		return ""
 	var path := "%sanniversary_result_%s.json" % [LearningRecord.get_record_dir(), LearningRecord.session_id]
 	DirAccess.make_dir_recursive_absolute(LearningRecord.get_record_dir())
 	var doc := {
@@ -1025,7 +1180,7 @@ func _layout_probe(label: String) -> int:
 	var footer_y := _footer.get_global_rect().position.y
 	var footer_bottom := _footer.get_global_rect().end.y
 	var choice_bottom := _choice_box.get_global_rect().end.y if _choice_box.visible else 0.0
-	var overflow := left_min.y > left_size.y + 1.0
+	var overflow := left_min.y > left_size.y + 1.0 or left_min.x > left_size.x + 1.0
 	var overlap_footer := choice_bottom > footer_y + 1.0
 	var footer_offscreen := footer_bottom > vp.y + 1.0
 	print("[ANNIV-LAYOUT:%s] window=%.0fx%.0f viewport=%.0fx%.0f compact=%s left=%.0fx%.0f left_min=%.0fx%.0f body_min_h=%.0f choice_h=%.0f footer_y=%.0f footer_bottom=%.0f choice_bottom=%.0f overflow=%s overlap_footer=%s footer_offscreen=%s" %
@@ -1038,6 +1193,10 @@ func _layout_probe(label: String) -> int:
 
 
 func _run_autotest() -> void:
+	if not _data_ok or _chapters.size() != 8:
+		print("[ANNIV-AUTOTEST] FAIL：数据准入失败")
+		get_tree().quit(1)
+		return
 	var errors: Array[String] = []
 	if not _data_ok:
 		errors.append("数据准入失败")
@@ -1123,6 +1282,12 @@ func _run_autotest() -> void:
 	_next()
 	if _index != 0:
 		errors.append("末章按下一章未回到开头")
+	# 坏数据时导出按钮不得访问 _chapters[_index] 崩溃。
+	var was_ok := _data_ok
+	_data_ok = false
+	if not _export_record().is_empty():
+		errors.append("坏数据下导出未拒绝")
+	_data_ok = was_ok
 	if errors.is_empty():
 		print("[ANNIV-AUTOTEST] PASS：8 章数据、来源/事实卡、3 个主判断 + 4 个理解检查、首尾边界")
 		get_tree().quit(0)
