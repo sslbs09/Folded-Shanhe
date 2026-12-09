@@ -12,6 +12,7 @@ config/description="历史档案与空间推演相结合的 VR 交互教学作�
 config/version="20.0.0"
 run/main_scene="res://scenes/experience/research_room.tscn"
 run/main_scene.anniversary="res://scenes/experience/anniversary_slice.tscn"
+run/main_scene.unified="res://scenes/experience/hub.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 run/main_scene.shanhe_xr="res://scenes/xr/research_room_xr.tscn"
 run/max_fps=60
@@ -26,6 +27,7 @@ Fonts="*res://scripts/core/font_provider.gd"
 GeoData="*res://scripts/data/geo_data.gd"
 TeachingSession="*res://scripts/session/teaching_session.gd"
 QualityTier="*res://scripts/core/quality_tier.gd"
+AppNav="*res://scripts/core/app_nav.gd"
 
 [shanhe]
 
