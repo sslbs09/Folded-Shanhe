@@ -108,6 +108,8 @@ Invoke-Checked "source_autotest" "source_autotest.log" -Expect 'ANNIV-AUTOTEST\]
 
 Invoke-PackageChecked "package_autotest" "package_autotest.log" @("--headless", "--", "--anniversary", "--anniv-autotest") -Expect 'ANNIV-AUTOTEST\] PASS' | Out-Null
 
+Invoke-PackageChecked "package_intro" "package_intro.log" @("--headless", "--", "--anniversary", "--anniv-introtest") -Expect 'ANNIV-INTRO\] PASS' | Out-Null
+
 Invoke-PackageChecked "package_layout_1600" "package_layout_1600.log" @("--resolution", "1600x900", "--", "--anniversary", "--anniv-layoutcheck") -Expect 'ANNIV-LAYOUT:A08 初始' -Forbid 'overflow=true|overlap_footer=true|footer_offscreen=true' | Out-Null
 
 Invoke-PackageChecked "package_layout_1366" "package_layout_1366.log" @("--resolution", "1366x768", "--", "--anniversary", "--anniv-layoutcheck") -Expect 'ANNIV-LAYOUT:A08 初始' -Forbid 'overflow=true|overlap_footer=true|footer_offscreen=true' | Out-Null

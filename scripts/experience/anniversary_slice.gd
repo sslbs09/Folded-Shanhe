@@ -76,6 +76,13 @@ var _teacher_label: Label
 var _toast_label: Label
 var _fatal_label: Label
 var _compact := false
+var _intro_layer: CanvasLayer
+var _intro_root: Control
+var _intro_title: Label
+var _intro_button: Button
+var _intro_active := false
+var _introtest := false
+var _skip_intro := false
 
 
 class SliceMap extends Control:
@@ -264,9 +271,9 @@ class SliceMap extends Control:
 func _ready() -> void:
 	_start_ms = Time.get_ticks_msec()
 	_parse_args()
-	if _autotest or _layoutcheck:
+	if _autotest or _layoutcheck or _introtest:
 		_logging = false
-	if _autotest:
+	if _autotest or _introtest:
 		_verbose = false
 	_load_data()
 	await _build_background()
@@ -283,6 +290,20 @@ func _ready() -> void:
 					if str(_chapters[i].get("id", "")) == cid:
 						start = i
 		_show_chapter(start)
+		if _should_show_intro():
+			_show_intro()
+			if _introtest:
+				await get_tree().create_timer(0.9).timeout
+				var title_ok := _intro_title != null and _intro_title.visible_ratio > 0.05
+				var button_ok := _intro_button != null and _intro_button.visible
+				_dismiss_intro()
+				await get_tree().create_timer(0.7).timeout
+				var closed_ok := not _intro_active and _intro_layer == null
+				var ok := title_ok and button_ok and closed_ok
+				print("[ANNIV-INTRO] %s：标题渐显=%s / 进入按钮=%s / 关闭回到 A01=%s" % [
+					"PASS" if ok else "FAIL", str(title_ok), str(button_ok), str(closed_ok)])
+				get_tree().quit(0 if ok else 1)
+				return
 		TeachingSession.state_changed.connect(_on_teacher_state)
 		TeachingSession.connection_changed.connect(_on_teacher_connection)
 		# 老师可能先发布、学生后打开：TeachingSession 已缓存最后一帧状态，
@@ -332,6 +353,126 @@ func _parse_args() -> void:
 			_layoutcheck = true
 		elif a == "--anniv-recordtest":
 			_recordtest = true
+		elif a == "--anniv-introtest":
+			_introtest = true
+		elif a == "--skip-intro":
+			_skip_intro = true
+
+
+func _should_show_intro() -> bool:
+	if _skip_intro or _autotest or _layoutcheck or _recordtest:
+		return false
+	if _introtest:
+		return true
+	# 直接指定章节是调试/试教路径，不挡开场；正常启动才放片头。
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--chapter="):
+			return false
+	return true
+
+
+func _show_intro() -> void:
+	_intro_active = true
+	_intro_layer = CanvasLayer.new()
+	_intro_layer.name = "AnniversaryIntro"
+	_intro_layer.layer = 50
+	add_child(_intro_layer)
+
+	var root := Control.new()
+	root.name = "IntroRoot"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_intro_layer.add_child(root)
+	_intro_root = root
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.012, 0.02, 0.025, 0.94)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(900 if not _compact else 760, 0)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 14 if not _compact else 10)
+	center.add_child(box)
+
+	var kicker := _label("长征胜利九十周年  ·  纪念切片", 15, C_GOLD)
+	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(kicker)
+
+	var title := _label("折叠的山河", 82 if not _compact else 64, C_INK, TITLE_FONT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.visible_ratio = 0.0
+	_intro_title = title
+	box.add_child(title)
+
+	var subtitle := _label("一封电报与一条河", 30 if not _compact else 25, C_GOLD, TITLE_FONT)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(subtitle)
+
+	var meta := _label("1934.10 — 1935.10   ·   约 25 分钟   ·   可独立观看", 13, C_MUTED)
+	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(meta)
+
+	var body := _label("从湘江到皎平渡，一条路在绝境里被重新走出来。\n不需要老师在场，按 1–8 跳章，按 ← → 翻页，自己走完这段路。",
+		17 if not _compact else 15, C_INK)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.custom_minimum_size = Vector2(760 if not _compact else 680, 0)
+	box.add_child(body)
+
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 12)
+	actions.modulate.a = 0.0
+	box.add_child(actions)
+	var enter := _button("进入  ·  开始")
+	enter.custom_minimum_size = Vector2(220, 46)
+	enter.add_theme_font_size_override("font_size", 16)
+	enter.focus_mode = Control.FOCUS_ALL
+	enter.pressed.connect(_dismiss_intro)
+	actions.add_child(enter)
+	_intro_button = enter
+	var skip := _button("跳过开场")
+	skip.custom_minimum_size = Vector2(110, 46)
+	skip.pressed.connect(_dismiss_intro)
+	actions.add_child(skip)
+
+	var hint := _label("自主观看：1–8 跳章  ·  ← → 翻章  ·  F11 全屏  ·  空格继续", 12, C_MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(hint)
+
+	root.modulate.a = 0.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(root, "modulate:a", 1.0, 0.55)
+	tw.tween_property(title, "visible_ratio", 1.0, 1.25).set_delay(0.25)
+	tw.tween_property(actions, "modulate:a", 1.0, 0.4).set_delay(1.05)
+	enter.grab_focus()
+
+
+func _dismiss_intro() -> void:
+	if not _intro_active:
+		return
+	_intro_active = false
+	if _intro_root == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(_intro_root, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(_finish_intro)
+
+
+func _finish_intro() -> void:
+	if _intro_layer != null:
+		_intro_layer.queue_free()
+		_intro_layer = null
+	_intro_root = null
+	_intro_title = null
+	_intro_button = null
 
 
 # ---------------------------------------------------------------- 数据准入
@@ -1064,6 +1205,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k := (event as InputEventKey).keycode
+	if _intro_active:
+		if k == KEY_ENTER or k == KEY_SPACE or k == KEY_ESCAPE:
+			_dismiss_intro()
+			get_viewport().set_input_as_handled()
+		return
 	match k:
 		KEY_RIGHT, KEY_SPACE, KEY_ENTER:
 			_next()
