@@ -1,17 +1,21 @@
-[ACCEPT] artifact OK: 255664920 bytes, SHA256 19EC032606DC9E215F2496A4B3DB9A59DC7A7339313B14787D56AD0D35D562E7
+[ACCEPT] artifact OK: 255663992 bytes, SHA256 9F4125B8E7F042E0A8EE99CC05FDCC7517D71912CF5DDFD8560929EE48C8DF5F
 [ACCEPT] history_guard ... PASS
 [ACCEPT] source_autotest ... PASS
 [ACCEPT] package_autotest ... PASS
+[ACCEPT] package_intro ... PASS
 [ACCEPT] package_layout_1600 ... PASS
 [ACCEPT] package_layout_1366 ... PASS
 [ACCEPT] package_record ... PASS
 [ACCEPT] package_window_a08 ... PASS
 
-[ACCEPT] checks=7 failures=0
+[ACCEPT] checks=8 failures=0
 ANNIVERSARY_ACCEPT_PASS
 
-# 运行时间：2026-12-09
+# 运行时间：2026-12-09 12:06–12:07（UTC+8）
+# 包体：builds/AnniversarySlice/AnniversarySlice.exe
+# 源码：5ad71b3（feat: 增加纪念片头与自主阅读稿）
 # 校验方式：先核对包体 bytes/SHA256；包检查使用 Start-Process -Wait 读取真实退出码，
 # 并断言 PASS/布局/记录输出行，不只看退出码。
 # 分项原始日志：docs/accept/history_guard.log、source_autotest.log、package_autotest.log、
-# package_layout_1600.log、package_layout_1366.log、package_record.log、package_window_a08.log、pacing_check.log
+# package_intro.log、package_layout_1600.log、package_layout_1366.log、package_record.log、
+# package_window_a08.log、pacing_check.log

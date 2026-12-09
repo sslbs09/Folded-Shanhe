@@ -12,7 +12,7 @@ Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 La
 [BOOT] 1/6 构建房间…
 [BOOT] 90 周年切片：房间背景就绪（跳过主课程装配）
 [ANNIV] chapter A01 · 绝境：第五次反“围剿”为什么失败 (1/8)
-[ANNIV] cold start 322 ms（含 HistoryData/字体/UI 初始化）
+[ANNIV] cold start 472 ms（含 HistoryData/字体/UI 初始化）
 [ANNIV] chapter A01 · 绝境：第五次反“围剿”为什么失败 (1/8)
 [ANNIV-LAYOUT:A01 初始] window=1600x900 viewport=1600x900 compact=false left=846x609 left_min=196x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false
 [ANNIV-LAYOUT:A01 揭示后] window=1600x900 viewport=1600x900 compact=false left=846x609 left_min=29x609 body_min_h=191 choice_h=180 footer_y=832 footer_bottom=866 choice_bottom=818 overflow=false overlap_footer=false footer_offscreen=false

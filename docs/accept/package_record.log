@@ -8,5 +8,5 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [QualityTier] 读回: msaa=2 scale=1.000 shadow=4096 ssao=true ssil=false
 [ANNIV] 数据准入 PASS：8 章 / 17 个地图节点 / 来源 S01–S25 / 主判断 3 + 检查 4
 [ANNIV] chapter A01 · 绝境：第五次反“围剿”为什么失败 (1/8)
-[ANNIV] cold start 135 ms（含 HistoryData/字体/UI 初始化）
-[ANNIV] recordtest exported=true path=user://learning_records/anniversary_result_2026-12-08_18-29-31_3198.json exists=true global=C:/Users/xsbil/AppData/Roaming/Godot/app_userdata/折叠的山河·第一关：一封电报与一条河/ userdir=C:/Users/xsbil/AppData/Roaming/Godot/app_userdata/折叠的山河·第一关：一封电报与一条河
+[ANNIV] cold start 121 ms（含 HistoryData/字体/UI 初始化）
+[ANNIV] recordtest exported=true path=user://learning_records/anniversary_result_2026-12-09_04-07-07_2073.json exists=true global=C:/Users/xsbil/AppData/Roaming/Godot/app_userdata/折叠的山河·第一关：一封电报与一条河/ userdir=C:/Users/xsbil/AppData/Roaming/Godot/app_userdata/折叠的山河·第一关：一封电报与一条河
