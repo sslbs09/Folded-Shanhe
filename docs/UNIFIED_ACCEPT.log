@@ -1,0 +1,16 @@
+[UNIFIED] artifact OK: 255696096 bytes, SHA256 AC4B8CB87CF2BEC5DD7ADA655DC50862C6574B02C586E069AB00AFE6FADD12F4
+[UNIFIED] PASS: hub
+[UNIFIED] PASS: global_menu
+[UNIFIED] PASS: slice
+[UNIFIED] PASS: course
+
+[UNIFIED-ACCEPT] checks=4 failures=0
+UNIFIED_ACCEPT_PASS
+
+# 运行时间：2026-12-09 12:52（UTC+8）
+# 包体：builds/Unified/ShanheUnified.exe
+# 源码：dcbe476（feat: 增加统一入口包与包内纪念稿）
+# 分项日志：docs/accept_unified/hub.log、slice.log、course.log
+# 说明：hub 检查三入口与纪念稿正文；global_menu 检查 unified 特征下 [APPNAV] enabled=true；
+#       slice 通过统一入口切到 anniversary_slice 并跑 ANNIV-AUTOTEST；
+#       course 通过统一入口切到 research_room，启动到 [BOOT] 6/6。
