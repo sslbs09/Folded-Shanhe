@@ -32,6 +32,9 @@ var interact_sys: InteractionSystem
 var is_xr := false
 signal course_sources_requested
 signal course_directory_requested
+## 任一全屏模态面板（档案阅读/证据/复盘/导入/定位/简答）开合时发出，
+## 供研究室外层（TeachingUI、阶段任务卡等）避让，避免 HUD 压住面板文字。
+signal modal_changed(open: bool)
 
 var course_mode := false
 var _retrospective_access := false
@@ -493,6 +496,15 @@ func _enter_ui() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	hud.set_prompt("")
 	hud.clear_flash()   # 面板打开时清除背景提示气泡，避免文字穿透面板
+	modal_changed.emit(true)
+
+func _any_modal_open() -> bool:
+	return (reader != null and reader.is_open()) \
+		or (evidence != null and evidence.is_open()) \
+		or (review != null and review.is_open()) \
+		or (intro != null and intro.is_open()) \
+		or (locate != null and locate.is_open()) \
+		or (essay != null and essay.is_open())
 
 func _on_panel_closed() -> void:
 	ui_blocked = false
@@ -501,6 +513,8 @@ func _on_panel_closed() -> void:
 		if _was_locked and not is_xr:
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 			_was_locked = false
+	if not _any_modal_open():
+		modal_changed.emit(false)
 
 # ---------------------------------------------------------------- 学习事件
 

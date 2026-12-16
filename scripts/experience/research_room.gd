@@ -52,6 +52,10 @@ var _focus_started := 0.0
 var _focus_accum: Dictionary = {}
 var audio_bus: AudioBus
 var audio_label: Label
+# 主场景全屏模态面板（档案阅读等）打开期间：隐藏 TeachingUI 与主 HUD，并屏蔽 G/M/Tab/K
+var _modal_open := false
+var _pre_modal_ui_visible := true
+var _pre_modal_hud_visible := true
 
 # XR 专用临时状态：会议切入时不隐藏 XROrigin3D，地图查阅也不走桌面 CanvasLayer。
 var xr_map_reader: Node3D
@@ -78,6 +82,8 @@ func _ready() -> void:
 	study.set("course_mode", true)
 	study.connect("course_sources_requested", _open_stage_task)
 	study.connect("course_directory_requested", _open_course)
+	if study.has_signal("modal_changed"):
+		study.connect("modal_changed", _on_study_modal)
 	add_child(study)
 	# main.gd 的构建是异步的（地图/档案卡），等待 viewer/desktop 就绪
 	var guard := 0
@@ -929,8 +935,28 @@ func _on_reader_closed() -> void:
 	if study.get("desktop") != null:
 		study.get("desktop").enabled = in_room
 
+func _on_study_modal(open: bool) -> void:
+	# 主场景的全屏模态面板（档案阅读等）在 UILayer(5) 上；TeachingUI 在 layer 20、
+	# 若照常显示会压住面板左侧标题与正文，还把 A+/“合上档案”挡在视觉之外。
+	if open == _modal_open:
+		return
+	_modal_open = open
+	var hud0 = study.get("hud") if study != null else null
+	if open:
+		_pre_modal_ui_visible = ui != null and ui.visible
+		_pre_modal_hud_visible = hud0 != null and bool(hud0.visible)
+		if ui != null:
+			ui.visible = false
+		if hud0 != null:
+			hud0.visible = false
+	else:
+		if ui != null and not meeting_active:
+			ui.visible = _pre_modal_ui_visible
+		if hud0 != null and not meeting_active:
+			hud0.visible = _pre_modal_hud_visible
+
 func _open_stage_map() -> void:
-	if not started or meeting_active or _viewer == null or study.get("ui_blocked"):
+	if not started or meeting_active or _modal_open or _viewer == null or study.get("ui_blocked"):
 		return
 	_viewer.open_map_inspect()
 
@@ -946,7 +972,7 @@ func _return_to_entrance() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 func _input(event: InputEvent) -> void:
-	if not started or meeting_active or _viewer == null or study.get("ui_blocked"):
+	if not started or meeting_active or _modal_open or _viewer == null or study.get("ui_blocked"):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_G:
@@ -965,7 +991,7 @@ func _toggle_desk() -> void:
 	_apply_state(changed, false)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not started or meeting_active or (_viewer != null and _viewer.is_map_inspecting()):
+	if not started or meeting_active or _modal_open or (_viewer != null and _viewer.is_map_inspecting()):
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed \
 			and not (event as InputEventKey).echo:
@@ -1368,7 +1394,7 @@ func _set_xr_meeting_environment(active: bool) -> void:
 # ---------------------------------------------------------------- 课程主线
 
 func _toggle_stage_task() -> void:
-	if stage_task == null or meeting_active:
+	if stage_task == null or meeting_active or _modal_open:
 		return
 	if bool(stage_task.get("visible")):
 		stage_task.call("close")
@@ -1376,7 +1402,7 @@ func _toggle_stage_task() -> void:
 		_open_stage_task()
 
 func _open_stage_task() -> void:
-	if stage_task == null or meeting_active:
+	if stage_task == null or meeting_active or _modal_open:
 		return
 	if course_panel != null and bool(course_panel.get("visible")):
 		course_panel.call("close")
@@ -1410,7 +1436,7 @@ func _on_stage_task_meeting(sid: String) -> void:
 	_on_course_meeting(sid)
 
 func _toggle_course() -> void:
-	if course_panel == null or not started:
+	if course_panel == null or not started or _modal_open:
 		return
 	if bool(course_panel.get("visible")):
 		course_panel.call("close")
@@ -1418,7 +1444,7 @@ func _toggle_course() -> void:
 		_open_course()
 
 func _open_course() -> void:
-	if meeting_active or not started:
+	if meeting_active or not started or _modal_open:
 		return
 	if study.get("desktop") != null:
 		study.get("desktop").enabled = false
