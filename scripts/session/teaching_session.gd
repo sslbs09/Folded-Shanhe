@@ -7,6 +7,8 @@ extends Node
 ##
 ## V17：本机回环连接不再使用固定 token；局域网由服务端每次启动生成随机配对码，
 ## 学生端可用 --teacher-token= / SHANHE_TEACHER_TOKEN 提供，绝不写入源码。
+## V20：多主机（每台教室机各跑一份本体）连同一台教师机；hello 里带主机名，
+## 教师端据此列出在线主机。主机名取 --host-name= / SHANHE_HOST_NAME / 计算机名。
 
 signal state_changed(state: Dictionary)
 signal connection_changed(connected: bool)
@@ -20,6 +22,7 @@ var last_revision := -1
 var port := DEFAULT_PORT
 var token := ""
 var host := "127.0.0.1"
+var host_name := ""
 var _retry := 0.0
 var _started := false
 
@@ -38,6 +41,16 @@ func _ready() -> void:
 			host = tail.get_slice(":", 0)
 			if tail.find(":") >= 0:
 				port = int(tail.get_slice(":", 1).get_slice("/", 0))
+		elif a.begins_with("--host-name="):
+			host_name = a.get_slice("=", 1).strip_edges()
+	if host_name == "":
+		host_name = OS.get_environment("SHANHE_HOST_NAME").strip_edges()
+	if host_name == "":
+		host_name = OS.get_environment("COMPUTERNAME").strip_edges()
+	if host_name == "":
+		host_name = OS.get_environment("HOSTNAME").strip_edges()
+	if host_name == "":
+		host_name = "godot-host"
 	if token == "":
 		token = OS.get_environment("SHANHE_TEACHER_TOKEN")
 	if host == "127.0.0.1":
@@ -68,8 +81,13 @@ func _process(delta: float) -> void:
 		if not connected:
 			connected = true
 			connection_changed.emit(true)
-			peer.send_text(JSON.stringify({"type": "hello"}))
-			print("[TEACH] connected ", endpoint_label())
+			peer.send_text(JSON.stringify({
+				"type": "hello",
+				"app": "shanhe",
+				"host": host_name,
+				"version": str(ProjectSettings.get_setting("application/config/version", "")),
+			}))
+			print("[TEACH] connected ", endpoint_label(), " host=", host_name)
 		while peer.get_available_packet_count() > 0:
 			var txt := peer.get_packet().get_string_from_utf8()
 			print("[TEACH] recv ", txt.substr(0, 90))
