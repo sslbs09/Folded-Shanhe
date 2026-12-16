@@ -147,12 +147,13 @@ func refresh(state: Dictionary) -> void:
 	_state = state.duplicate(true)
 	var safe := GeoData.map_access(state)
 	painter.set_overview(true)
-	painter.set_enemy_allowed(bool(safe.get("campaign_review", false)))
+	# 新战役图对所有章节常显全部路线与敌军兵线，预演按钮也跟着常开。
+	painter.set_enemy_allowed(true)
 	painter.set_show_enemy(true)
 	painter.set_view(GeoData.global_bbox, str(safe.get("focus_location", "")), float(safe.get("time_sort", 8)), str(safe.get("chapter_id", "N1_zunyi")), safe.get("layers", ["terrain"]), "global")
 	painter.set_access_state(safe)
 	if _rehearsal_btn != null:
-		_rehearsal_btn.visible = painter.enemy_allowed
+		_rehearsal_btn.visible = true
 	if _rehearsal:
 		_start_rehearsal()
 	else:

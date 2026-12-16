@@ -6,13 +6,66 @@ extends Control
 ## 叠加 = V09 地点、V09 行动、带时间门控的示意路线、赤水河、交战标记。
 ## 不是卫星影像，不新造路线；路线一律标注“示意”，点位精度写入图注。
 
-const PAPER := Color(0.918, 0.878, 0.788)
-const INK := Color(0.225, 0.185, 0.135)
+## 讲座样片 / 三屏平面板同一套画法：米色平底、细蓝河道、红色粗实线（带箭头）+
+## 红底白字圆角标签写“一渡…”、蓝虚线+蓝底白字标签写敌军兵线、深墨描边地名、
+## 会议地点画小房子图标、左下角图例、右上指北针。全部章节同一张图，不再按阶段隐藏路线。
+const PAPER := Color(0.953, 0.933, 0.886)
+const PAPER_LIGHT := Color(0.985, 0.972, 0.940)
+const INK := Color(0.118, 0.145, 0.196)
 const INK_SOFT := Color(0.365, 0.315, 0.245)
-const RED := Color(0.665, 0.192, 0.145)
-const BLUE := Color(0.175, 0.300, 0.545)
-const RIVER := Color(0.235, 0.455, 0.545)
+const RED := Color(0.741, 0.208, 0.145)
+const RED_DEEP := Color(0.612, 0.153, 0.110)
+const BLUE := Color(0.169, 0.396, 0.647)
+const RIVER := Color(0.541, 0.722, 0.855)
 const GOLD := Color(0.690, 0.505, 0.160)
+
+const PLAN_ROUTE_CHIP := {
+	"C1": "一渡 · 1/29",
+	"C2": "二渡 · 2/18—21",
+	"C3": "三渡 · 3/16—17",
+	"C4": "四渡 · 3/21—22",
+}
+const PLAN_ROUTE_ANCHOR := {"C1": "tucheng", "C2": "taipingdu", "C3": "maotai", "C4": "erlangtan"}
+## 标签左上角相对锚点的像素偏移（1400×972 页面上调好的位置）。
+const PLAN_ROUTE_OFFSET := {
+	"C1": Vector2(-200, -66),
+	"C2": Vector2(-242, -53),
+	"C3": Vector2(60, 25),
+	"C4": Vector2(32, 53),
+}
+const PLAN_ROUTE_TITLE_AT := [106.52, 28.32]
+const PLAN_ROUTE_TITLE_OFFSET := Vector2(-50, -56)
+## 会议地点：小房子图标 + 会议名。
+const PLAN_MEETING := {
+	"zunyi_site": "遵义会议",
+	"gouba": "苟坝会议",
+	"zhaxi": "扎西会议",
+}
+const PLAN_PLACE_NAME := {
+	"gouba": "苟坝",
+	"zunyi_site": "遵义",
+	"dagu_xinchang": "打鼓新场",
+	"lubanchang": "鲁班场",
+	"tanchang": "坛厂",
+	"pingzheng_ganxi": "平正·干溪",
+	"maotai": "茅台",
+	"tucheng": "土城",
+	"erlangtan": "二郎滩",
+	"taipingdu": "太平渡",
+	"jiuxikou": "九溪口",
+	"zhaxi": "扎西",
+	"wujiang_crossings": "乌江渡口",
+}
+const PLAN_FERRIES := ["tucheng", "taipingdu", "erlangtan", "jiuxikou", "maotai", "wujiang_crossings"]
+const PLAN_ENEMY_CHIP := {
+	"K2": "滇军鲁旅 → 新场（示意）",
+	"K3": "中央军十三师 → 鲁班场（示意）",
+}
+const PLAN_ENEMY_OFFSET := {
+	"K2": Vector2(-24, 12),
+	"K3": Vector2(94, -87),
+}
+const PLAN_RIVER_LABEL_AT := [105.976, 27.756]
 
 ## 双方兵线预演：不是“补一条敌军箭头”，而是把“敌情—我情—选择”按
 ## 可考的 March 10—17 节点串起来。敌军位置来自 ops_v09 的 K1/K2/K3，
@@ -165,6 +218,7 @@ var access_state: Dictionary = {}
 var _font: Font
 var _placed: Array = []
 var _label_bounds := Rect2()
+var _pbox: Array = []
 var _view_from: Array = []
 var _view_to: Array = []
 var _view_t := 1.0
@@ -283,6 +337,399 @@ func _valid_bbox(b: Array) -> bool:
 # ---------------------------------------------------------------- 绘制
 
 func _draw() -> void:
+	if rehearsal_beat >= 0:
+		# 双方兵线预演保留原有的节拍叠层画法
+		_draw_legacy()
+		return
+	_draw_plan()
+
+# ---------------------------------------------------------------- 讲座样片风战役图（默认页）
+
+func _draw_plan() -> void:
+	_pbox = []
+	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
+	_draw_paper_texture()
+	# 页眉
+	_txt(Vector2(28, 40), "四渡赤水 · 战役图", 26, INK)
+	_txt(Vector2(28, 64), "1935 年 1—3 月 · 中央红军四渡赤水｜教学示意，非逐日 GPS", 15, INK_SOFT)
+	var mr := plan_rect()
+	_pbox = _fill_pbox(bbox, mr)
+	_placed.clear()
+	_label_bounds = mr.grow(-2.0)
+	draw_rect(mr, PAPER)
+	_draw_plan_rivers(mr)
+	_draw_plan_enemy(mr)
+	_draw_plan_red(mr)
+	_draw_plan_places(mr)
+	_draw_plan_focus(mr)
+	_draw_plan_frame(mr)
+	_draw_plan_legend(mr)
+	_draw_footer(mr)
+
+func plan_rect() -> Rect2:
+	var left := 22.0
+	var top := 80.0
+	var bottom := 44.0
+	var right := size.x - 22.0
+	return Rect2(left, top, maxf(120.0, right - left), maxf(120.0, size.y - top - bottom))
+
+## 把视野按等距经纬度长宽比撑满整块图框（不裁掉任何内容，只补边）。
+func _fill_pbox(b: Array, mr: Rect2) -> Array:
+	var out: Array = b.duplicate()
+	var c := GeoData.bbox_center(b)
+	var k := cos(deg_to_rad(c.y))
+	var w_km := (float(b[2]) - float(b[0])) * k
+	var h_km := float(b[3]) - float(b[1])
+	var target := mr.size.x / maxf(1.0, mr.size.y)
+	var cur := w_km / maxf(0.0001, h_km)
+	if cur < target:
+		var need_w := h_km * target / k
+		out[0] = c.x - need_w * 0.5
+		out[2] = c.x + need_w * 0.5
+	elif cur > target:
+		var need_h := w_km / target
+		out[1] = c.y - need_h * 0.5
+		out[3] = c.y + need_h * 0.5
+	return out
+
+func _txt_halo(pos: Vector2, text: String, size_px: int, color: Color, outline: int = 4) -> void:
+	if text == "":
+		return
+	draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, outline, Color(PAPER_LIGHT.r, PAPER_LIGHT.g, PAPER_LIGHT.b, 0.96))
+	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
+
+func _chip_size(text: String, size_px: int) -> Vector2:
+	return Vector2(_text_width(text, size_px) + 18.0, float(size_px) + 10.0)
+
+## 圆角实心标签（红底白字 / 蓝底白字），左上角定位。
+func _chip_at(top_left: Vector2, text: String, bg: Color, size_px: int = 14, fg: Color = Color(0.992, 0.976, 0.945)) -> Rect2:
+	var sz := _chip_size(text, size_px)
+	var r := Rect2(top_left, sz)
+	if _label_bounds.size.x > 0.0:
+		r.position.x = clampf(r.position.x, _label_bounds.position.x + 4.0, _label_bounds.end.x - sz.x - 4.0)
+		r.position.y = clampf(r.position.y, _label_bounds.position.y + 4.0, _label_bounds.end.y - sz.y - 4.0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(3)
+	draw_style_box(sb, r)
+	_txt(r.position + Vector2(9, float(size_px) + 2.0), text, size_px, fg)
+	_placed.append(r.grow(3.0))
+	return r
+
+## 带引线的标签：从锚点拉一根同色细线到标签最近边。
+func _chip_leader(anchor: Vector2, top_left: Vector2, text: String, bg: Color, size_px: int = 14) -> Rect2:
+	var sz := _chip_size(text, size_px)
+	var target := Vector2(clampf(anchor.x, top_left.x, top_left.x + sz.x), clampf(anchor.y, top_left.y, top_left.y + sz.y))
+	if target.distance_to(anchor) > 8.0:
+		draw_line(anchor, target, Color(bg.r, bg.g, bg.b, 0.6), 1.5, true)
+		draw_circle(anchor, 2.6, bg)
+	return _chip_at(top_left, text, bg, size_px)
+
+## 简笔小房子：三角屋顶 + 墙 + 门，底边中心落在 p 下方。
+func _draw_house(p: Vector2, col: Color = RED_DEEP, s: float = 1.0) -> void:
+	var w := 18.0 * s
+	var wall_h := 8.0 * s
+	var roof_h := 9.0 * s
+	var top := p.y - (wall_h + roof_h) * 0.5 - 0.5
+	var xl := p.x - w * 0.5
+	var xr := p.x + w * 0.5
+	var wall_top := top + roof_h
+	var wall_bot := wall_top + wall_h
+	# 纸色描边圈，压住底下的路线
+	var halo := PAPER_LIGHT
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(p.x, top - 3.0 * s), Vector2(xr + 3.5 * s, wall_top + 1.0), Vector2(xl - 3.5 * s, wall_top + 1.0)]), halo)
+	draw_rect(Rect2(xl - 2.5 * s, wall_top, w + 5.0 * s, wall_h + 2.5 * s), halo)
+	# 屋顶
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(p.x, top), Vector2(xr + 1.5 * s, wall_top), Vector2(xl - 1.5 * s, wall_top)]), col)
+	# 墙（纸色填充 + 红边）
+	draw_rect(Rect2(xl, wall_top, w, wall_h), PAPER_LIGHT)
+	draw_rect(Rect2(xl, wall_top, w, wall_h), col, false, 1.8 * s)
+	# 门
+	var dw := w * 0.28
+	var dh := wall_h * 0.62
+	draw_rect(Rect2(p.x - dw * 0.5, wall_bot - dh, dw, dh), col)
+
+func _draw_plan_rivers(mr: Rect2) -> void:
+	var clip_rect := mr.grow(-1.0)
+	for seg in GeoData.rivers:
+		var d: Dictionary = seg
+		var pts: Array = d.get("pts", [])
+		if pts.size() < 2:
+			continue
+		for i in range(pts.size() - 1):
+			var a: Array = pts[i]
+			var b: Array = pts[i + 1]
+			if a.size() < 2 or b.size() < 2:
+				continue
+			var clipped := _clip(_p(float(a[0]), float(a[1]), mr), _p(float(b[0]), float(b[1]), mr), clip_rect)
+			if clipped.size() != 2:
+				continue
+			var ca: Vector2 = clipped[0]
+			var cb: Vector2 = clipped[1]
+			draw_line(ca, cb, Color(PAPER_LIGHT.r, PAPER_LIGHT.g, PAPER_LIGHT.b, 0.85), 5.2, true)
+			draw_line(ca, cb, RIVER, 2.2, true)
+	# 河名：找离锚点最近的河道折点放“赤水河”
+	var best := Vector2.INF
+	var best_d := 1e9
+	var anchor := _p(float(PLAN_RIVER_LABEL_AT[0]), float(PLAN_RIVER_LABEL_AT[1]), mr)
+	for seg in GeoData.rivers:
+		for raw in (seg as Dictionary).get("pts", []):
+			var q: Array = raw
+			if q.size() < 2:
+				continue
+			var sp := _p(float(q[0]), float(q[1]), mr)
+			if not mr.has_point(sp):
+				continue
+			var dd := sp.distance_squared_to(anchor)
+			if dd < best_d:
+				best_d = dd
+				best = sp
+	if best != Vector2.INF:
+		var rl := "赤水河"
+		var rw := _text_width(rl, 15) + 8.0
+		draw_string_outline(_font, best + Vector2(12 - rw * 0.5, 26), rl, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 3, Color(PAPER_LIGHT.r, PAPER_LIGHT.g, PAPER_LIGHT.b, 0.96))
+		draw_string(_font, best + Vector2(12 - rw * 0.5, 26), rl, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.33, 0.51, 0.68))
+		_placed.append(Rect2(best + Vector2(12 - rw * 0.5, 8), Vector2(rw, 20)))
+
+## 蓝色虚线箭头（敌军），带蓝底白字标签。
+func _draw_plan_dashed_enemy(pts: Array, mr: Rect2, top_left: Vector2, label: String) -> Vector2:
+	var last_a := Vector2.ZERO
+	var last_b := Vector2.ZERO
+	var drew := false
+	for i in range(pts.size() - 1):
+		var a: Array = pts[i]
+		var b: Array = pts[i + 1]
+		var clipped := _clip(_p(float(a[0]), float(a[1]), mr), _p(float(b[0]), float(b[1]), mr), mr.grow(-1.0))
+		if clipped.size() != 2:
+			continue
+		var ca: Vector2 = clipped[0]
+		var cb: Vector2 = clipped[1]
+		draw_dashed_line(ca, cb, Color(PAPER_LIGHT.r, PAPER_LIGHT.g, PAPER_LIGHT.b, 0.9), 6.4, 11.0, true, true)
+		draw_dashed_line(ca, cb, BLUE, 3.0, 11.0, true, true)
+		last_a = ca
+		last_b = cb
+		drew = true
+	if not drew:
+		return Vector2.ZERO
+	_arrowhead(last_b, last_b - last_a, BLUE, 22.0, 11.0)
+	if label != "":
+		_chip_leader(last_b, top_left, label, BLUE, 14)
+	return last_b
+
+func _draw_plan_enemy(mr: Rect2) -> void:
+	# 1) 可考的敌军示意路线（K2 / K3）
+	for raw in GeoData.routes:
+		var r: Dictionary = raw
+		if str(r.get("side", "")) != "kmt":
+			continue
+		var rid := str(r.get("event", ""))
+		var pts: Array = r.get("points", [])
+		if pts.size() < 2:
+			continue
+		var mid: Array = pts[int(pts.size() / 2)]
+		var mp := _p(float(mid[0]), float(mid[1]), mr)
+		var off: Vector2 = PLAN_ENEMY_OFFSET.get(rid, Vector2(10, 10))
+		_draw_plan_dashed_enemy(pts, mr, mp + off, str(PLAN_ENEMY_CHIP.get(rid, r.get("label", ""))))
+	# 注：敌军主力西压川南等“态势示意”长箭头只在双方兵线预演里出现，战役图默认页不叠。
+
+func _draw_plan_red(mr: Rect2) -> void:
+	var clip_rect := mr.grow(-1.0)
+	for raw in GeoData.campaign_routes:
+		var ev: Dictionary = raw
+		var rid := str(ev.get("id", ""))
+		var segs: Array = ev.get("segments", [])
+		var last_a := Vector2.ZERO
+		var last_b := Vector2.ZERO
+		var last_seg_idx := -1
+		for si in segs.size():
+			var pts: Array = (segs[si] as Dictionary).get("points", [])
+			if pts.size() < 2:
+				continue
+			last_seg_idx = si
+		if last_seg_idx < 0:
+			continue
+		for si in segs.size():
+			var pts: Array = (segs[si] as Dictionary).get("points", [])
+			if pts.size() < 2:
+				continue
+			var prev := Vector2.ZERO
+			var have_prev := false
+			for i in pts.size():
+				var q: Array = pts[i]
+				var sp := _p(float(q[0]), float(q[1]), mr)
+				if have_prev:
+					var clipped := _clip(prev, sp, clip_rect)
+					if clipped.size() == 2:
+						var ca: Vector2 = clipped[0]
+						var cb: Vector2 = clipped[1]
+						draw_line(ca, cb, Color(PAPER_LIGHT.r, PAPER_LIGHT.g, PAPER_LIGHT.b, 0.96), 10.0, true)
+						draw_line(ca, cb, RED, 5.2, true)
+						last_a = ca
+						last_b = cb
+				prev = sp
+				have_prev = true
+		if last_b != Vector2.ZERO:
+			_arrowhead(last_b, last_b - last_a, RED, 26.0, 13.0)
+		# 每渡在对应渡口旁挂红底白字标签
+		var anchor_id := str(PLAN_ROUTE_ANCHOR.get(rid, ""))
+		var loc := GeoData.location(anchor_id)
+		if not loc.is_empty():
+			var ap := _p(float(loc.get("lon", 0.0)), float(loc.get("lat", 0.0)), mr)
+			var off: Vector2 = PLAN_ROUTE_OFFSET.get(rid, Vector2(8, -24))
+			_chip_leader(ap, ap + off, str(PLAN_ROUTE_CHIP.get(rid, rid)), RED, 15)
+	# 路线总标注（与样片“红军路线”同一位置感：贴在二渡东进的长弧线上方）
+	var best_v := Vector2.INF
+	var best_d := 1e9
+	var title_ref := _p(float(PLAN_ROUTE_TITLE_AT[0]), float(PLAN_ROUTE_TITLE_AT[1]), mr)
+	for raw in GeoData.campaign_routes:
+		var ev2: Dictionary = raw
+		if str(ev2.get("id", "")) != "C2":
+			continue
+		for sraw in ev2.get("segments", []):
+			for qraw in (sraw as Dictionary).get("points", []):
+				var q2: Array = qraw
+				if q2.size() < 2:
+					continue
+				var sp2 := _p(float(q2[0]), float(q2[1]), mr)
+				var dd2 := sp2.distance_squared_to(title_ref)
+				if dd2 < best_d:
+					best_d = dd2
+					best_v = sp2
+	if best_v != Vector2.INF:
+		_chip_at(best_v + PLAN_ROUTE_TITLE_OFFSET, "红军路线", RED, 14)
+
+func _draw_plan_places(mr: Rect2) -> void:
+	for raw in GeoData.locations:
+		var d: Dictionary = raw
+		var lid := str(d.get("location_id", ""))
+		var lon := float(d.get("lon", 0.0))
+		var lat := float(d.get("lat", 0.0))
+		if not GeoData.bbox_contains(bbox, lon, lat, 0.02):
+			continue
+		var p := _p(lon, lat, mr)
+		if not mr.grow(4.0).has_point(p):
+			continue
+		if PLAN_MEETING.has(lid):
+			_draw_house(p)
+			_plan_label(p + Vector2(0, -2), str(PLAN_MEETING[lid]), 19, INK, true)
+		elif PLAN_FERRIES.has(lid):
+			# 渡口：红方块 + 纸心
+			draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), PAPER_LIGHT)
+			draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), RED_DEEP)
+			draw_rect(Rect2(p - Vector2(1.5, 1.5), Vector2(3, 3)), PAPER_LIGHT)
+			_plan_label(p, str(PLAN_PLACE_NAME.get(lid, d.get("name", lid))), 16, INK, false)
+		else:
+			draw_circle(p, 4.2, PAPER_LIGHT)
+			draw_circle(p, 3.0, INK)
+			_plan_label(p, str(PLAN_PLACE_NAME.get(lid, d.get("name", lid))), 15, INK, false)
+
+## 描边文字地名；按候选方位自动避让已占位置（标签框、其他地名）。
+func _plan_label(p: Vector2, text: String, size_px: int, color: Color, bold: bool) -> bool:
+	if text == "":
+		return false
+	var w := _text_width(text, size_px) + 4.0
+	var h := float(size_px) + 4.0
+	var cands := [
+		Vector2(10, 6), Vector2(-w - 10, 6),
+		Vector2(10, -size_px - 2), Vector2(-w - 10, -size_px - 2),
+		Vector2(10, -h * 0.5 + 4), Vector2(-w - 10, -h * 0.5 + 4),
+		Vector2(10, h + 2), Vector2(-w - 10, h + 2),
+		Vector2(10, -h - 6), Vector2(-w - 10, -h - 6),
+	]
+	for off in cands:
+		var r := Rect2(p + off + Vector2(0, -size_px + 2), Vector2(w, h))
+		if not _label_bounds.encloses(r):
+			continue
+		var clash := false
+		for other in _placed:
+			if (other as Rect2).grow(2.0).intersects(r):
+				clash = true
+				break
+		if clash:
+			continue
+		# 画在基线：r.position.y 是文字框顶，基线 ≈ top + size_px
+		_txt_halo(Vector2(r.position.x + 2.0, r.position.y + float(size_px)), text, size_px, color, 5 if bold else 4)
+		_placed.append(r)
+		return true
+	return false
+
+func _draw_plan_focus(mr: Rect2) -> void:
+	if focus_id == "":
+		return
+	var l := GeoData.location(focus_id)
+	if l.is_empty():
+		return
+	if not GeoData.bbox_contains(bbox, float(l.get("lon", 0.0)), float(l.get("lat", 0.0)), 0.02):
+		return
+	var p := _p(float(l.get("lon", 0.0)), float(l.get("lat", 0.0)), mr)
+	draw_arc(p, 15.0, 0, TAU, 40, Color(RED.r, RED.g, RED.b, 0.95), 2.4)
+	draw_arc(p, 20.0, 0, TAU, 40, Color(RED.r, RED.g, RED.b, 0.45), 1.2)
+	var note := "当前关注 · %s" % str(PLAN_MEETING.get(focus_id, PLAN_PLACE_NAME.get(focus_id, GeoData.focus_name(focus_id))))
+	var sz := _chip_size(note, 15)
+	_chip_at(mr.position + Vector2(14, 14), note, RED, 15)
+
+func _draw_plan_frame(mr: Rect2) -> void:
+	# 图框
+	draw_rect(mr, Color(0.45, 0.39, 0.31), false, 1.8)
+	# 指北针（右上角，样片同位）
+	var n := Vector2(mr.end.x - 34.0, mr.position.y + 30.0)
+	draw_line(n + Vector2(0, 30), n + Vector2(0, -22), INK, 2.0, true)
+	draw_colored_polygon(PackedVector2Array([n + Vector2(0, -34), n + Vector2(-7, -16), n + Vector2(7, -16)]), INK)
+	draw_colored_polygon(PackedVector2Array([n + Vector2(0, -34), n + Vector2(0, -16), n + Vector2(7, -16)]), Color(INK.r, INK.g, INK.b, 0.55))
+	_txt_halo(n + Vector2(-5, -40), "N", 14, INK, 3)
+	# 比例尺（右下角）
+	var span_km := GeoData.bbox_span_km(_pbox if _pbox.size() == 4 else bbox)
+	var km := 20.0
+	if span_km < 60:
+		km = 10.0
+	elif span_km > 220:
+		km = 50.0
+	var px := km / maxf(0.001, span_km) * mr.size.x
+	var s0 := Vector2(mr.end.x - 28.0 - px, mr.end.y - 22.0)
+	draw_line(s0, s0 + Vector2(px, 0), INK, 2.4, true)
+	draw_line(s0 + Vector2(0, -5), s0 + Vector2(0, 5), INK, 1.6, true)
+	draw_line(s0 + Vector2(px, -5), s0 + Vector2(px, 5), INK, 1.6, true)
+	_txt_halo(s0 + Vector2(px * 0.5 - 16, 20), "约 %d km" % int(km), 13, INK, 3)
+
+func _draw_plan_legend(mr: Rect2) -> void:
+	var rows := 5
+	var row_h := 25.0
+	var w := 258.0
+	var h := float(rows) * row_h + 20.0
+	var box := Rect2(mr.position + Vector2(14, mr.size.y - 14 - h), Vector2(w, h))
+	draw_rect(box, Color(PAPER_LIGHT.r, PAPER_LIGHT.g, PAPER_LIGHT.b, 0.93))
+	draw_rect(box, Color(0.45, 0.39, 0.31, 0.75), false, 1.2)
+	var x := box.position.x + 14.0
+	var y := box.position.y + 14.0
+	# 红军路线
+	var la := Vector2(x, y + 6)
+	var lb := Vector2(x + 44, y + 6)
+	draw_line(la, lb, RED, 4.6, true)
+	_arrowhead(lb + Vector2(7, 0), Vector2(1, 0), RED, 13.0, 6.5)
+	_txt(Vector2(x + 62, y + 11), "红军路线（一渡—四渡）", 15, INK)
+	y += row_h
+	# 敌军兵线
+	draw_dashed_line(Vector2(x, y + 6), Vector2(x + 44, y + 6), BLUE, 2.8, 9.0, true, true)
+	_arrowhead(Vector2(x + 52, y + 6), Vector2(1, 0), BLUE, 12.0, 6.0)
+	_txt(Vector2(x + 62, y + 11), "敌军兵线（示意）", 15, INK)
+	y += row_h
+	# 会议地点
+	_draw_house(Vector2(x + 20, y + 6), RED_DEEP, 0.62)
+	_txt(Vector2(x + 62, y + 11), "会议地点（小房子）", 15, INK)
+	y += row_h
+	# 渡口
+	draw_rect(Rect2(x + 16, y + 2, 9, 9), RED_DEEP)
+	draw_rect(Rect2(x + 19, y + 5, 3, 3), PAPER_LIGHT)
+	_txt(Vector2(x + 62, y + 11), "渡口", 15, INK)
+	y += row_h
+	# 河道
+	draw_line(Vector2(x, y + 6), Vector2(x + 44, y + 6), RIVER, 2.6, true)
+	_txt(Vector2(x + 62, y + 11), "赤水河（细蓝线）", 15, INK)
+
+func _draw_legacy() -> void:
+	_pbox = []
 	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
 	_draw_paper_texture()
 	# 双线档案边框
@@ -348,7 +795,8 @@ func map_rect() -> Rect2:
 	return Rect2(avail.position + (avail.size - Vector2(fit_w, fit_h)) * 0.5, Vector2(fit_w, fit_h))
 
 func _p(lon: float, lat: float, mr: Rect2) -> Vector2:
-	return mr.position + GeoData.project(lon, lat, bbox) * mr.size
+	var pb: Array = _pbox if _pbox.size() == 4 else bbox
+	return mr.position + GeoData.project(lon, lat, pb) * mr.size
 
 func _relief_layer() -> Dictionary:
 	return GeoData.relief_for(bbox)
@@ -1230,9 +1678,8 @@ func _legend_line(x: float, y: float, col: Color, glyph: String, label: String) 
 func _draw_footer(mr: Rect2) -> void:
 	if compact:
 		return
-	var y := size.y - 32.0
-	_txt(Vector2(30, y), "底图：AWS Terrain Tiles（DEM）· 河道：© OpenStreetMap contributors · 地点为候选位置｜教学示意，非精确还原，非审图成果", 14, INK_SOFT)
-	draw_line(Vector2(30, mr.end.y + 8), Vector2(size.x - 24, mr.end.y + 8), Color(0.35, 0.30, 0.22, 0.35), 1.0)
+	var y := size.y - 26.0
+	_txt(Vector2(26, y), "底图：AWS Terrain Tiles（DEM）· 河道：© OpenStreetMap contributors · 地点为候选位置｜教学示意，非精确还原，非审图成果", 12, INK_SOFT)
 
 func _draw_paper_texture() -> void:
 	# 轻纸纹：等距细线，避免大面积纯色
