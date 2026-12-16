@@ -28,5 +28,8 @@ func _ready() -> void:
 
 func _on_exit() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	# 主动回入口：让入口页这一次不要被缓存的教师状态自动拉回场景。
+	if AppNav != null:
+		AppNav.hub_back_suppress = true
 	# 延迟到帧尾再切场景：Esc 的处理函数在信号返回后还要收尾，不能当场把本场景拆掉。
 	get_tree().change_scene_to_file.call_deferred(HUB_SCENE)

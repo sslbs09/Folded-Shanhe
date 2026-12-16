@@ -281,6 +281,7 @@ func _demo_exit() -> void:
 	var nav := get_node_or_null("/root/AppNav")
 	if nav != null:
 		nav.set("vr_requested", false)
+		nav.set("hub_back_suppress", true)
 	print("[VRWHOLE] demo exit to hub")
 	get_tree().change_scene_to_file.call_deferred(HUB_SCENE)
 

@@ -12,6 +12,8 @@ extends Control
 ##       覆盖整部作品而不是单个堂屋场景。
 ##
 ## 切片和完整课程仍是各自独立的场景，入口只负责选择，不把两套状态混在一起。
+## 多主机课堂：入口页连上教师端即把状态记为「作品入口」，收到教师 state 自动进入对应场景
+## （完整课程/苟坝会议/纪念切片）并跟随后续状态；学生按 F10/Esc 主动回入口那一次不弹回。
 
 const BODY_FONT := preload("res://assets/fonts/SourceHanSansCN-Regular.otf")
 const TITLE_FONT := preload("res://assets/fonts/NotoSerifSC-VF.ttf")
@@ -35,21 +37,83 @@ var _vr_button: Button
 var _reader_button: Button
 var _hubtest := false
 var _route := ""
+## 教师端状态自动跟随（多主机课堂）：入口页连上教师端后，收到 state 就自动进入对应场景，
+## 并把「作品入口」状态回传给教师主机表；从场景里主动回入口（F10/Esc）那一次不弹回去。
+var _entering := false
 
 
 func _ready() -> void:
 	get_window().title = "折叠的山河 · 入口"
 	# 从研究室/堂屋按 F10 返回时，3D 环视可能把鼠标锁在 CAPTURED，入口页必须恢复可见鼠标。
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var came_back := false
 	if AppNav != null:
 		# 回到入口即结束上一次「VR 全作品」请求，避免之后点完整课程仍带着 XR 标志。
 		AppNav.vr_requested = false
+		came_back = bool(AppNav.hub_back_suppress)
+		AppNav.hub_back_suppress = false
 	_parse_args()
 	_build_ui()
 	if _hubtest:
 		call_deferred("_run_hubtest")
-	elif not _route.is_empty():
+		return
+	if not _route.is_empty():
 		call_deferred("_run_route")
+		return
+	if TeachingSession != null:
+		TeachingSession.state_changed.connect(_on_teacher_state)
+		TeachingSession.connection_changed.connect(_on_teacher_conn)
+		if TeachingSession.is_connected_to_teacher():
+			_report_hub_status()
+		# 老师可能先发布、主机后开机：TeachingSession 已缓存最后一帧状态，直接跟随进入；
+		# 但学生主动回入口（F10/Esc）那一次不拉回去，等教师发来新状态再进。
+		if not came_back and not TeachingSession.state.is_empty():
+			call_deferred("_follow_teacher_state", TeachingSession.state)
+
+
+func _on_teacher_conn(ok: bool) -> void:
+	if ok:
+		_report_hub_status()
+
+
+func _on_teacher_state(s: Dictionary) -> void:
+	if _entering:
+		return
+	_follow_teacher_state(s)
+
+
+## 把入口页状态回传教师主机表：learning_mode=free_browse + scene=entrance → 教师页显示「作品入口」。
+func _report_hub_status() -> void:
+	if TeachingSession == null or not TeachingSession.is_connected_to_teacher():
+		return
+	TeachingSession.report_status({
+		"student_id": "local",
+		"scene": "entrance",
+		"scene_mode": "hub",
+		"learning_mode": "free_browse",
+		"gouba_revealed": false,
+		"ts": int(Time.get_unix_time_from_system()),
+	})
+
+
+func _follow_teacher_state(s: Dictionary) -> void:
+	if _entering:
+		return
+	var scene_mode := str(s.get("scene_mode", "research_room"))
+	var chapter := str(s.get("chapter_id", ""))
+	var target := "res://scenes/experience/research_room.tscn"
+	var label := "完整课程"
+	if scene_mode == "anniversary":
+		target = "res://scenes/experience/anniversary_slice.tscn"
+		label = "90 周年切片"
+	elif scene_mode == "meeting" and chapter == "N4_gouba":
+		label = "完整课程 · 苟坝会议"
+	# research_room / meeting 都进完整课程：研究室 _on_started 会按缓存的 state 应用章节、桌 A/B，
+	# scene_mode=meeting 时直接进苟坝会议；切片场景也会自己读缓存 state 翻到对应章。
+	_entering = true
+	print("[HUB] 教师端状态到达 → 自动进入%s（chapter=%s scene=%s rev=%d）" % [
+		label, chapter, scene_mode, int(s.get("revision", -1))])
+	get_tree().change_scene_to_file.call_deferred(target)
 
 
 func _process(_delta: float) -> void:

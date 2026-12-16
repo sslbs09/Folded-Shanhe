@@ -80,13 +80,15 @@ func _process(delta: float) -> void:
 	if st == WebSocketPeer.STATE_OPEN:
 		if not connected:
 			connected = true
-			connection_changed.emit(true)
+			# 先发 hello 登记主机名，再通知各场景：场景在 connection_changed 里立刻回传的首帧状态
+			# 必须落在主机名下（否则会被服务端当成浏览器学生状态，主机表 status 一直是 null）。
 			peer.send_text(JSON.stringify({
 				"type": "hello",
 				"app": "shanhe",
 				"host": host_name,
 				"version": str(ProjectSettings.get_setting("application/config/version", "")),
 			}))
+			connection_changed.emit(true)
 			print("[TEACH] connected ", endpoint_label(), " host=", host_name)
 		while peer.get_available_packet_count() > 0:
 			var txt := peer.get_packet().get_string_from_utf8()
