@@ -29,6 +29,7 @@ const DEMO_MOVE_SPEED := 1.1
 const DEMO_TURN_DEG := 30.0
 
 var _shot_dir := ""
+var _vrshot_path := ""
 var _done := false
 var _demo_on := false
 var _demo_cam: Camera3D = null
@@ -36,18 +37,64 @@ var _demo_board: Node3D = null
 var _demo_yaw := 0.0
 var _demo_pitch := 0.0
 var _demo_pos := DEMO_EYE_POS
+## 演示视野中心准星（屏幕正中的十字 + 圆点；对着课程板时变金色，提示「可点」）。
+var _reticle: DemoReticle = null
+var _reticle_on_board := false
+var _demo_hover_cd := 0.0
+
+## 屏幕空间准星：画在 CanvasLayer 上，始终位于视野正中（鼠标转头时它不动，像头显里的注视点）。
+class DemoReticle extends Control:
+	var hot := false
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var main := Color(1.0, 0.83, 0.38, 0.98) if hot else Color(0.98, 0.96, 0.90, 0.92)
+		var sh := Color(0.0, 0.0, 0.0, 0.62)
+		# 外圈（先深色粗底再亮色细圈，亮底纸面板 / 暗背景都看得清）
+		draw_arc(c, 14.0, 0.0, TAU, 44, sh, 4.0, true)
+		draw_arc(c, 14.0, 0.0, TAU, 44, main, 1.9, true)
+		# 四向短线 + 中心点
+		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			draw_line(c + d * 8.0, c + d * 21.0, sh, 4.6, true)
+			draw_line(c + d * 8.0, c + d * 21.0, main, 2.1, true)
+		draw_circle(c, 4.6, sh)
+		draw_circle(c, 2.7, main)
 
 func _ready() -> void:
 	process_priority = 500
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--xrfallbackshot="):
 			_shot_dir = a.get_slice("=", 1)
+		elif a.begins_with("--vrdemoshot="):
+			_vrshot_path = a.get_slice("=", 1)
 	if _shot_dir != "":
 		_run()
 		return
 	var nav := get_node_or_null("/root/AppNav")
 	if nav != null and bool(nav.get("vr_requested")):
 		_start_vr_demo()
+	if _vrshot_path != "":
+		call_deferred("_run_demo_shot")
+
+
+## --vrdemoshot=<png>：VR 全作品演示视野（含中心准星）落盘一张图，供验收留档后退出。
+func _run_demo_shot() -> void:
+	var guard := 0
+	while not _demo_on and guard < 1800:
+		await get_tree().process_frame
+		guard += 1
+	if not _demo_on:
+		printerr("[VRWHOLE] demoshot 失败：演示未启动")
+		get_tree().quit(1)
+		return
+	for i in 90:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute(_vrshot_path.get_base_dir())
+	img.save_png(_vrshot_path)
+	print("[VRWHOLE] demoshot=%s reticle=%s" % [_vrshot_path, str(_reticle != null)])
+	get_tree().quit(0)
 
 ## 等父级研究室把 course_nodes 加载好（父级 _ready 是异步的）。
 func _wait_room() -> Node:
@@ -208,9 +255,44 @@ func _start_vr_demo() -> void:
 	_demo_board = board
 	add_child(_make_vignette_layer())
 	_make_demo_hint()
+	_make_reticle()
 	_demo_on = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	print("[VRWHOLE] mode=demo headless_fallback=true board=true eye=%s cam_current=%s" % [str(DEMO_EYE_POS), str(get_viewport().get_camera_3d() == _demo_cam)])
+
+
+func _make_reticle() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 96
+	layer.name = "DemoReticleLayer"
+	_reticle = DemoReticle.new()
+	_reticle.name = "DemoReticle"
+	_reticle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_reticle)
+	add_child(layer)
+
+
+## 每帧把准星状态对到相机正前方：正对世界空间课程板时变金，并同步做一次悬停高亮（按钮变 hover 态）。
+func _demo_update_reticle(delta: float) -> void:
+	if _reticle == null or _demo_cam == null:
+		return
+	_demo_hover_cd = maxf(0.0, _demo_hover_cd - delta)
+	var hit_now := false
+	if _demo_board != null and bool(_demo_board.get("visible")):
+		var from := _demo_cam.global_position
+		var dir := -_demo_cam.global_transform.basis.z
+		var p: Variant = _demo_board.get("panel")
+		if p != null:
+			var h: Dictionary = p.call("ray_hit", from, dir)
+			hit_now = not h.is_empty()
+			if hit_now and _demo_hover_cd <= 0.0:
+				_demo_hover_cd = 0.07
+				_demo_board.call("try_hover", from, dir)
+	if hit_now != _reticle_on_board:
+		_reticle_on_board = hit_now
+		_reticle.hot = hit_now
+		_reticle.queue_redraw()
 
 
 func _make_demo_hint() -> void:
@@ -244,7 +326,7 @@ func _make_demo_hint() -> void:
 	title.add_theme_color_override("font_color", Color(0.86, 0.72, 0.45))
 	v.add_child(title)
 	var keys := Label.new()
-	keys.text = "鼠标 转头 ｜ 左键 / 空格 点击课程板 ｜ Q / E 转 30° ｜ W / S 前后 ｜ Esc 退出 VR"
+	keys.text = "鼠标 转头 ｜ 中心准星对准课程板变金后 左键 / 空格 点击 ｜ Q / E 转 30° ｜ W / S 前后 ｜ Esc 退出 VR"
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	keys.add_theme_font_override("font", body)
 	keys.add_theme_font_size_override("font_size", 13)
@@ -307,6 +389,7 @@ func _process(delta: float) -> void:
 		_demo_pos.y = DEMO_EYE_POS.y
 	_demo_cam.global_position = _demo_pos
 	_demo_cam.rotation = Vector3(_demo_pitch, _demo_yaw, 0.0)
+	_demo_update_reticle(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -39,6 +39,10 @@ var bounds := Rect2(Vector2(-6.6, -4.6), Vector2(13.2, 9.2))
 var _held: Dictionary = {}   # controller -> Node3D
 var _snap_cooldown := 0.0
 var _laser: MeshInstance3D
+var _laser_box: BoxMesh
+## 手柄射线的命中准星（世界空间小圆环+圆点，拿在右手射线落点处；指到可交互物上变金）。
+var _reticle: MeshInstance3D
+var _reticle_mat: ShaderMaterial
 var _hover_cd := 0.0
 ## 舒适度（V19）：快转淡入淡出、移动晕影、地平线锁定
 var _fade_mat: ShaderMaterial
@@ -71,6 +75,7 @@ func _build_laser() -> void:
 	_laser = MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.004, 0.004, 2.5)
+	_laser_box = bm
 	_laser.mesh = bm
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.95, 0.80, 0.35, 0.35)
@@ -79,6 +84,67 @@ func _build_laser() -> void:
 	_laser.material_override = m
 	_laser.position.z = -1.25
 	right_hand.add_child(_laser)
+	_build_reticle()
+
+
+## 射线落点准星：始终朝向观察者的公告板小圆环 + 中心圆点（unshaded、不写深度，亮底/暗底都看得见）。
+func _build_reticle() -> void:
+	_reticle_mat = ShaderMaterial.new()
+	var s := Shader.new()
+	s.code = (
+		"shader_type spatial;\n"
+		+ "render_mode unshaded, cull_disabled, depth_test_disabled, blend_mix;\n"
+		+ "uniform vec4 tint : source_color = vec4(0.98, 0.96, 0.90, 0.95);\n"
+		+ "void vertex() {\n"
+		+ "  MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);\n"
+		+ "}\n"
+		+ "void fragment() {\n"
+		+ "  vec2 p = UV * 2.0 - 1.0;\n"
+		+ "  float d = length(p);\n"
+		+ "  float ring = smoothstep(0.50, 0.58, d) * (1.0 - smoothstep(0.68, 0.78, d));\n"
+		+ "  float dotc = 1.0 - smoothstep(0.10, 0.22, d);\n"
+		+ "  float m = max(ring, dotc);\n"
+		+ "  float halo = 1.0 - smoothstep(0.84, 0.98, d);\n"
+		+ "  ALBEDO = mix(vec3(0.0), tint.rgb, clamp(m * 1.2, 0.0, 1.0));\n"
+		+ "  ALPHA = max(m * tint.a, halo * 0.26);\n"
+		+ "}\n")
+	_reticle_mat.shader = s
+	_reticle = MeshInstance3D.new()
+	_reticle.name = "PointerReticle"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.052, 0.052)
+	_reticle.mesh = qm
+	_reticle.material_override = _reticle_mat
+	_reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_reticle.visible = false
+	add_child(_reticle)
+
+
+## 每帧：右手射线打一条物理射线，更新指示线长度与落点准星（指到 Interactable 时金色）。
+func _update_pointer() -> void:
+	if _laser == null or right_hand == null or _reticle == null:
+		return
+	var origin := right_hand.global_position
+	var dir := -right_hand.global_transform.basis.z
+	var to := origin + dir * 6.0
+	var prm := PhysicsRayQueryParameters3D.create(origin, to)
+	prm.collide_with_areas = true
+	prm.collide_with_bodies = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(prm)
+	if hit.is_empty():
+		_laser_box.size = Vector3(0.004, 0.004, 2.5)
+		_laser.position.z = -1.25
+		_reticle.visible = false
+		return
+	var hp: Vector3 = hit["position"]
+	var dist := clampf(origin.distance_to(hp), 0.08, 6.0)
+	_laser_box.size = Vector3(0.004, 0.004, dist)
+	_laser.position.z = -dist * 0.5
+	var col: Variant = hit["collider"]
+	var on_it := col is Interactable and (col as Interactable).can_interact()
+	_reticle.global_position = hp - dir * 0.012
+	_reticle.visible = true
+	_reticle_mat.set_shader_parameter("tint", Color(1.0, 0.82, 0.36, 0.98) if on_it else Color(0.98, 0.96, 0.90, 0.95))
 
 ## 舒适度三件套（世界空间、贴在相机近平面，双眼均渲染；桌面镜像亦可看到）：
 ##  1) 快转黑场：_fade_mat，快转瞬间闪黑打断视网膜流；
@@ -184,6 +250,7 @@ func _process(delta: float) -> void:
 	_snap_turn()
 	_thumbstick_terrain()
 	_process_comfort(delta)
+	_update_pointer()
 
 func _locomotion(delta: float) -> void:
 	var v2: Vector2 = left_hand.get_vector()
