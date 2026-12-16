@@ -65,6 +65,60 @@ const PLAN_ENEMY_OFFSET := {
 	"K2": Vector2(-24, 12),
 	"K3": Vector2(94, -87),
 }
+## 敌军外围兵力部署（全面示意）：战役图默认页常显，蓝虚线箭头从四面压向赤水河—
+## 遵义一带。只表示 1935 年 1—3 月国民党军各部的方向/驻守要点，不是逐日 GPS；
+## 每条都标“示意”，与红方四渡实线、预演节拍里可考的 K1/K2/K3 区分。
+## chip：标签左上角相对折线中点（锚点）的像素偏移（按 1600×1200 页面调）。
+const PLAN_ENEMY_SITUATION := [
+	{
+		"pts": [[105.18, 28.86], [105.45, 28.66], [105.72, 28.46], [105.86, 28.36]],
+		"label": "川军·长江南岸堵截（示意）",
+		"chip": Vector2(-260, -92)
+	},
+	{
+		"pts": [[106.46, 28.88], [106.28, 28.66], [106.12, 28.46], [106.05, 28.38]],
+		"label": "川军郭勋祺部·尾追（示意）",
+		"chip": Vector2(150, -100)
+	},
+	{
+		"pts": [[107.90, 27.68], [107.62, 27.73], [107.30, 27.77]],
+		"label": "中央军吴奇伟纵队·追击（示意）",
+		"chip": Vector2(-250, -148)
+	},
+	{
+		"pts": [[107.92, 27.28], [107.68, 27.34], [107.46, 27.40]],
+		"label": "湘军何键部·东线防堵（示意）",
+		"chip": Vector2(-120, -100)
+	},
+	{
+		"pts": [[104.98, 27.10], [105.36, 27.20], [105.74, 27.32], [106.08, 27.42]],
+		"label": "滇军孙渡纵队·安龚两旅（示意）",
+		"chip": Vector2(50, 82)
+	},
+	{
+		"pts": [[106.62, 28.07], [106.34, 28.105], [106.06, 28.135], [105.86, 28.16]],
+		"label": "敌主力·西压川南（示意）",
+		"chip": Vector2(-250, 64)
+	},
+]
+## 敌军驻军/碉堡要点（蓝方框+外圈，与预演同一套符号）。
+const PLAN_ENEMY_GARRISON := [
+	{
+		"at": [106.3108, 27.7247],
+		"label": "周浑元纵队·碉堡固守（示意）",
+		"chip": Vector2(-400, 37)
+	},
+	{
+		"at": [106.2167, 27.4625],
+		"label": "黔军王家烈部·驻新场（示意）",
+		"chip": Vector2(-262, -32)
+	},
+	{
+		"at": [106.90, 27.26],
+		"label": "黔军·乌江防线（示意）",
+		"chip": Vector2(-30, 34)
+	},
+]
 const PLAN_RIVER_LABEL_AT := [105.976, 27.756]
 ## 今省界示意（由 tools/map/extract_provinces.py 从省界 GeoJSON 裁出）
 const PROVINCES_PATH := "res://data/prototype/provinces_plan.json"
@@ -601,7 +655,44 @@ func _draw_plan_enemy(mr: Rect2) -> void:
 		var mp := _p(float(mid[0]), float(mid[1]), mr)
 		var off: Vector2 = PLAN_ENEMY_OFFSET.get(rid, Vector2(10, 10))
 		_draw_plan_dashed_enemy(pts, mr, mp + off, str(PLAN_ENEMY_CHIP.get(rid, r.get("label", ""))))
-	# 注：敌军主力西压川南等“态势示意”长箭头只在双方兵线预演里出现，战役图默认页不叠。
+	# 2) 外围敌军部署（川军/中央军/滇军/黔军/湘军）：先画箭头与驻军符号，再挂标签。
+	for raw in PLAN_ENEMY_SITUATION:
+		var e: Dictionary = raw
+		_draw_plan_enemy_situation(e, mr)
+	for raw in PLAN_ENEMY_GARRISON:
+		var g: Dictionary = raw
+		_draw_plan_enemy_garrison(g, mr)
+
+
+func _draw_plan_enemy_situation(e: Dictionary, mr: Rect2) -> void:
+	var pts: Array = e.get("pts", [])
+	if pts.size() < 2:
+		return
+	var mid: Array = pts[int(pts.size() / 2)]
+	var anchor := _p(float(mid[0]), float(mid[1]), mr)
+	_draw_plan_dashed_enemy(pts, mr, Vector2.ZERO, "")
+	var label := str(e.get("label", ""))
+	if label != "":
+		var off: Vector2 = e.get("chip", Vector2(10, 10))
+		_chip_leader(anchor, anchor + off, label, BLUE, 14)
+
+
+func _draw_plan_enemy_garrison(g: Dictionary, mr: Rect2) -> void:
+	var at: Array = g.get("at", [])
+	if at.size() < 2:
+		return
+	var p := _p(float(at[0]), float(at[1]), mr)
+	if not mr.grow(4.0).has_point(p):
+		return
+	# 与预演里同一套“驻军/碉堡”符号：蓝方框 + 外圈，和红方渡口红方块区分。
+	draw_circle(p, 15.0, Color(BLUE.r, BLUE.g, BLUE.b, 0.10))
+	draw_arc(p, 15.0, 0, TAU, 40, Color(BLUE.r, BLUE.g, BLUE.b, 0.42), 1.3)
+	draw_rect(Rect2(p - Vector2(7, 7), Vector2(14, 14)), BLUE)
+	draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color(0.96, 0.94, 0.87))
+	var label := str(g.get("label", ""))
+	if label != "":
+		var off: Vector2 = g.get("chip", Vector2(12, 12))
+		_chip_leader(p, p + off, label, BLUE, 14)
 
 func _draw_plan_red(mr: Rect2) -> void:
 	var clip_rect := mr.grow(-1.0)
@@ -763,9 +854,9 @@ func _draw_plan_frame(mr: Rect2) -> void:
 	_txt_halo(s0 + Vector2(px * 0.5 - 16, 20), "约 %d km" % int(km), 13, INK, 3)
 
 func _draw_plan_legend(mr: Rect2) -> void:
-	var rows := 6
+	var rows := 7
 	var row_h := 25.0
-	var w := 258.0
+	var w := 272.0
 	var h := float(rows) * row_h + 20.0
 	var box := Rect2(mr.position + Vector2(14, mr.size.y - 14 - h), Vector2(w, h))
 	draw_rect(box, Color(PAPER_LIGHT.r, PAPER_LIGHT.g, PAPER_LIGHT.b, 0.93))
@@ -783,6 +874,13 @@ func _draw_plan_legend(mr: Rect2) -> void:
 	draw_dashed_line(Vector2(x, y + 6), Vector2(x + 44, y + 6), BLUE, 2.8, 9.0, true, true)
 	_arrowhead(Vector2(x + 52, y + 6), Vector2(1, 0), BLUE, 12.0, 6.0)
 	_txt(Vector2(x + 62, y + 11), "敌军兵线（示意）", 15, INK)
+	y += row_h
+	# 敌军驻军/碉堡
+	draw_circle(Vector2(x + 20, y + 6), 11.0, Color(BLUE.r, BLUE.g, BLUE.b, 0.10))
+	draw_arc(Vector2(x + 20, y + 6), 11.0, 0, TAU, 32, Color(BLUE.r, BLUE.g, BLUE.b, 0.42), 1.2)
+	draw_rect(Rect2(x + 15, y + 1, 10, 10), BLUE)
+	draw_rect(Rect2(x + 18, y + 4, 4, 4), Color(0.96, 0.94, 0.87))
+	_txt(Vector2(x + 62, y + 11), "敌军驻军 / 碉堡（示意）", 15, INK)
 	y += row_h
 	# 会议地点
 	_draw_house(Vector2(x + 20, y + 6), RED_DEEP, 0.62)
