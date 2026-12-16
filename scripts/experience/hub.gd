@@ -99,6 +99,10 @@ func _report_hub_status() -> void:
 func _follow_teacher_state(s: Dictionary) -> void:
 	if _entering:
 		return
+	# --hubtest / --hubroute=… 是自动化探针入口：教师端服务若正开着并缓存了上一帧状态，
+	# 不能让它把探针从指定路线里拽走（真实用户不带这些参数，照常跟随教师端）。
+	if _hubtest or not _route.is_empty():
+		return
 	var scene_mode := str(s.get("scene_mode", "research_room"))
 	var chapter := str(s.get("chapter_id", ""))
 	var target := "res://scenes/experience/research_room.tscn"
