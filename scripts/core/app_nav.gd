@@ -7,6 +7,9 @@ extends CanvasLayer
 const BODY_FONT := preload("res://assets/fonts/SourceHanSansCN-Regular.otf")
 
 var _button: Button
+## 入口页「进入 VR · 全作品」设置的跨场景请求；main.gd::_detect_mode 读它去尝试 OpenXR，
+## XRFallback 在无运行时/头显时接管为桌面模拟头显视野。回入口即清零。
+var vr_requested := false
 
 
 func _ready() -> void:
@@ -82,4 +85,5 @@ func _go_home() -> void:
 		return
 	# 3D 环视会把鼠标锁成 CAPTURED；回入口前先恢复可见鼠标，否则入口页点不动。
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	vr_requested = false
 	get_tree().change_scene_to_file("res://scenes/experience/hub.tscn")

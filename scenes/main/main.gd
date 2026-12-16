@@ -90,7 +90,11 @@ func _detect_mode() -> void:
 	var engine_args := OS.get_cmdline_args()
 	var mode_idx := engine_args.find("--xr-mode")
 	var mode := engine_args[mode_idx + 1] if mode_idx >= 0 and mode_idx + 1 < engine_args.size() else "default"
-	var wants_xr := mode == "on" or (mode != "off" and (OS.has_feature("shanhe_xr") or OS.get_cmdline_user_args().has("--xr-auto")))
+	# 统一入口的「进入 VR · 全作品」：hub 设 AppNav.vr_requested → 这里尝试 OpenXR（整间研究室进 VR）。
+	# 无运行时/头显时 initialize 失败 → is_xr 保持 false，由 research_room_xr 上的 XRFallback 接管桌面演示视野。
+	var nav := get_node_or_null("/root/AppNav")
+	var vr_wanted := nav != null and bool(nav.get("vr_requested"))
+	var wants_xr := mode == "on" or (mode != "off" and (OS.has_feature("shanhe_xr") or OS.get_cmdline_user_args().has("--xr-auto") or vr_wanted))
 	# 关键：桌面包不要先调 find_interface。OpenXR loader 的探测本身就会
 	# 让无头显的桌面启动多等约 1–2 秒；只有确实想要 XR 时才加载它。
 	var xr_iface: XRInterface = null
@@ -99,8 +103,8 @@ func _detect_mode() -> void:
 		if xr_iface != null and (xr_iface.is_initialized() or xr_iface.initialize()):
 			is_xr = true
 			get_viewport().use_xr = true
-	print("[BOOT] 0/6 模式判定：%s（OpenXR 接口存在=%s）" %
-		["XR" if is_xr else "桌面调试", xr_iface != null])
+	print("[BOOT] 0/6 模式判定：%s（OpenXR 接口存在=%s，vr_requested=%s）" %
+		["XR" if is_xr else "桌面调试", xr_iface != null, str(vr_wanted)])
 
 # ---------------------------------------------------------------- 装配
 

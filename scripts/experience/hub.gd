@@ -1,11 +1,15 @@
 extends Control
 ## hub.gd —— 《折叠的山河》统一入口
 ##
-## 一个桌面包内提供四条入口：
+## 一个桌面包内提供四条入口 + 一条「整部作品 VR」通道：
 ##   1. 完整课程：研究教室（主工程 r9 路径）
 ##   2. 90 周年切片：8 章 / 约 25 分钟
-##   3. VR 堂屋：苟坝会议 1:1 堂屋 3D 漫游（参观模式，visit_only）
+##   3. 苟坝会议：之前设计的会议推演 UI（逐拍发言记录 + 立场判断 + 四张态势快照），
+##      其中的「进入堂屋漫游 (3D)」按钮再进 1:1 堂屋（参观模式 visit_only）
 ##   4. 纪念稿：不依赖讲解的自主阅读版
+##   VR 全作品：整间研究室进入 VR（research_room_xr）。有 OpenXR 运行时/头显即双眼立体 VR；
+##       没有头显时退到「桌面模拟头显视野」（世界空间课程板 + 鼠标转头 / W/S 走动 / Q/E 转身），
+##       覆盖整部作品而不是单个堂屋场景。
 ##
 ## 切片和完整课程仍是各自独立的场景，入口只负责选择，不把两套状态混在一起。
 
@@ -26,6 +30,7 @@ var _reader_layer: Control
 var _reader_text: RichTextLabel
 var _full_button: Button
 var _slice_button: Button
+var _meeting_button: Button
 var _vr_button: Button
 var _reader_button: Button
 var _hubtest := false
@@ -36,6 +41,9 @@ func _ready() -> void:
 	get_window().title = "折叠的山河 · 入口"
 	# 从研究室/堂屋按 F10 返回时，3D 环视可能把鼠标锁在 CAPTURED，入口页必须恢复可见鼠标。
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if AppNav != null:
+		# 回到入口即结束上一次「VR 全作品」请求，避免之后点完整课程仍带着 XR 标志。
+		AppNav.vr_requested = false
 	_parse_args()
 	_build_ui()
 	if _hubtest:
@@ -63,8 +71,10 @@ func _run_route() -> void:
 			_on_full_course()
 		"slice":
 			_on_slice()
+		"meeting":
+			_on_meeting()
 		"vr":
-			_on_vr_walk()
+			_on_vr_whole()
 		"reader":
 			_on_reader()
 		_:
@@ -113,7 +123,7 @@ func _build_ui() -> void:
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_root.add_child(subtitle)
 
-	var desc := _label("同一部作品，四种进入方式：完整课程、25 分钟切片、VR 堂屋漫游，或者先读纪念稿。", 16, C_MUTED)
+	var desc := _label("同一部作品，四种走法：完整课程、25 分钟切片、苟坝会议推演（发言记录），或者先读纪念稿；也可以整部作品进 VR。", 16, C_MUTED)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(820, 0)
@@ -145,12 +155,12 @@ func _build_ui() -> void:
 		false,
 	))
 	cards.add_child(_card(
-		"VR 漫游",
-		"苟坝堂屋",
-		"1:1 会址堂屋 3D 漫游：WASD 走动、按住右键拖动环视；参观模式，不改学习记录。",
-		"进入 VR 堂屋  →",
+		"苟坝会议",
+		"发言记录与推演",
+		"之前设计的会议 UI：六人逐拍发言记录、立场判断、四张态势快照；可再进 1:1 堂屋漫游。",
+		"进入苟坝会议  →",
 		false,
-		_on_vr_walk,
+		_on_meeting,
 		false,
 	))
 	cards.add_child(_card(
@@ -163,12 +173,15 @@ func _build_ui() -> void:
 		true,
 	))
 
-	_main_root.add_child(_spacer(8))
+	_main_root.add_child(_spacer(6))
+	_main_root.add_child(_build_vr_strip())
+
+	_main_root.add_child(_spacer(4))
 
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 12)
 	_main_root.add_child(footer)
-	var foot_left := _label("桌面键鼠  ·  F11 全屏  ·  进入后按 F10 返回入口", 12, C_MUTED)
+	var foot_left := _label("桌面键鼠  ·  F11 全屏  ·  进入后按 F10 返回入口  ·  VR 全作品：有 OpenXR 头显直连，无头显时进桌面模拟头显视野", 12, C_MUTED)
 	foot_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(foot_left)
 	var quit_btn := _small_button("退出")
@@ -176,6 +189,43 @@ func _build_ui() -> void:
 	footer.add_child(quit_btn)
 
 	_build_reader()
+
+
+## 整部作品的 VR 通道：放在四张卡片下面的一条横幅，不再占一张卡片。
+func _build_vr_strip() -> PanelContainer:
+	var strip := PanelContainer.new()
+	strip.name = "VRWholeStrip"
+	strip.custom_minimum_size = Vector2(1000, 0)
+	strip.add_theme_stylebox_override("panel", _panel_style(C_PANEL_2, C_GOLD))
+
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 18)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 10)
+	pad.add_theme_constant_override("margin_bottom", 10)
+	strip.add_child(pad)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	pad.add_child(row)
+
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 2)
+	row.add_child(col)
+	col.add_child(_label("VR  ·  整部作品（不是单个场景）", 12, C_GOLD))
+	var body := _label("整间研究室进入 VR：世界空间课程板、讲台、地图与苟坝会议。有 OpenXR 头显时双眼立体；无头显时进入桌面模拟头显视野（鼠标转头 · Q/E 转 30° · W/S 走动 · Esc 退出）。", 13, C_MUTED)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(body)
+
+	var btn := _button("进入 VR · 全作品  →", false)
+	btn.custom_minimum_size = Vector2(210, 44)
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.pressed.connect(_on_vr_whole)
+	row.add_child(btn)
+	_vr_button = btn
+	return strip
 
 
 func _build_reader() -> void:
@@ -280,8 +330,8 @@ func _card(kicker_text: String, title_text: String, body_text: String, button_te
 		_full_button = btn
 	elif title_text == "25 分钟切片":
 		_slice_button = btn
-	elif title_text == "苟坝堂屋":
-		_vr_button = btn
+	elif title_text == "发言记录与推演":
+		_meeting_button = btn
 	elif title_text == "四渡赤水纪念稿":
 		_reader_button = btn
 	if outlined:
@@ -377,8 +427,17 @@ func _on_slice() -> void:
 	get_tree().change_scene_to_file("res://scenes/experience/anniversary_slice.tscn")
 
 
-func _on_vr_walk() -> void:
-	get_tree().change_scene_to_file("res://scenes/experience/gouba_walk.tscn")
+func _on_meeting() -> void:
+	get_tree().change_scene_to_file("res://scenes/experience/gouba_meeting_entry.tscn")
+
+
+func _on_vr_whole() -> void:
+	# 整部作品进 VR：进 XR 版研究室（research_room_xr → research_room + XRFallback）。
+	# main.gd 的 _detect_mode 会读 AppNav.vr_requested 去尝试 OpenXR；
+	# 没有运行时/头显时 XRFallback 接管为「桌面模拟头显视野」，不是单场景堂屋。
+	if AppNav != null:
+		AppNav.vr_requested = true
+	get_tree().change_scene_to_file("res://scenes/xr/research_room_xr.tscn")
 
 
 func _on_reader() -> void:
@@ -415,11 +474,11 @@ func _run_hubtest() -> void:
 	if _reader_text != null:
 		chars = _reader_text.get_total_character_count()
 	_close_reader()
-	var ok := _full_button != null and _slice_button != null and _vr_button != null \
-		and _reader_button != null and chars > 500
-	print("[HUB] %s：完整课程=%s / 切片=%s / VR堂屋=%s / 纪念稿=%s / 文本=%d" % [
+	var ok := _full_button != null and _slice_button != null and _meeting_button != null \
+		and _vr_button != null and _reader_button != null and chars > 500
+	print("[HUB] %s：完整课程=%s / 切片=%s / 苟坝会议=%s / 纪念稿=%s / VR全作品=%s / 文本=%d" % [
 		"PASS" if ok else "FAIL",
-		str(_full_button != null), str(_slice_button != null), str(_vr_button != null),
-		str(_reader_button != null), chars,
+		str(_full_button != null), str(_slice_button != null), str(_meeting_button != null),
+		str(_reader_button != null), str(_vr_button != null), chars,
 	])
 	get_tree().quit(0 if ok else 1)

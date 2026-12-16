@@ -71,6 +71,9 @@ var _xr_meeting_origin_saved := false
 func _ready() -> void:
 	get_window().title = "折叠的山河 · 四渡赤水历史研究室"
 	process_priority = 1000
+	var nav := get_node_or_null("/root/AppNav")
+	if nav != null and bool(nav.get("vr_requested")):
+		print("[VRWHOLE] route=research_room_xr scene=%s" % name)
 	_build_ui()
 	var ps: PackedScene = load(MAIN_SCENE)
 	if ps == null:
@@ -776,7 +779,10 @@ func _on_started(resumed: bool) -> void:
 func _visit_meeting() -> void:
 	if started or visiting_meeting != null or start_panel == null or browsing_atlas:
 		return
-	_open_gouba_walk(false)
+	# 之前设计的会议推演 UI（逐拍发言记录 + 立场判断 + 态势快照）在独立入口场景里；
+	# 堂屋 3D 漫游是那页底部的「进入堂屋漫游 (3D)」按钮，入口不再直达光秃秃的堂屋。
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	get_tree().change_scene_to_file.call_deferred("res://scenes/experience/gouba_meeting_entry.tscn")
 
 ## 从课堂会议或入口进入 1:1 堂屋漫游。漫游是独立的 3D 参观层，
 ## 不改变课程节拍、判断和学习记录；退出后回到原入口或会议记录页。

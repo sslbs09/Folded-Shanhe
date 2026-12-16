@@ -1,4 +1,4 @@
-# 统一入口包一键验收：入口、切片、完整课程、全局菜单
+# 统一入口包一键验收：入口、切片、完整课程、VR 全作品、苟坝会议、全局菜单
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $pkg = Join-Path $root "builds\Unified\ShanheUnified.exe"
@@ -58,7 +58,10 @@ $course = Invoke-Checked "course" @("--headless", "--quit-after", "300", "--", "
 Assert-Pass "course" $course '\[BOOT\] 6/6'
 
 $vr = Invoke-Checked "vr" @("--headless", "--quit-after", "300", "--", "--hubroute=vr")
-Assert-Pass "vr" $vr '\[VRWALK\] enter visit_only=true'
+Assert-Pass "vr" $vr '\[VRWHOLE\] route=research_room_xr'
+
+$meeting = Invoke-Checked "meeting" @("--headless", "--quit-after", "300", "--", "--hubroute=meeting")
+Assert-Pass "meeting" $meeting '\[GOUBA\] entry dialogue=true'
 
 if ($script:failures -gt 0) {
     Write-Host "[UNIFIED-ACCEPT] checks=$($script:checks) failures=$($script:failures)"

@@ -19,8 +19,23 @@ extends Node3D
 const BOARD_SCRIPT := "res://scripts/experience/xr_course_board.gd"
 const STAGE_FOR_SHOT := "N4_gouba"   # 内容最满的阶段，最能暴露可读性问题
 
+## 整部作品 VR（入口页「进入 VR · 全作品」）的无头显演示视野：站立眼高正对讲台世界空间课程板。
+## 有 OpenXR 运行时/头显时走真 XR（main.gd is_xr=true），本段不介入。
+const HUB_SCENE := "res://scenes/experience/hub.tscn"
+const DEMO_EYE_POS := Vector3(0.0, 1.60, 2.55)
+const DEMO_BOARD_POS := Vector3(0.0, 1.42, 1.15)
+const DEMO_LOOK_SPEED := 0.0032
+const DEMO_MOVE_SPEED := 1.1
+const DEMO_TURN_DEG := 30.0
+
 var _shot_dir := ""
 var _done := false
+var _demo_on := false
+var _demo_cam: Camera3D = null
+var _demo_board: Node3D = null
+var _demo_yaw := 0.0
+var _demo_pitch := 0.0
+var _demo_pos := DEMO_EYE_POS
 
 func _ready() -> void:
 	process_priority = 500
@@ -29,6 +44,10 @@ func _ready() -> void:
 			_shot_dir = a.get_slice("=", 1)
 	if _shot_dir != "":
 		_run()
+		return
+	var nav := get_node_or_null("/root/AppNav")
+	if nav != null and bool(nav.get("vr_requested")):
+		_start_vr_demo()
 
 ## 等父级研究室把 course_nodes 加载好（父级 _ready 是异步的）。
 func _wait_room() -> Node:
@@ -127,3 +146,191 @@ func _make_vignette_layer() -> CanvasLayer:
 	rect.material = mat
 	layer.add_child(rect)
 	return layer
+
+# ---------------------------------------------------------------- 整部作品 VR · 无头显演示视野
+
+func _start_vr_demo() -> void:
+	await get_tree().process_frame
+	var room := await _wait_room()
+	if room == null:
+		printerr("[VRWHOLE] 研究室未就绪，放弃 VR 演示")
+		return
+	var study: Node = room.get("study")
+	if study == null:
+		return
+	if bool(study.get("is_xr")):
+		print("[VRWHOLE] mode=xr（OpenXR 已接管，整间研究室双眼立体）")
+		return
+	var desktop = study.get("desktop")
+	if desktop == null:
+		return
+	_demo_cam = desktop.get("camera") as Camera3D
+	if _demo_cam == null:
+		return
+	# 关掉桌面入口面板 / 教学面板 / HUD / 桌面控制器：只留头显视野。
+	# 注意不能调 _set_study_visible(false)——那会把整间研究室(study)一起隐藏，变成只剩课程板的空背景。
+	if room.get("course_panel") != null:
+		room.get("course_panel").call("close")
+	if room.get("stage_task") != null and bool(room.get("stage_task").get("visible")):
+		room.get("stage_task").call("close")
+	for key in ["start", "ui", "stage_layer"]:
+		var lyr = room.get(key)
+		if lyr != null and lyr is CanvasLayer:
+			(lyr as CanvasLayer).visible = false
+	if room.get("start_panel") != null:
+		room.get("start_panel").visible = false
+	for c in study.get_children():
+		if c is CanvasLayer:
+			(c as CanvasLayer).visible = false
+	if study.get("hud") != null:
+		study.get("hud").visible = false
+	study.set("ui_blocked", true)
+	desktop.set("enabled", false)
+	# 站立眼高 1.6m，正对讲台前的世界空间课程板
+	_demo_pos = DEMO_EYE_POS
+	_demo_cam.global_position = _demo_pos
+	_demo_cam.fov = 68.0
+	_demo_cam.look_at(DEMO_BOARD_POS, Vector3.UP)
+	_demo_yaw = _demo_cam.rotation.y
+	_demo_pitch = _demo_cam.rotation.x
+	_demo_cam.rotation = Vector3(_demo_pitch, _demo_yaw, 0.0)
+	# 世界空间课程板：复用 XR 版同一份脚本与数据（不是另画一张）
+	var board: Node3D = load(BOARD_SCRIPT).new()
+	add_child(board)
+	board.global_position = DEMO_BOARD_POS
+	board.call("setup", room.get("course_nodes"))
+	var sid := ""
+	if room.get("course_panel") != null:
+		sid = str(room.get("course_panel").get("current_id"))
+	if sid != "":
+		board.call("set_current", sid)
+	board.call("open")
+	_demo_board = board
+	add_child(_make_vignette_layer())
+	_make_demo_hint()
+	_demo_on = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	print("[VRWHOLE] mode=demo headless_fallback=true board=true eye=%s cam_current=%s" % [str(DEMO_EYE_POS), str(get_viewport().get_camera_3d() == _demo_cam)])
+
+
+func _make_demo_hint() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 95
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.05, 0.06, 0.86)
+	sb.border_color = Color(0.82, 0.67, 0.39, 0.75)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", sb)
+	root.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	panel.add_child(v)
+	var body := load("res://assets/fonts/SourceHanSansCN-Regular.otf") as Font
+	var title := Label.new()
+	title.text = "VR 演示模式 · 整部作品 · 未接入头显（桌面模拟头显视野，单眼）"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", body)
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", Color(0.86, 0.72, 0.45))
+	v.add_child(title)
+	var keys := Label.new()
+	keys.text = "鼠标 转头 ｜ 左键 / 空格 点击课程板 ｜ Q / E 转 30° ｜ W / S 前后 ｜ Esc 退出 VR"
+	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	keys.add_theme_font_override("font", body)
+	keys.add_theme_font_size_override("font_size", 13)
+	keys.add_theme_color_override("font_color", Color(0.78, 0.74, 0.64))
+	v.add_child(keys)
+	var note := Label.new()
+	note.text = "接入 OpenXR 头显 / 运行时后，同一入口自动切换为双眼立体 VR（整间研究室 · 手柄射线）"
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_override("font", body)
+	note.add_theme_font_size_override("font_size", 11)
+	note.add_theme_color_override("font_color", Color(0.55, 0.52, 0.45))
+	v.add_child(note)
+	add_child(layer)
+	# 顶边居中、按内容最小尺寸排版（不能用固定 offsets，否则高度会塌成 0 画不出来）
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 14)
+
+
+func _demo_forward() -> Vector3:
+	return Vector3(-sin(_demo_yaw), 0.0, -cos(_demo_yaw))
+
+
+func _demo_click() -> void:
+	if _demo_board == null or _demo_cam == null:
+		return
+	var from := _demo_cam.global_position
+	var dir := -_demo_cam.global_transform.basis.z
+	if bool(_demo_board.call("try_press", from, dir)):
+		print("[VRWHOLE] board press")
+
+
+func _demo_exit() -> void:
+	_demo_on = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var nav := get_node_or_null("/root/AppNav")
+	if nav != null:
+		nav.set("vr_requested", false)
+	print("[VRWHOLE] demo exit to hub")
+	get_tree().change_scene_to_file.call_deferred(HUB_SCENE)
+
+
+func _process(delta: float) -> void:
+	if not _demo_on or _demo_cam == null:
+		return
+	# 研究室启动尾段（_apply_state/_apply_focus）还会去摆一次桌面相机；演示期间每帧把相机按回站立机位。
+	var study_n: Node = get_parent().get("study") if get_parent() != null else null
+	if study_n != null:
+		study_n.set("ui_blocked", true)
+		if study_n.get("desktop") != null and bool((study_n.get("desktop") as Node).get("enabled")):
+			(study_n.get("desktop") as Node).set("enabled", false)
+	var fwd_in := 0.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		fwd_in += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		fwd_in -= 1.0
+	if fwd_in != 0.0:
+		_demo_pos += _demo_forward() * fwd_in * DEMO_MOVE_SPEED * delta
+		_demo_pos.x = clampf(_demo_pos.x, -2.6, 2.6)
+		_demo_pos.z = clampf(_demo_pos.z, 0.95, 3.9)
+		_demo_pos.y = DEMO_EYE_POS.y
+	_demo_cam.global_position = _demo_pos
+	_demo_cam.rotation = Vector3(_demo_pitch, _demo_yaw, 0.0)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _demo_on:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var mm := event as InputEventMouseMotion
+		_demo_yaw -= mm.relative.x * DEMO_LOOK_SPEED
+		_demo_pitch = clampf(_demo_pitch - mm.relative.y * DEMO_LOOK_SPEED, -1.1, 1.1)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_demo_click()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var kk := (event as InputEventKey).keycode
+		if kk == KEY_ESCAPE or kk == KEY_Y:
+			_demo_exit()
+			get_viewport().set_input_as_handled()
+		elif kk == KEY_Q:
+			_demo_yaw += deg_to_rad(DEMO_TURN_DEG)
+			get_viewport().set_input_as_handled()
+		elif kk == KEY_E:
+			_demo_yaw -= deg_to_rad(DEMO_TURN_DEG)
+			get_viewport().set_input_as_handled()
+		elif kk == KEY_SPACE or kk == KEY_ENTER:
+			_demo_click()
+			get_viewport().set_input_as_handled()
