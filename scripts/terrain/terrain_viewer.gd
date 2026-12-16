@@ -25,6 +25,9 @@ const SCALE_MAX := 1.45
 const MAP_RENDER_SIZE := Vector2i(1400, 972)
 const DEFAULT_LAYERS := ["terrain", "red_ops", "kmt_ops", "battle_sites"]
 const LABEL_IDS := ["gouba", "dagu_xinchang", "lubanchang", "maotai", "tucheng", "zunyi_site", "zhaxi", "erlangtan", "taipingdu", "jiuxikou"]
+## 宽视野（全域/复盘，跨度 > 150 km）只标这些关键地名，其余地点只留圆点，避免 10 个标签挤成一团
+const WIDE_KEY_LABELS := ["gouba", "zunyi_site", "zhaxi", "tucheng", "taipingdu", "lubanchang"]
+const WIDE_SPAN_KM := 150.0
 const DESK_PAPER_SCALE := 0.72   # 桌 A 纸图缩到桌面内，避免铺出桌沿
 const PAPER_W := 2.35            # 与 1400×972 纹理同比例（约 1.44），避免纸面拉伸
 const PAPER_H := 1.63
@@ -151,7 +154,12 @@ func _update_place_labels() -> void:
 			var sp := cam.unproject_position(wp)
 			if sp.x < -40 or sp.y < -40 or sp.x > vs.x + 40 or sp.y > vs.y + 40:
 				continue
-			items.append({"anchor": sp, "text": text, "focused": pid == highlight_id})
+			var wide := field != null and field.span_km > WIDE_SPAN_KM
+			if wide and not WIDE_KEY_LABELS.has(pid):
+				# 宽视野：非关键地点只留圆点，不写字
+				items.append({"anchor": sp, "text": "", "focused": pid == highlight_id})
+			else:
+				items.append({"anchor": sp, "text": text, "focused": pid == highlight_id})
 		# 省名大字（淡棕水印）：与地名同一屏幕层，参与自动避让（地名优先，省名让位）
 		if field != null:
 			_load_provinces_data()
@@ -162,12 +170,10 @@ func _update_place_labels() -> void:
 				if at.size() < 2:
 					continue
 				var uv: Vector2 = geo.call("project", float(at[0]), float(at[1]), bbox)
-				if uv.x < -0.02 or uv.x > 1.02 or uv.y < -0.02 or uv.y > 1.02:
+				# 省名落点必须真的在模型范围内（留一点边）：放不下就不画，绝不飘到墙上
+				if uv.x < 0.08 or uv.x > 0.92 or uv.y < 0.12 or uv.y > 0.88:
 					continue
-				var u := clampf(uv.x, 0.14, 0.86)
-				var v := clampf(uv.y, 0.16, 0.84)
-				var pwp := field.local_pos(u, v)
-				pwp.y = field.surface_y(u, v) + 0.09
+				var pwp := field.local_pos(uv.x, uv.y)
 				var gw: Vector3 = terrain_root.global_transform * pwp
 				if cam.is_position_behind(gw):
 					continue
@@ -618,13 +624,13 @@ func _build_markers() -> void:
 ## 按当前视野 bbox 裁剪后贴地（沿 DEM 高程采样）画成棕灰虚线；省名用淡棕大字。
 ## 数据口径与 2D 一致：今省界示意，非 1935 年省界。
 
-const PROV_LINE_COL := Color(0.42, 0.35, 0.27, 0.90)
-const PROV_TEXT_COL := Color(0.40, 0.34, 0.26, 0.80)
-const PROV_HALO_COL := Color(0.97, 0.95, 0.90, 0.55)
-## 省名落点（与 2D 的 PROV_LABEL_OVERRIDE 对齐；贵州略移向黔南，避开遵义/苟坝地名簇）
+const PROV_LINE_COL := Color(0.42, 0.35, 0.27, 0.78)
+const PROV_TEXT_COL := Color(0.40, 0.34, 0.26, 0.72)
+const PROV_HALO_COL := Color(0.97, 0.95, 0.90, 0.45)
+## 省名落点（均在模型范围内，留边 8%/12%；贵州略移向黔南避开遵义/苟坝地名簇）
 const PROV_LABEL_AT := {
-	"四川": [105.12, 28.80],
-	"重庆": [106.70, 28.86],
+	"四川": [105.15, 28.66],
+	"重庆": [106.86, 28.62],
 	"贵州": [106.78, 27.22],
 	"云南": [104.88, 27.42],
 }
@@ -651,7 +657,7 @@ func _rebuild_provinces() -> void:
 		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := 0.0055
+	var half := 0.0045
 	var dash_len := 0.042
 	var gap_len := 0.028
 	var lift := 0.0075
@@ -687,19 +693,17 @@ func _build_province_labels() -> void:
 		if at.size() < 2:
 			continue
 		var uv: Vector2 = geo.call("project", float(at[0]), float(at[1]), bbox)
-		if uv.x < -0.02 or uv.x > 1.02 or uv.y < -0.02 or uv.y > 1.02:
+		if uv.x < 0.08 or uv.x > 0.92 or uv.y < 0.12 or uv.y > 0.88:
 			continue
-		var u := clampf(uv.x, 0.14, 0.86)
-		var v := clampf(uv.y, 0.16, 0.84)
-		var wp: Vector3 = field.local_pos(u, v)
-		wp.y = field.surface_y(u, v) + 0.09
+		var wp: Vector3 = field.local_pos(uv.x, uv.y)
+		wp.y = field.surface_y(uv.x, uv.y) + 0.09
 		var lab := Label3D.new()
 		lab.name = "ProvLabel_" + pname
 		lab.text = _spaced_name(pname)
 		var serif: Font = Fonts.get_serif(700) if Fonts.get_serif(700) != null else Fonts.get_font()
 		if serif != null:
 			lab.font = serif
-		lab.font_size = 38
+		lab.font_size = 32
 		lab.pixel_size = 0.0011
 		lab.fixed_size = true
 		lab.no_depth_test = true
