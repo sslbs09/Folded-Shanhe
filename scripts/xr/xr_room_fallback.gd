@@ -429,11 +429,15 @@ func _demo_toggle_board() -> void:
 		_demo_board.call("close")
 		print("[VRWHOLE] board close")
 	else:
-		var sid := ""
-		if _demo_room != null and _demo_room.get("current_state") is Dictionary:
-			sid = str((_demo_room.get("current_state") as Dictionary).get("chapter_id", ""))
-		if sid == "" and _demo_room != null and _demo_room.get("course_panel") != null:
-			sid = str(_demo_room.get("course_panel").get("current_id"))
+		# 先接着上次在板上翻到的阶段（上一阶段/下一阶段翻过再收起，Tab 打开不会跳回旧阶段）
+		var sid := str(_demo_board.get("current_id"))
+		var nd: Dictionary = _demo_board.call("_node", sid) if sid != "" else {}
+		if nd.is_empty():
+			sid = ""
+			if _demo_room != null and _demo_room.get("current_state") is Dictionary:
+				sid = str((_demo_room.get("current_state") as Dictionary).get("chapter_id", ""))
+			if sid == "" and _demo_room != null and _demo_room.get("course_panel") != null:
+				sid = str(_demo_room.get("course_panel").get("current_id"))
 		if sid != "":
 			_demo_board.call("set_current", sid)
 		_demo_board.call("open")

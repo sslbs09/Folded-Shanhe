@@ -278,7 +278,7 @@ func _build_vr_strip() -> PanelContainer:
 	col.add_theme_constant_override("separation", 2)
 	row.add_child(col)
 	col.add_child(_label("VR  ·  整部作品（不是单个场景）", 12, C_GOLD))
-	var body := _label("整间研究室进入 VR：世界空间课程板、讲台、地图与苟坝会议。有 OpenXR 头显时双眼立体；无头显时进入桌面模拟头显视野（鼠标转头 · Q/E 转 30° · W/S 走动 · Esc 退出）。", 13, C_MUTED)
+	var body := _label("整间研究室进入 VR：世界空间课程板可逐阶段翻看、查桌 A 地图、展开桌 B 三维山河、进入苟坝会议。有 OpenXR 头显时双眼立体；无头显时进入桌面模拟视野（鼠标转头 · 准星对准后左键/空格点击 · Tab/K 开合课程板 · Q/E 转 30° · W/S 走动 · Esc 退出）。", 13, C_MUTED)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(body)

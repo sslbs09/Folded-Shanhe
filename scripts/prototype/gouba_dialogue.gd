@@ -411,7 +411,7 @@ func _build_ui() -> void:
 	hh.add_child(tv)
 	var title := _label("苟坝会议推演 · 1935.3.10—12", 24, C_INK)
 	tv.add_child(title)
-	tv.add_child(_label("会议对话 × 地点快照 × 兵线态势 ｜ 教学推演原型（不虚构逐字对话；兵线为示意）", 12, C_MUTED))
+	tv.add_child(_label("会议对话 × 地点快照 × 兵线态势 ｜ 教学推演（不虚构逐字对话；兵线为示意）", 12, C_MUTED))
 	tv.add_child(_label("固定座席记录：会议记录页不走动；点底部「进入堂屋漫游 (3D)」看堂屋。用底部段落条或 ← → 自主推进，不必等老师。", 11, C_GOLD.darkened(0.08), true))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1266,10 +1266,10 @@ func _show_evidence(tag: String) -> void:
 			"tag": gx0, "beat": str((beats[current_beat] as Dictionary).get("id", "")),
 			"origin": "dialogue_prototype"})
 		_open_overlay("%s 出处注记（未收录原文）" % gx0,
-			"[b]%s[/b]\n\n本原型当前只展开 6 条原文证据（GX-01 / GX-04 / GX-07 / GX-08 / GX-09 / GX-13）。\n\n" % gx0 +
-			"该编号在观点卡或快照中作为**出处注记**保留；本模块不伪造未收录的原文。\n\n" +
-			"[color=#9a8f6f]可在 data/prototype/gouba_meeting.json 的对应观点 claim 中查看其转述、时间与确定性说明；" +
-			"需要全文时应回到来源清单核对，而不是由本原型生成。[/color]", "refnote")
+			"[b]%s[/b]\n\n这里先列出 6 条原文证据（GX-01 / GX-04 / GX-07 / GX-08 / GX-09 / GX-13）。\n\n" % gx0 +
+			"该编号在观点卡或快照中作为**出处注记**保留；这里不伪造未收录的原文。\n\n" +
+			"[color=#9a8f6f]可在对应观点卡里查看它的转述、时间与确定性说明；" +
+			"需要全文时请回到来源清单核对，这里不代拟原文。[/color]", "refnote")
 		return
 	var gx := str(ev.get("gx", tag))
 	viewed_evidence[gx] = true
@@ -1364,7 +1364,7 @@ func _open_portrait(pid: String) -> void:
 		txt += "[color=#8fc8e8][url=vp:%s]打开完整观点卡（claims 与出处）[/url][/color]\n" % str(vp.get("id", ""))
 	else:
 		txt += "\n[b]该人物的观点[/b]\n"
-		txt += "本原型只在“与会多数”（VP-N）中呈现该人物，没有独立发言条目；"
+		txt += "会议记录里只在“与会多数”（VP-N）中呈现该人物，没有单独的观点条目；"
 		txt += "界面不把群体条目拆成个人台词，也不为个人补写立场。\n"
 	var bps := _beats_for_viewpoint(str(vp.get("id", "")))
 	if bps.size() > 0:

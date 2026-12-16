@@ -202,7 +202,7 @@ func _render() -> void:
 	_prev.disabled = idx <= 0
 	_next.disabled = idx < 0 or idx >= nodes.size() - 1 or not _unlocked(nodes[idx + 1] as Dictionary)
 	_meet.visible = str(n.get("mode", "")) == "meeting"
-	_status.text = "手柄扳机指向按钮；书面回答在桌面端完成（头显内文字输入待实机验证）。"
+	_status.text = "扳机 / 左键指向按钮即可操作；书面回答在桌面课程面板完成。"
 
 
 func _add_head(text: String) -> void:
