@@ -2399,6 +2399,23 @@ func _run_sandshot(dir: String) -> void:
 		cam.look_at(Vector3(2.6, 0.95, -0.6), Vector3.UP)
 		await get_tree().create_timer(1.2).timeout
 		await _shot(dir + "/sand_02_close.png")
+	# 全域视野（N7 复盘口径，跳过教学门禁）：核对白模上的贴地省界线与省名大字
+	_apply_state({"chapter_id": "N7_sidu", "time_sort": 18.0, "focus_location": "",
+		"map_scope": "global", "map_mode": "terrain_3d", "scene_mode": "research_room", "fast": true,
+		"layers": DEFAULT_LAYERS}, false)
+	var wide: Array = []
+	if viewer != null:
+		wide = viewer.call("province_debug") as Array
+	var room = study.get("room")
+	if desk != null and desk.get("camera") != null and room != null and room.get("terrain_anchor") != null:
+		var anchor: Vector3 = (room.get("terrain_anchor") as Node3D).global_position
+		var wcam: Camera3D = desk.get("camera")
+		wcam.global_position = anchor + Vector3(0.0, 1.28, 2.15)
+		wcam.look_at(anchor + Vector3(0.0, 0.02, 0.0), Vector3.UP)
+	await get_tree().create_timer(1.2).timeout
+	if viewer != null:
+		print("[SAND] wide bbox=", viewer.get("bbox"), " provinces=", wide)
+	await _shot(dir + "/sand_03_wide.png")
 	get_tree().quit(0)
 
 

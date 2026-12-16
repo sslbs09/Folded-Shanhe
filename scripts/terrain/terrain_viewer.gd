@@ -40,6 +40,9 @@ var water_mesh: MeshInstance3D
 var skirt_mesh: MeshInstance3D
 var tray_root: Node3D
 var military_root: Node3D
+var province_root: Node3D
+var _provinces_loaded := false
+var _provinces_data: Array = []
 var terrain_mat: ShaderMaterial
 var water_mat: StandardMaterial3D
 var paper_root: Node3D
@@ -132,6 +135,7 @@ func _update_place_labels() -> void:
 		return
 	var cam := get_viewport().get_camera_3d()
 	var items: Array = []
+	var vs := get_viewport().get_visible_rect().size
 	if cam != null and is_interactive() and terrain_root != null and terrain_root.is_visible_in_tree() \
 			and cam.global_position.distance_to(terrain_root.global_position) < 5.2:
 		for pid in markers:
@@ -145,10 +149,32 @@ func _update_place_labels() -> void:
 			if cam.is_position_behind(wp):
 				continue
 			var sp := cam.unproject_position(wp)
-			var vs := get_viewport().get_visible_rect().size
 			if sp.x < -40 or sp.y < -40 or sp.x > vs.x + 40 or sp.y > vs.y + 40:
 				continue
 			items.append({"anchor": sp, "text": text, "focused": pid == highlight_id})
+		# 省名大字（淡棕水印）：与地名同一屏幕层，参与自动避让（地名优先，省名让位）
+		if field != null:
+			_load_provinces_data()
+			for pv in _provinces_data:
+				var prov: Dictionary = pv
+				var pname := str(prov.get("name", ""))
+				var at: Array = PROV_LABEL_AT.get(pname, prov.get("label_at", [])) as Array
+				if at.size() < 2:
+					continue
+				var uv: Vector2 = geo.call("project", float(at[0]), float(at[1]), bbox)
+				if uv.x < -0.02 or uv.x > 1.02 or uv.y < -0.02 or uv.y > 1.02:
+					continue
+				var u := clampf(uv.x, 0.14, 0.86)
+				var v := clampf(uv.y, 0.16, 0.84)
+				var pwp := field.local_pos(u, v)
+				pwp.y = field.surface_y(u, v) + 0.09
+				var gw: Vector3 = terrain_root.global_transform * pwp
+				if cam.is_position_behind(gw):
+					continue
+				var psp := cam.unproject_position(gw)
+				if psp.x < -40 or psp.y < -40 or psp.x > vs.x + 40 or psp.y > vs.y + 40:
+					continue
+				items.append({"anchor": psp, "text": _spaced_name(pname), "focused": false, "province": true})
 	_place_labels.call("set_items", items)
 
 func setup(desk_anchor: Node3D, display_anchor: Node3D) -> void:
@@ -261,6 +287,7 @@ func _rebuild_field(new_bbox: Array) -> void:
 		skirt_mesh.mesh = field.build_skirt_mesh()
 		_build_tray()
 		_apply_terrain_elevation_uniforms()
+		_rebuild_provinces()
 		_rebuild_military()
 	print("[MAP] field rebuilt %d ms bbox=%s grid=%dx%d" % [
 		Time.get_ticks_msec() - t0, str(bbox), qg.x, qg.y])
@@ -373,14 +400,14 @@ func _build_terrain() -> void:
 	terrain_mesh.material_override = terrain_mat
 	terrain_root.add_child(terrain_mesh)
 	water_mat = StandardMaterial3D.new()
-	# 青绿水（与全屋暖赭地形形成冷暖对比），初始透明，生长到中段再显形
-	water_mat.albedo_color = Color(0.10, 0.34, 0.40, 0.0)
+	# 河道：与 2D 平面图 RIVER(0.541,0.722,0.855) 同色板，在白模上是一道浅蓝水线
+	water_mat.albedo_color = Color(0.44, 0.63, 0.80, 0.0)
 	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_mat.roughness = 0.25
-	water_mat.metallic = 0.05
+	water_mat.roughness = 0.30
+	water_mat.metallic = 0.0
 	water_mat.emission_enabled = true
-	water_mat.emission = Color(0.06, 0.28, 0.32)
-	water_mat.emission_energy_multiplier = 0.55
+	water_mat.emission = Color(0.18, 0.32, 0.46)
+	water_mat.emission_energy_multiplier = 0.22
 	water_mesh = MeshInstance3D.new()
 	water_mesh.name = "WaterMesh"
 	water_mesh.mesh = field.build_water_mesh()
@@ -390,12 +417,17 @@ func _build_terrain() -> void:
 	skirt_mesh.name = "TerrainSkirt"
 	skirt_mesh.mesh = field.build_skirt_mesh()
 	var skirt_mat := StandardMaterial3D.new()
-	skirt_mat.albedo_color = Color(0.24, 0.19, 0.14)
+	# 切片侧壁：白模基座色（比顶面略深一档的象牙灰），与 2D 纸色 PAPER 同家族
+	skirt_mat.albedo_color = Color(0.78, 0.75, 0.69)
 	skirt_mat.roughness = 1.0
 	skirt_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	skirt_mesh.material_override = skirt_mat
 	terrain_root.add_child(skirt_mesh)
 	_build_tray()
+	province_root = Node3D.new()
+	province_root.name = "ProvinceOverlay"
+	terrain_root.add_child(province_root)
+	_rebuild_provinces()
 	military_root = Node3D.new()
 	military_root.name = "MilitaryOverlay"
 	terrain_root.add_child(military_root)
@@ -476,9 +508,17 @@ func terrain_stats() -> Dictionary:
 		draw_calls += 1
 	if military_root != null:
 		draw_calls += military_root.get_child_count()
+	if province_root != null:
+		draw_calls += province_root.get_child_count()
 	s["draw_calls"] = draw_calls
 	s["state"] = State.keys()[state]
 	return s
+
+## 调试/自检：省界层当前子节点数（1 条省线 mesh + N 个省名）与是否可见
+func province_debug() -> Array:
+	if province_root == null:
+		return [0, false]
+	return [province_root.get_child_count(), province_root.visible]
 
 # ---------------------------------------------------------------- 地点标记
 
@@ -572,6 +612,253 @@ func _build_markers() -> void:
 		holder.add_child(area)
 		markers[pid] = holder
 	_apply_marker_state()
+
+# ---------------------------------------------------------------- 省界（白模上的今省界示意线）
+## 与桌 A 2D 战役图同源同色：data/prototype/provinces_plan.json 的今省界示意折线，
+## 按当前视野 bbox 裁剪后贴地（沿 DEM 高程采样）画成棕灰虚线；省名用淡棕大字。
+## 数据口径与 2D 一致：今省界示意，非 1935 年省界。
+
+const PROV_LINE_COL := Color(0.42, 0.35, 0.27, 0.90)
+const PROV_TEXT_COL := Color(0.40, 0.34, 0.26, 0.80)
+const PROV_HALO_COL := Color(0.97, 0.95, 0.90, 0.55)
+## 省名落点（与 2D 的 PROV_LABEL_OVERRIDE 对齐；贵州略移向黔南，避开遵义/苟坝地名簇）
+const PROV_LABEL_AT := {
+	"四川": [105.12, 28.80],
+	"重庆": [106.70, 28.86],
+	"贵州": [106.78, 27.22],
+	"云南": [104.88, 27.42],
+}
+
+func _load_provinces_data() -> void:
+	if _provinces_loaded:
+		return
+	_provinces_loaded = true
+	var path := "res://data/prototype/provinces_plan.json"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		_provinces_data = (parsed as Dictionary).get("provinces", []) as Array
+
+func _rebuild_provinces() -> void:
+	if province_root == null or field == null:
+		return
+	for c in province_root.get_children():
+		province_root.remove_child(c)
+		c.queue_free()
+	_load_provinces_data()
+	if _provinces_data.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := 0.0055
+	var dash_len := 0.042
+	var gap_len := 0.028
+	var lift := 0.0075
+	var dashes := 0
+	for item in _provinces_data:
+		var prov: Dictionary = item
+		for raw in prov.get("polylines", []) as Array:
+			var runs: Array = _clip_polyline(raw as Array, bbox)
+			for run in runs:
+				var world: PackedVector3Array = _drape_polyline(run as Array, lift)
+				dashes += _append_dashed_ribbon(st, world, half, dash_len, gap_len)
+	if dashes > 0:
+		var mi := MeshInstance3D.new()
+		mi.name = "ProvinceLines"
+		mi.mesh = st.commit()
+		var mat := StandardMaterial3D.new()
+		# 不参与光照：像 2D 图上“画”上去的省线，暗坡上也不会被晕渲吞掉
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = PROV_LINE_COL
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		province_root.add_child(mi)
+	_build_province_labels()
+
+## 视野太小（事件视野）或省名落点在视野外时，不硬塞省名；省线本身照常裁剪绘制。
+func _build_province_labels() -> void:
+	for item in _provinces_data:
+		var prov: Dictionary = item
+		var pname := str(prov.get("name", ""))
+		var at: Array = PROV_LABEL_AT.get(pname, prov.get("label_at", [])) as Array
+		if at.size() < 2:
+			continue
+		var uv: Vector2 = geo.call("project", float(at[0]), float(at[1]), bbox)
+		if uv.x < -0.02 or uv.x > 1.02 or uv.y < -0.02 or uv.y > 1.02:
+			continue
+		var u := clampf(uv.x, 0.14, 0.86)
+		var v := clampf(uv.y, 0.16, 0.84)
+		var wp: Vector3 = field.local_pos(u, v)
+		wp.y = field.surface_y(u, v) + 0.09
+		var lab := Label3D.new()
+		lab.name = "ProvLabel_" + pname
+		lab.text = _spaced_name(pname)
+		var serif: Font = Fonts.get_serif(700) if Fonts.get_serif(700) != null else Fonts.get_font()
+		if serif != null:
+			lab.font = serif
+		lab.font_size = 38
+		lab.pixel_size = 0.0011
+		lab.fixed_size = true
+		lab.no_depth_test = true
+		lab.render_priority = 0
+		lab.outline_size = 10
+		lab.modulate = PROV_TEXT_COL
+		lab.outline_modulate = PROV_HALO_COL
+		lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lab.position = wp
+		# 桌面端由屏幕图注层统一排版（与地名互相避让）；XR 里直接显示三维字
+		lab.visible = _is_xr()
+		province_root.add_child(lab)
+
+func _spaced_name(s: String) -> String:
+	var out := ""
+	for i in s.length():
+		if i > 0:
+			out += "　"
+		out += s.substr(i, 1)
+	return out
+
+## Liang–Barsky 线段裁剪：把经纬度折线裁进当前视野 bbox，返回若干连续折线（Array of Array of Vector2）
+func _clip_polyline(points: Array, box: Array) -> Array:
+	var runs: Array = []
+	var cur: Array = []
+	var eps := 0.000001
+	for i in range(points.size() - 1):
+		var a: Array = points[i] as Array
+		var b: Array = points[i + 1] as Array
+		if a.size() < 2 or b.size() < 2:
+			if cur.size() >= 2:
+				runs.append(cur)
+			cur = []
+			continue
+		var seg: Array = _clip_segment(float(a[0]), float(a[1]), float(b[0]), float(b[1]),
+			float(box[0]), float(box[1]), float(box[2]), float(box[3]))
+		if seg.is_empty():
+			if cur.size() >= 2:
+				runs.append(cur)
+			cur = []
+			continue
+		var p0: Vector2 = seg[0]
+		var p1: Vector2 = seg[1]
+		if cur.is_empty():
+			cur.append(p0)
+		elif ((cur[cur.size() - 1] as Vector2).distance_to(p0) > eps):
+			if cur.size() >= 2:
+				runs.append(cur)
+			cur = [p0]
+		cur.append(p1)
+	if cur.size() >= 2:
+		runs.append(cur)
+	return runs
+
+func _clip_segment(x0: float, y0: float, x1: float, y1: float, xmin: float, ymin: float, xmax: float, ymax: float) -> Array:
+	var dx := x1 - x0
+	var dy := y1 - y0
+	var t0 := 0.0
+	var t1 := 1.0
+	for edge in [[-dx, x0 - xmin], [dx, xmax - x0], [-dy, y0 - ymin], [dy, ymax - y0]]:
+		var p: float = edge[0]
+		var q: float = edge[1]
+		if absf(p) < 0.0000000001:
+			if q < 0.0:
+				return []
+		else:
+			var r := q / p
+			if p < 0.0:
+				if r > t1:
+					return []
+				if r > t0:
+					t0 = r
+			else:
+				if r < t0:
+					return []
+				if r < t1:
+					t1 = r
+	if t0 >= t1:
+		return []
+	return [Vector2(x0 + t0 * dx, y0 + t0 * dy), Vector2(x0 + t1 * dx, y0 + t1 * dy)]
+
+## 按经纬度细分后逐点采 DEM 高程贴地（抬 lift 防 z-fighting，与军事路线抬升量一致）
+func _drape_polyline(line: Array, lift: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var span_lon := maxf(0.0001, float(bbox[2]) - float(bbox[0]))
+	var span_lat := maxf(0.0001, float(bbox[3]) - float(bbox[1]))
+	var first: Vector2 = line[0]
+	out.append(field.draped_for_lonlat(first.x, first.y, lift))
+	for i in range(1, line.size()):
+		var a: Vector2 = line[i - 1]
+		var b: Vector2 = line[i]
+		var du := absf(b.x - a.x) / span_lon
+		var dv := absf(b.y - a.y) / span_lat
+		var steps := maxi(1, int(ceil(maxf(du, dv) / 0.006)))
+		for k in range(1, steps + 1):
+			var f := float(k) / float(steps)
+			out.append(field.draped_for_lonlat(lerpf(a.x, b.x, f), lerpf(a.y, b.y, f), lift))
+	return out
+
+## 把贴地折线切成“虚线”带子（dash_len 实、gap_len 空），并入同一个 SurfaceTool
+func _append_dashed_ribbon(st: SurfaceTool, pts: PackedVector3Array, half: float, dash_len: float, gap_len: float) -> int:
+	var dashes := 0
+	var period := dash_len + gap_len
+	var phase := 0.0
+	var cur: Array[Vector3] = []
+	for i in range(pts.size() - 1):
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var seg_len := Vector2(b.x - a.x, b.z - a.z).length()
+		if seg_len < 0.00001:
+			continue
+		var t := 0.0
+		while t < seg_len - 0.000001:
+			var in_dash := phase < dash_len
+			var boundary := dash_len if in_dash else period
+			var step := minf(seg_len - t, boundary - phase)
+			if step <= 0.0000001:
+				phase = 0.0
+				continue
+			var p0 := a.lerp(b, t / seg_len)
+			var p1 := a.lerp(b, (t + step) / seg_len)
+			if in_dash:
+				if cur.is_empty():
+					cur.append(p0)
+				elif cur[cur.size() - 1].distance_to(p0) > 0.0001:
+					dashes += _emit_ribbon(st, cur, half)
+					cur = [p0]
+				cur.append(p1)
+			else:
+				if cur.size() >= 2:
+					dashes += _emit_ribbon(st, cur, half)
+				cur = []
+			t += step
+			phase += step
+			if phase >= period - 0.000001:
+				phase = 0.0
+	if cur.size() >= 2:
+		dashes += _emit_ribbon(st, cur, half)
+	return dashes
+
+func _emit_ribbon(st: SurfaceTool, pts: Array, half: float) -> int:
+	if pts.size() < 2:
+		return 0
+	for i in range(pts.size() - 1):
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var dir := Vector3(b.x - a.x, 0, b.z - a.z)
+		if dir.length() < 0.0005:
+			continue
+		dir = dir.normalized()
+		var perp := Vector3(dir.z, 0, -dir.x) * half
+		var ext := dir * (half * 0.6)
+		var q0 := a - perp - ext
+		var q1 := a + perp - ext
+		var q2 := b - perp + ext
+		var q3 := b + perp + ext
+		_tri_mil(st, q0, q1, q3)
+		_tri_mil(st, q0, q3, q2)
+	return 1
 
 ## 桌 B 军事图层：与教师同一 time_sort/图层；贴地绘制，不新造路线
 func _rebuild_military() -> void:
@@ -800,6 +1087,8 @@ func _begin_reveal(k: float) -> void:
 	water_mat.albedo_color.a = 0.0
 	if military_root != null:
 		military_root.visible = false
+	if province_root != null:
+		province_root.visible = false
 	for pid in markers:
 		(markers[pid] as Node3D).scale = Vector3(0.001, 0.001, 0.001)
 
@@ -824,6 +1113,8 @@ func _pop_markers(k: float) -> void:
 	unfold_phase.emit("labels_appear")
 	if military_root != null:
 		military_root.visible = true
+	if province_root != null:
+		province_root.visible = true
 	var tw := create_tween()
 	_active_tween = tw
 	tw.set_parallel(true)
@@ -855,6 +1146,8 @@ func _apply_final_state() -> void:
 	water_mat.albedo_color.a = 0.85
 	if military_root != null:
 		military_root.visible = true
+	if province_root != null:
+		province_root.visible = true
 	for pid in markers:
 		markers[pid].scale = Vector3.ONE
 	if note_label != null:
@@ -913,6 +1206,8 @@ func fold_back(fast: bool = true) -> void:
 		water_mat.albedo_color.a = 0.0
 	if military_root != null:
 		military_root.visible = false
+	if province_root != null:
+		province_root.visible = false
 	paper_root.visible = true
 	if _desk_anchor != null:
 		paper_root.global_transform = _desk_anchor.global_transform

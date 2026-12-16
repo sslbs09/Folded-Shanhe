@@ -140,6 +140,37 @@ func local_for_lonlat(lon: float, lat: float) -> Vector3:
 	var uv: Vector2 = geo.call("project", lon, lat, bbox)
 	return local_pos(uv.x, uv.y)
 
+## 与 build_mesh() 三角剖分一致的精确表面高度（三角形 a-b-d / a-d-c，对角线 a–d）。
+## 贴地叠层（省界、河道）用它取高度，双线性插值在陡坡处会与三角面有厘米级偏差导致埋线/闪面。
+func _grid_y(i: int, j: int) -> float:
+	var u := float(i) / float(grid_u - 1)
+	var v := float(j) / float(grid_v - 1)
+	var edge := smoothstep(0.0, 0.035, u) * smoothstep(1.0, 0.965, u) \
+		* smoothstep(0.0, 0.035, v) * smoothstep(1.0, 0.965, v)
+	return BASE_Y + norms[j * grid_u + i] * RELIEF * (0.25 + 0.75 * edge)
+
+func surface_y(u: float, v: float) -> float:
+	var x := clampf(u, 0.0, 1.0) * float(grid_u - 1)
+	var y := clampf(v, 0.0, 1.0) * float(grid_v - 1)
+	var x0 := clampi(int(floor(x)), 0, grid_u - 2)
+	var y0 := clampi(int(floor(y)), 0, grid_v - 2)
+	var fx := x - float(x0)
+	var fy := y - float(y0)
+	var ya := _grid_y(x0, y0)
+	var yb := _grid_y(x0 + 1, y0)
+	var yc := _grid_y(x0, y0 + 1)
+	var yd := _grid_y(x0 + 1, y0 + 1)
+	if fx >= fy:
+		return ya + (yb - ya) * fx + (yd - yb) * fy
+	return ya + (yd - yc) * fx + (yc - ya) * fy
+
+## 经纬度 → 贴地表面坐标：xz 与 local_for_lonlat 一致，y 取精确三角面高度 + lift
+func draped_for_lonlat(lon: float, lat: float, lift: float) -> Vector3:
+	var uv: Vector2 = geo.call("project", lon, lat, bbox)
+	var u := clampf(uv.x, 0.0, 1.0)
+	var v := clampf(uv.y, 0.0, 1.0)
+	return Vector3((u - 0.5) * size_u, surface_y(u, v) + lift, (v - 0.5) * size_v)
+
 func contains_lonlat(lon: float, lat: float) -> bool:
 	return bool(geo.call("bbox_contains", bbox, lon, lat, 0.0))
 
@@ -278,7 +309,7 @@ func build_water_mesh() -> ArrayMesh:
 				var lon := float(arr[0])
 				var lat := float(arr[1])
 				if contains_lonlat(lon, lat):
-					world.append(local_for_lonlat(lon, lat) + Vector3(0, 0.009, 0))
+					world.append(draped_for_lonlat(lon, lat, 0.012))
 		for k in range(world.size() - 1):
 			var a: Vector3 = world[k]
 			var b: Vector3 = world[k + 1]
