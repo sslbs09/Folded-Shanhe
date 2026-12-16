@@ -80,4 +80,6 @@ func _go_home() -> void:
 	var scene := get_tree().current_scene
 	if scene != null and scene.name == "Hub":
 		return
+	# 3D 环视会把鼠标锁成 CAPTURED；回入口前先恢复可见鼠标，否则入口页点不动。
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://scenes/experience/hub.tscn")

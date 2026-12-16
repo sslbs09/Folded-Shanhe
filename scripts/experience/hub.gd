@@ -1,10 +1,11 @@
 extends Control
 ## hub.gd —— 《折叠的山河》统一入口
 ##
-## 一个桌面包内提供三条入口：
+## 一个桌面包内提供四条入口：
 ##   1. 完整课程：研究教室（主工程 r9 路径）
 ##   2. 90 周年切片：8 章 / 约 25 分钟
-##   3. 纪念稿：不依赖讲解的自主阅读版
+##   3. VR 堂屋：苟坝会议 1:1 堂屋 3D 漫游（参观模式，visit_only）
+##   4. 纪念稿：不依赖讲解的自主阅读版
 ##
 ## 切片和完整课程仍是各自独立的场景，入口只负责选择，不把两套状态混在一起。
 
@@ -25,6 +26,7 @@ var _reader_layer: Control
 var _reader_text: RichTextLabel
 var _full_button: Button
 var _slice_button: Button
+var _vr_button: Button
 var _reader_button: Button
 var _hubtest := false
 var _route := ""
@@ -32,12 +34,19 @@ var _route := ""
 
 func _ready() -> void:
 	get_window().title = "折叠的山河 · 入口"
+	# 从研究室/堂屋按 F10 返回时，3D 环视可能把鼠标锁在 CAPTURED，入口页必须恢复可见鼠标。
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_parse_args()
 	_build_ui()
 	if _hubtest:
 		call_deferred("_run_hubtest")
 	elif not _route.is_empty():
 		call_deferred("_run_route")
+
+
+func _process(_delta: float) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 func _parse_args() -> void:
@@ -54,6 +63,8 @@ func _run_route() -> void:
 			_on_full_course()
 		"slice":
 			_on_slice()
+		"vr":
+			_on_vr_walk()
 		"reader":
 			_on_reader()
 		_:
@@ -102,7 +113,7 @@ func _build_ui() -> void:
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_root.add_child(subtitle)
 
-	var desc := _label("同一部作品，三种进入方式。你可以从完整课程走，也可以只看 25 分钟切片，或者先读纪念稿。", 16, C_MUTED)
+	var desc := _label("同一部作品，四种进入方式：完整课程、25 分钟切片、VR 堂屋漫游，或者先读纪念稿。", 16, C_MUTED)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(820, 0)
@@ -131,6 +142,15 @@ func _build_ui() -> void:
 		"进入纪念切片  →",
 		true,
 		_on_slice,
+		false,
+	))
+	cards.add_child(_card(
+		"VR 漫游",
+		"苟坝堂屋",
+		"1:1 会址堂屋 3D 漫游：WASD 走动、按住右键拖动环视；参观模式，不改学习记录。",
+		"进入 VR 堂屋  →",
+		false,
+		_on_vr_walk,
 		false,
 	))
 	cards.add_child(_card(
@@ -228,7 +248,7 @@ func _build_reader() -> void:
 func _card(kicker_text: String, title_text: String, body_text: String, button_text: String,
 		primary: bool, callback: Callable, outlined: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(310, 270)
+	panel.custom_minimum_size = Vector2(280, 270)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override("panel", _panel_style(C_PANEL_2, C_LINE))
 
@@ -260,6 +280,8 @@ func _card(kicker_text: String, title_text: String, body_text: String, button_te
 		_full_button = btn
 	elif title_text == "25 分钟切片":
 		_slice_button = btn
+	elif title_text == "苟坝堂屋":
+		_vr_button = btn
 	elif title_text == "四渡赤水纪念稿":
 		_reader_button = btn
 	if outlined:
@@ -355,6 +377,10 @@ func _on_slice() -> void:
 	get_tree().change_scene_to_file("res://scenes/experience/anniversary_slice.tscn")
 
 
+func _on_vr_walk() -> void:
+	get_tree().change_scene_to_file("res://scenes/experience/gouba_walk.tscn")
+
+
 func _on_reader() -> void:
 	var f := FileAccess.open(MEMORIAL_PATH, FileAccess.READ)
 	if f == null:
@@ -389,9 +415,11 @@ func _run_hubtest() -> void:
 	if _reader_text != null:
 		chars = _reader_text.get_total_character_count()
 	_close_reader()
-	var ok := _full_button != null and _slice_button != null and _reader_button != null and chars > 500
-	print("[HUB] %s：完整课程=%s / 切片=%s / 纪念稿=%s / 文本=%d" % [
+	var ok := _full_button != null and _slice_button != null and _vr_button != null \
+		and _reader_button != null and chars > 500
+	print("[HUB] %s：完整课程=%s / 切片=%s / VR堂屋=%s / 纪念稿=%s / 文本=%d" % [
 		"PASS" if ok else "FAIL",
-		str(_full_button != null), str(_slice_button != null), str(_reader_button != null), chars,
+		str(_full_button != null), str(_slice_button != null), str(_vr_button != null),
+		str(_reader_button != null), chars,
 	])
 	get_tree().quit(0 if ok else 1)

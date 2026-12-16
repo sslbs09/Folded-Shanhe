@@ -1524,8 +1524,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visit_only:
 		if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
 			if (event as InputEventKey).keycode == KEY_ESCAPE:
-				exit_requested.emit()
+				# 先标记已处理再发信号：监听方若同步切场景，本节点会立刻离树。
 				get_viewport().set_input_as_handled()
+				exit_requested.emit()
 			return
 		if event is InputEventMouseButton:
 			var vmb := event as InputEventMouseButton
