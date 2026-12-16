@@ -57,6 +57,9 @@ Assert-Pass "slice" $slice '\[ANNIV-AUTOTEST\] PASS'
 $course = Invoke-Checked "course" @("--headless", "--quit-after", "300", "--", "--hubroute=course")
 Assert-Pass "course" $course '\[BOOT\] 6/6'
 
+$vr = Invoke-Checked "vr" @("--headless", "--quit-after", "300", "--", "--hubroute=vr")
+Assert-Pass "vr" $vr '\[VRWALK\] enter visit_only=true'
+
 if ($script:failures -gt 0) {
     Write-Host "[UNIFIED-ACCEPT] checks=$($script:checks) failures=$($script:failures)"
     exit 1
