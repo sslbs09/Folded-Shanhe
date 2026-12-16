@@ -171,7 +171,7 @@ func _enter_observation(lid: String) -> void:
 		cam.make_current()
 	_refresh_ui()
 	LearningRecord.log_event("v13_observe_enter", {"location": lid, "time": t})
-	room.call("set_status", "已进入局部地形（%s）；返回会议室后继续当前节拍。" % lid)
+	room.call("set_status", "已进入局部地形（%s）；返回会议室后继续当前进度。" % lid)
 
 func _return_to_room() -> void:
 	if mode != "observe":
@@ -192,7 +192,7 @@ func _return_to_room() -> void:
 	if cam != null:
 		cam.make_current()
 	LearningRecord.log_event("v13_observe_exit", {"beat": str(room.get("current_beat"))})
-	room.call("set_status", "已返回会议室；节拍、判断与已查看史料保留。")
+	room.call("set_status", "已返回会议室；进度、判断与已查看史料保留。")
 
 ## 由沙盘点击进入观察时，右侧显示该地点的地理/史料状态（不只是节点信息）
 func _update_location_info(lid: String) -> void:
@@ -224,7 +224,7 @@ func _update_location_info(lid: String) -> void:
 		txt += "[color=#8f8468]该点仍为候选/推定坐标，未取得官方点位核准；沙盘地形为第三方 DEM 示意。[/color]
 
 "
-	txt += "[color=#9a8f6f]用左侧节点或“返回会议室”继续；返回后当前节拍与判断保留。[/color]"
+	txt += "[color=#9a8f6f]用左侧节点或“返回会议室”继续；返回后当前进度与判断保留。[/color]"
 	info_body.text = txt
 
 func _focus_location(lid: String) -> void:
@@ -422,7 +422,7 @@ func _refresh_ui() -> void:
 			"已揭示" if revealed else ("已判断待揭示" if judgment_done else "未判断（3/14 后锁定）"),
 			journal.size()]
 	if journal_label != null:
-		journal_label.text = "当前 Beat：%s ｜ 观察时间轴：%s" % [
+		journal_label.text = "当前进度：%s ｜ 观察时间轴：%s" % [
 			str(int(room.get("current_beat")) + 1) if room != null else "—",
 			("%.1f" % float(wm.get("time_sort"))) if (wm != null and mode == "observe") else "—"]
 

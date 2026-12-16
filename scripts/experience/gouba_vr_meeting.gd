@@ -730,13 +730,13 @@ func _build_panels() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	vc.add_child(head)
-	ct_beat = _label("节拍 1 / 9", 21, C_GOLD, false)
+	ct_beat = _label("第 1 / 9 段", 21, C_GOLD, false)
 	head.add_child(ct_beat)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(spacer)
-	head.add_child(_btn("← 上一拍", 18, func() -> void: set_beat(current_beat - 1, true)))
-	head.add_child(_btn("下一拍 →", 18, func() -> void: set_beat(current_beat + 1, true)))
+	head.add_child(_btn("← 上一段", 18, func() -> void: set_beat(current_beat - 1, true)))
+	head.add_child(_btn("下一段 →", 18, func() -> void: set_beat(current_beat + 1, true)))
 	var obs_btn := _btn("展开局部地形", 18, _observe_focus_location)
 	head.add_child(obs_btn)
 	head.add_child(_btn("结束并导出", 18, func() -> void: export_requested.emit()))
@@ -823,19 +823,19 @@ func _build_meeting_hud() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	bar.add_child(row)
-	hud_beat = _label("会议 · 第 1 / 9 拍", 18, Color(0.95, 0.88, 0.70), true)
+	hud_beat = _label("会议 · 第 1 / 9 段", 18, Color(0.95, 0.88, 0.70), true)
 	hud_beat.custom_minimum_size = Vector2(205, 0)
 	row.add_child(hud_beat)
-	hud_prev = _btn("← 上一拍", 16, func() -> void: set_beat(current_beat - 1, true))
+	hud_prev = _btn("← 上一段", 16, func() -> void: set_beat(current_beat - 1, true))
 	hud_prev.custom_minimum_size = Vector2(96, 34)
 	row.add_child(hud_prev)
-	hud_next = _btn("下一拍 →", 16, _next_beat)
+	hud_next = _btn("下一段 →", 16, _next_beat)
 	hud_next.custom_minimum_size = Vector2(104, 34)
 	row.add_child(hud_next)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	hud_hint = _label("固定座席：WASD 走动 · 右键拖动环视 · ← → 切拍 · 提交判断后继续", 14,
+	hud_hint = _label("固定座席：WASD 走动 · 右键拖动环视 · ← → 翻段 · 提交判断后继续", 14,
 		Color(0.78, 0.72, 0.60), true)
 	hud_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hud_hint.custom_minimum_size = Vector2(360, 0)
@@ -859,7 +859,7 @@ func _build_meeting_hud() -> void:
 func _next_beat() -> void:
 	var bs := _beats()
 	if current_beat >= bs.size() - 1:
-		_show_toast("已经是最后一拍。按 Esc 返回研究室。")
+		_show_toast("已经是最后一段。按 Esc 返回研究室。")
 		return
 	# B5 是表决门禁：不提交判断时 set_beat 会原地 clamp 到 4，
 	# 旧版只表现为“点了没反应”，学生以为卡死/等老师。这里明确说清下一步。
@@ -885,23 +885,23 @@ func _show_toast(text: String) -> void:
 func _show_intro_hint() -> void:
 	if not is_visible_in_tree() or visit_only or _is_xr_view():
 		return
-	_show_toast("固定座席会议：WASD 走动，右键拖动环视；用底部「下一拍 →」推进，不必等老师。")
+	_show_toast("固定座席会议：WASD 走动，右键拖动环视；用底部「下一段 →」推进，不必等老师。")
 
 
 func _refresh_meeting_hud() -> void:
 	if hud_beat == null:
 		return
 	var total := _beats().size()
-	hud_beat.text = "会议 · 第 %d / %d 拍" % [current_beat + 1, total]
+	hud_beat.text = "会议 · 第 %d / %d 段" % [current_beat + 1, total]
 	if current_beat >= total - 1:
-		hud_next.text = "已到最后一拍"
+		hud_next.text = "已到最后一段"
 		hud_next.disabled = true
 	else:
 		hud_next.disabled = false
 		if current_beat == 4 and not revealed and judgments.is_empty():
-			hud_next.text = "下一拍（先提交）"
+			hud_next.text = "下一段（先提交）"
 		else:
-			hud_next.text = "下一拍 →"
+			hud_next.text = "下一段 →"
 	hud_prev.disabled = current_beat <= 0
 
 func _build_desktop_notes() -> void:
@@ -983,12 +983,12 @@ func _build_desktop_notes() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.10
 	right.add_child(_label("讨论与判断", 21, C_GOLD, false))
-	desktop_beat = _label("节拍 1 / 9", 19, C_INK, true)
+	desktop_beat = _label("第 1 / 9 段", 19, C_INK, true)
 	right.add_child(desktop_beat)
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 5)
-	nav.add_child(_btn("← 上一拍", 16, func() -> void: set_beat(current_beat - 1, true)))
-	nav.add_child(_btn("下一拍 →", 16, func() -> void: set_beat(current_beat + 1, true)))
+	nav.add_child(_btn("← 上一段", 16, func() -> void: set_beat(current_beat - 1, true)))
+	nav.add_child(_btn("下一段 →", 16, func() -> void: set_beat(current_beat + 1, true)))
 	nav.add_child(_btn("观察沙盘", 16, _observe_focus_location))
 	right.add_child(nav)
 	desktop_node_row = HFlowContainer.new()
@@ -1075,7 +1075,7 @@ func _sync_desktop_notes() -> void:
 		if desktop_toggle != null and not desktop_drawer.visible:
 			desktop_toggle.text = "会议手记 ｜ J 打开 · " + _ellipsis(str(b.get("question", "")), 30)
 	if desktop_beat != null:
-		desktop_beat.text = ct_beat.text if ct_beat != null else "节拍 %d / %d" % [current_beat + 1, _beats().size()]
+		desktop_beat.text = ct_beat.text if ct_beat != null else "第 %d / %d 段" % [current_beat + 1, _beats().size()]
 	if desktop_status != null and ct_status != null:
 		desktop_status.text = ct_status.text
 	if desktop_reveal_btn != null and ct_reveal_btn != null:
@@ -1147,7 +1147,7 @@ func set_beat(i: int, log_view: bool) -> void:
 		if bid0 == "B9" and not revealed:
 			t0 = 11.2
 		sandbox.set_time(t0)
-	ct_beat.text = "节拍 %d / %d ｜ %s ｜ %s" % [i + 1, bs.size(), str(b.get("id", "")), str(b.get("time_label", ""))]
+	ct_beat.text = "第 %d / %d 段 ｜ %s" % [i + 1, bs.size(), str(b.get("time_label", ""))]
 	_update_speaker(b)
 	_update_evidence(b)
 	if not _suppress_beat_focus:
@@ -1187,7 +1187,7 @@ func _log_view(b: Dictionary) -> void:
 
 func _update_speaker(b: Dictionary) -> void:
 	var who: Array = b.get("who", [])
-	var display := "本拍无单独发言"
+	var display := "这一段没有单独发言"
 	var stance := "会后复盘：由学生自行判断"
 	var pid := ""
 	if not who.is_empty():
@@ -1555,7 +1555,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if kc == KEY_J:
 			if not _is_xr_view():
-				_show_toast("固定座席会议：WASD 走动，按住右键拖动环视；用底部「下一拍 →」推进，不必等老师。")
+				_show_toast("固定座席会议：WASD 走动，按住右键拖动环视；用底部「下一段 →」推进，不必等老师。")
 			get_viewport().set_input_as_handled()
 			return
 		# 键盘操作（桌面无障碍/演示）：左右切拍、F2/F3/F1 选立场、F4 写理由、F5 提交

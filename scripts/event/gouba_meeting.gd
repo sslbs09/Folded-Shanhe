@@ -486,7 +486,7 @@ func _build_ui() -> void:
 	overlay_text.meta_clicked.connect(_on_meta)
 	ovb.add_child(overlay_text)
 	overlay_close_btn = Button.new()
-	overlay_close_btn.text = "返回节拍 ▶"
+	overlay_close_btn.text = "返回会议 ▶"
 	if Fonts.get_font() != null:
 		overlay_close_btn.add_theme_font_override("font", Fonts.get_font())
 	overlay_close_btn.pressed.connect(func() -> void: overlay_panel.visible = false)
@@ -708,7 +708,7 @@ func set_beat(i: int) -> void:
 	current_stage = "BEATS"
 	var b: Dictionary = beats[i]
 	LearningRecord.log_event("gouba_beat_viewed", {"beat": str(b.get("id", "")), "order": i + 1})
-	stage_label.text = "节拍 %d/%d ｜ %s ｜ %s" % [i + 1, beats.size(), str(b.get("time_label", "")), str(b.get("title", ""))]
+	stage_label.text = "第 %d / %d 段 ｜ %s ｜ %s" % [i + 1, beats.size(), str(b.get("time_label", "")), str(b.get("title", ""))]
 	var txt := "[b]%s[/b]
 [color=#c8b88a]%s[/color]
 
@@ -754,7 +754,7 @@ func set_beat(i: int) -> void:
 	_set_task_ui(inter == "submit_judgment_hint", false)
 	if inter == "view_viewpoints":
 		txt += "
-[color=#9ab8cc]→ 本节拍可点击场景中的人物查看其观点卡与出处（不打断节拍进度）。[/color]"
+[color=#9ab8cc]→ 这一段可以点击场景中的人物，查看其观点卡与出处（不打断会议进度）。[/color]"
 		stage_text.text = txt
 	for vid in b.get("who", []):
 		LearningRecord.log_event("gouba_claim_viewed", {"viewpoint": str(vid), "beat": str(b.get("id", ""))})

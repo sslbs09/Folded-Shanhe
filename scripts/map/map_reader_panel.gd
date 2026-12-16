@@ -47,7 +47,7 @@ func _ready() -> void:
 	_button("全幅复位（0）", reset_view)
 	_rehearsal_btn = _button("▶ 开始四渡预演", _toggle_rehearsal)
 	_button("退出查阅（Esc）", close)
-	# 底部节拍条：预演时不靠“猜”，每一拍都给出敌情、我情和选择。
+	# 底部预演讲解条：预演时不靠“猜”，每一步都给出敌情、我情和选择。
 	_beat_panel = PanelContainer.new()
 	var bsb := StyleBoxFlat.new()
 	bsb.bg_color = Color(0.08, 0.075, 0.065, 0.92)
@@ -124,7 +124,7 @@ func _make_beat_buttons() -> void:
 	for i in painter.rehearsal_count():
 		var info: Dictionary = painter.rehearsal_info(i)
 		var idx := i
-		var b := _small_button(str(info.get("label", "第%d拍" % (i + 1))), func(): _set_beat(idx))
+		var b := _small_button(str(info.get("label", "第%d步" % (i + 1))), func(): _set_beat(idx))
 		b.toggle_mode = true
 		_beat_bar.add_child(b)
 		_beat_buttons.append(b)
@@ -229,11 +229,11 @@ func _update_beat_ui() -> void:
 	if _play_btn != null and not _playing:
 		_play_btn.text = "▶ 自动讲解"
 	if _coach != null and painter != null:
-		_coach.text = "第%d/%d拍｜%s" % [
+		_coach.text = "第%d步 / 共%d步 ｜ %s" % [
 			_beat + 1, painter.rehearsal_count(),
 			str(info.get("coach", "先看地图上的蓝色敌军线，再看红军路线。"))]
 	if _next_btn != null and painter != null:
-		_next_btn.text = "重看第1拍" if _beat >= painter.rehearsal_count() - 1 else "下一步 →"
+		_next_btn.text = "从头重看" if _beat >= painter.rehearsal_count() - 1 else "下一步 →"
 	_update_status()
 
 func _toggle_play() -> void:
@@ -270,8 +270,8 @@ func _stop_play() -> void:
 func _update_status() -> void:
 	if _rehearsal:
 		var info: Dictionary = painter.rehearsal_info(_beat) if painter != null else {}
-		var tip := "点「重看第1拍」或按 → 重看" if painter != null and _beat >= painter.rehearsal_count() - 1 else "点「下一步」或按 → 推进"
-		_status.text = "第%d/%d拍 · %s　·　%s　·　Esc 退出" % [
+		var tip := "点「从头重看」或按 → 重看" if painter != null and _beat >= painter.rehearsal_count() - 1 else "点「下一步」或按 → 推进"
+		_status.text = "第%d步 / 共%d步 · %s　·　%s　·　Esc 退出" % [
 			_beat + 1, painter.rehearsal_count() if painter != null else 0,
 			str(info.get("title", "")), tip]
 		return

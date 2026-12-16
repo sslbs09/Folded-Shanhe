@@ -144,7 +144,7 @@ const ENEMY_BEATS := [
 		"date": "3月10—12日",
 		"title": "为什么不打打鼓新场",
 		"plain": "新场看似好打，其实敌人正越聚越多；先撤，才不会被合围。",
-		"coach": "先看蓝虚线：敌军正往新场集中；再看红箭头：红军停在苟坝，没有进攻。",
+		"coach": "先看蓝虚线——敌军正往新场集中；再看红箭头——红军停在苟坝，没有发起进攻。",
 		"bbox": [105.88, 27.36, 106.66, 28.03],
 		"time": 11.2,
 		"enemy_actions": ["K1", "K2"],
@@ -175,7 +175,7 @@ const ENEMY_BEATS := [
 		"date": "3月15日",
 		"title": "为什么攻而不克就撤",
 		"plain": "鲁班场是硬碉堡，再攻只会把人耗光；当夜撤出，转去茅台。",
-		"coach": "先看红箭头：红军在攻鲁班场；再看蓝虚线：敌十三师正从东北增援。",
+		"coach": "先看红箭头——红军正在进攻鲁班场；再看蓝虚线——敌十三师正从东北方向赶来增援。",
 		"bbox": [106.30, 27.55, 106.60, 27.82],
 		"time": 15.9,
 		"enemy_actions": ["K3"],
@@ -203,7 +203,7 @@ const ENEMY_BEATS := [
 		"date": "3月16—17日",
 		"title": "为什么三渡赤水",
 		"plain": "三渡是故意让敌人看见：把敌军主力引向西边，东岸才会出现空子。",
-		"coach": "先看紫线：红军从茅台向西渡；再看蓝箭头：敌军主力正被引向川南。",
+		"coach": "先看紫线——红军从茅台向西渡过赤水河；再看蓝箭头——敌军主力正被引向川南。",
 		"bbox": [105.96, 27.55, 106.62, 28.06],
 		"time": 16.5,
 		"enemy_actions": ["K3"],
@@ -237,8 +237,8 @@ const ENEMY_BEATS := [
 		"label": "④ 四渡",
 		"date": "3月21—22日",
 		"title": "为什么又折回东岸",
-		"plain": "一个小团装作主力往西，主力趁机东渡，再南渡乌江。",
-		"coach": "先看绿线：红军从太平渡、二郎滩东渡；再看西边：红1军团1个团在装主力。",
+		"plain": "一个团往西佯装主力，大部队趁机东渡，再南渡乌江。",
+		"coach": "先看绿线——红军从太平渡、二郎滩东渡；再看西边——红1军团一个团正在佯装主力。",
 		"bbox": [105.72, 27.38, 106.72, 28.28],
 		"time": 99.0,
 		"enemy_actions": ["K3"],
@@ -1772,7 +1772,7 @@ func _draw_legend(_mr: Rect2) -> void:
 		if plain != "":
 			draw_rect(Rect2(x - 6, y - 8, 320, 86), Color(0.99, 0.91, 0.68, 0.62))
 			draw_rect(Rect2(x - 6, y - 8, 320, 86), Color(0.60, 0.43, 0.18, 0.45), false, 0.8)
-			_txt(Vector2(x + 2, y + 10), "一句话", 12, Color(0.42, 0.28, 0.12))
+			_txt(Vector2(x + 2, y + 10), "一句话看懂", 12, Color(0.42, 0.28, 0.12))
 			_draw_wrapped(x + 4, y + 28, plain, 14, INK, 292.0, 19.0)
 			y += 90
 		var why: Dictionary = beat.get("why", {}) as Dictionary
@@ -1780,7 +1780,7 @@ func _draw_legend(_mr: Rect2) -> void:
 		y = _draw_why(x, y, "红军怎么动", str(why.get("red", "")), RED.darkened(0.08), 300.0)
 		y = _draw_why(x, y, "为什么这样走", str(why.get("choice", "")), GOLD.darkened(0.30), 300.0)
 		if str(beat.get("small", "")) != "":
-			y = _draw_why(x, y, "小动作，改变大局", str(beat.get("small", "")), Color(0.42, 0.26, 0.48), 300.0)
+			y = _draw_why(x, y, "一个关键细节", str(beat.get("small", "")), Color(0.42, 0.26, 0.48), 300.0)
 		y += 6
 		_txt(Vector2(x, y), "哪些是确定的", 14, INK_SOFT); y += 22
 		y = _draw_wrapped(x, y, "能查到的是敌军驻地和时间点；蓝虚线、箭头是示意，不是每天的行军 GPS。点位来自 %s。" % str(beat.get("source", "")), 13, INK_SOFT, 300.0, 19.0)
@@ -1800,8 +1800,8 @@ func _draw_legend(_mr: Rect2) -> void:
 				_txt(Vector2(x + 8, y), str(line), 15, INK); y += 23
 			y += 10
 	if enemy_allowed and show_enemy:
-		_txt(Vector2(x, y + 2), "为什么走这里？", 17, INK); y += 24
-		y = _draw_wrapped(x, y, "点上方「开始四渡预演」：先看敌人怎么动，再看红军怎么选，最后看一个小动作怎样改变全局。", 14, INK_SOFT, 300.0, 20.0)
+		_txt(Vector2(x, y + 2), "预演怎么看", 17, INK); y += 24
+		y = _draw_wrapped(x, y, "点上方「开始四渡预演」：先看敌军怎么动，再看红军怎么选，最后看一个关键细节怎样影响全局。", 14, INK_SOFT, 300.0, 20.0)
 		y = _draw_wrapped(x, y, "蓝线是 3/10—3/16 可考要点的叠加，不是同一时刻的完整敌军态势。", 13, INK_SOFT, 300.0, 19.0)
 		y += 4
 	if chapter_id != "N7_sidu" and not events.is_empty():

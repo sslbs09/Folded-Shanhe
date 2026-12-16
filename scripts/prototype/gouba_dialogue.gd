@@ -412,7 +412,7 @@ func _build_ui() -> void:
 	var title := _label("苟坝会议推演 · 1935.3.10—12", 24, C_INK)
 	tv.add_child(title)
 	tv.add_child(_label("会议对话 × 地点快照 × 兵线态势 ｜ 教学推演原型（不虚构逐字对话；兵线为示意）", 12, C_MUTED))
-	tv.add_child(_label("固定座席记录：会议记录页不走动；点底部「进入堂屋漫游 (3D)」看堂屋。用底部节拍条或 ← → 自主推进，不必等老师。", 11, C_GOLD.darkened(0.08), true))
+	tv.add_child(_label("固定座席记录：会议记录页不走动；点底部「进入堂屋漫游 (3D)」看堂屋。用底部段落条或 ← → 自主推进，不必等老师。", 11, C_GOLD.darkened(0.08), true))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hh.add_child(spacer)
@@ -420,7 +420,7 @@ func _build_ui() -> void:
 	time_chip_value = _label("3月上旬", 13, C_GOLD)
 	snapshot_chip_value = _label("鲁班场", 13, C_GOLD)
 	record_chip_value = _label("史料 0/6 ｜ 观点 0/6 ｜ 判断 0", 13, C_GOLD)
-	hh.add_child(_chip("节拍", beat_chip_value))
+	hh.add_child(_chip("进度", beat_chip_value))
 	hh.add_child(_chip("时间", time_chip_value))
 	hh.add_child(_chip("快照", snapshot_chip_value))
 	hh.add_child(_chip("记录", record_chip_value))
@@ -508,7 +508,7 @@ func _build_ui() -> void:
 	spb.custom_minimum_size = Vector2(80, 28)
 	spb.add_theme_font_size_override("font_size", 11)
 	sh.add_child(spb)
-	cv.add_child(_label("点击蓝色地名或下方地名按钮联动右侧快照；点击 GX 编号查原文；F 专注态势，←/→ 切拍", 11, C_MUTED, true))
+	cv.add_child(_label("点击蓝色地名或下方地名按钮联动右侧快照；点击 GX 编号查原文；F 专注态势，←/→ 翻段", 11, C_MUTED, true))
 	dialogue = _rich(14)
 	dialogue.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dialogue.custom_minimum_size = Vector2(0, 190)
@@ -636,14 +636,14 @@ func _build_ui() -> void:
 	snapshot_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	iscroll.add_child(snapshot_info)
 
-	# 底部节拍导航
+	# 底部段落导航
 	var bottom := _panel(_style(Color(0.075, 0.073, 0.068, 0.98), C_BORDER, 1, 6, 8))
 	bottom.custom_minimum_size = Vector2(0, 60)
 	rootv.add_child(bottom)
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 8)
 	bottom.add_child(bh)
-	prev_btn = _small_button("← 上一拍", _prev_beat)
+	prev_btn = _small_button("← 上一段", _prev_beat)
 	bh.add_child(prev_btn)
 	var step_box := HBoxContainer.new()
 	step_box.add_theme_constant_override("separation", 4)
@@ -660,7 +660,7 @@ func _build_ui() -> void:
 		b2.pressed.connect(func() -> void: set_beat(idx))
 		step_box.add_child(b2)
 		step_buttons[i] = b2
-	next_btn = _small_button("下一拍 →", _next_beat)
+	next_btn = _small_button("下一段 →", _next_beat)
 	bh.add_child(next_btn)
 	var bspacer := Control.new()
 	bspacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -761,7 +761,7 @@ func _update_figure_labels(who: Array) -> void:
 		if center_speaker_btn != null:
 			center_speaker_btn.visible = false
 		if speaker_badge != null:
-			speaker_badge.text = "○ 本拍无单独发言"
+			speaker_badge.text = "○ 这一段没有单独发言"
 		if speaker_name != null:
 			speaker_name.text = "会后复盘"
 		if speaker_role != null:
@@ -774,7 +774,7 @@ func _update_figure_labels(who: Array) -> void:
 		if center_speaker_label != null:
 			center_speaker_label.text = "当前发言：—"
 		if center_speaker_meta != null:
-			center_speaker_meta.text = "本拍无单独发言，依据与地名联动照常可用"
+			center_speaker_meta.text = "这一段没有单独发言，依据与地名联动照常可用"
 		for key in person_tiles:
 			(person_tiles[key] as TextureButton).modulate = Color(0.66, 0.64, 0.58)
 			var n0 := person_name_labels[key] as Label
@@ -975,7 +975,7 @@ func set_beat(i: int, _force: bool = false) -> void:
 	current_beat = i
 	var b := beats[i] as Dictionary
 	var bid := str(b.get("id", ""))
-	beat_meta_label.text = "节拍 %d/%d ｜ %s ｜ %s" % [i + 1, beats.size(), bid, str(b.get("time_label", ""))]
+	beat_meta_label.text = "第 %d / %d 段 ｜ %s" % [i + 1, beats.size(), str(b.get("time_label", ""))]
 	beat_title_label.text = str(b.get("title", ""))
 	beat_question_label.text = str(b.get("question", ""))
 	dialogue.text = _beat_bbcode(b)
@@ -1137,11 +1137,11 @@ func _refresh_beat_hint() -> void:
 	var b := beats[current_beat] as Dictionary
 	if _is_judgment_beat(b):
 		if not _last_judgment_for(str(b.get("id", ""))).is_empty():
-			beat_next_hint.text = "判断已记录。按「下一拍 →」继续；也可先看后来的记载。"
+			beat_next_hint.text = "判断已记录。点「下一段 →」继续；也可先看后来的记载。"
 		else:
-			beat_next_hint.text = "这一拍要你判断：选立场、写理由，点「记录判断」；然后按「下一拍 →」继续。"
+			beat_next_hint.text = "这一段要你判断：选立场、写理由，点「记录判断」；然后点「下一段 →」继续。"
 	else:
-		beat_next_hint.text = "这一拍不是表决：看完材料后按「下一拍 →」或 → 继续；← 返回上一拍。"
+		beat_next_hint.text = "这一段不是表决：看完材料后点「下一段 →」或按 → 继续；← 返回上一段。"
 
 func _scroll_center_to_focus(to_judgment: bool) -> void:
 	if center_scroll == null:
@@ -1368,8 +1368,8 @@ func _open_portrait(pid: String) -> void:
 		txt += "界面不把群体条目拆成个人台词，也不为个人补写立场。\n"
 	var bps := _beats_for_viewpoint(str(vp.get("id", "")))
 	if bps.size() > 0:
-		txt += "\n[b]出现在这些节拍[/b]\n%s\n" % "、".join(bps)
-	txt += "\n[color=#9a8f6f]边界：照片只用于标示“谁在发言”；参会名单与发言依据一律来自 GX 史料与 Beat 数据，照片不作为参会或表态的证据。[/color]"
+		txt += "\n[b]出现在这些段落[/b]\n%s\n" % "、".join(bps)
+	txt += "\n[color=#9a8f6f]边界：照片只用于标示“谁在发言”；参会名单与发言依据一律来自 GX 史料与会议数据，照片不作为参会或表态的证据。[/color]"
 	_open_overlay_tex("%s · 人物档案" % display, txt, "portrait", _portrait_tex(pid))
 	if not vp.is_empty():
 		viewed_viewpoints[str(vp.get("id", ""))] = true
@@ -1533,7 +1533,7 @@ func _show_later() -> void:
 	txt += "[color=#b9a77f]%s ｜ %s[/color]\n\n" % [str(snap.get("title", "")), str(snap.get("time_label", ""))]
 	var later: Array = snap.get("later", [])
 	if later.is_empty():
-		txt += "这一拍没有额外的后世确认条目。\n"
+		txt += "这一段没有额外的后世确认条目。\n"
 	else:
 		for x in later:
 			txt += "· %s [color=#8f8468]（%s）[/color]\n" % [
