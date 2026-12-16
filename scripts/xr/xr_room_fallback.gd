@@ -27,17 +27,20 @@ const DEMO_BOARD_POS := Vector3(0.0, 1.42, 1.15)
 const DEMO_LOOK_SPEED := 0.0032
 const DEMO_MOVE_SPEED := 1.1
 const DEMO_TURN_DEG := 30.0
+const MEETING_ENTRY_SCENE := "res://scenes/experience/gouba_meeting_entry.tscn"
 
 var _shot_dir := ""
 var _vrshot_path := ""
+var _demotest_dir := ""
 var _done := false
 var _demo_on := false
 var _demo_cam: Camera3D = null
 var _demo_board: Node3D = null
+var _demo_room: Node = null
 var _demo_yaw := 0.0
 var _demo_pitch := 0.0
 var _demo_pos := DEMO_EYE_POS
-## 演示视野中心准星（屏幕正中的十字 + 圆点；对着课程板时变金色，提示「可点」）。
+## 演示视野中心准星（屏幕正中的十字 + 圆点；对着课程板/地图面板时变金色，提示「可点」）。
 var _reticle: DemoReticle = null
 var _reticle_on_board := false
 var _demo_hover_cd := 0.0
@@ -67,6 +70,8 @@ func _ready() -> void:
 			_shot_dir = a.get_slice("=", 1)
 		elif a.begins_with("--vrdemoshot="):
 			_vrshot_path = a.get_slice("=", 1)
+		elif a.begins_with("--vrdemotest="):
+			_demotest_dir = a.get_slice("=", 1)
 	if _shot_dir != "":
 		_run()
 		return
@@ -75,6 +80,8 @@ func _ready() -> void:
 		_start_vr_demo()
 	if _vrshot_path != "":
 		call_deferred("_run_demo_shot")
+	if _demotest_dir != "":
+		call_deferred("_run_demo_test")
 
 
 ## --vrdemoshot=<png>：VR 全作品演示视野（含中心准星）落盘一张图，供验收留档后退出。
@@ -241,16 +248,32 @@ func _start_vr_demo() -> void:
 	_demo_yaw = _demo_cam.rotation.y
 	_demo_pitch = _demo_cam.rotation.x
 	_demo_cam.rotation = Vector3(_demo_pitch, _demo_yaw, 0.0)
+	_demo_room = room
 	# 世界空间课程板：复用 XR 版同一份脚本与数据（不是另画一张）
 	var board: Node3D = load(BOARD_SCRIPT).new()
 	add_child(board)
 	board.global_position = DEMO_BOARD_POS
 	board.call("setup", room.get("course_nodes"))
 	var sid := ""
-	if room.get("course_panel") != null:
+	if room.get("current_state") is Dictionary:
+		sid = str((room.get("current_state") as Dictionary).get("chapter_id", ""))
+	if sid == "" and room.get("course_panel") != null:
 		sid = str(room.get("course_panel").get("current_id"))
 	if sid != "":
 		board.call("set_current", sid)
+	# 和真 XR 的 research_room._build_xr() 接同一套回调：课程板上的 桌 A / 桌 B / 苟坝会议 按钮不再是死键。
+	# 桌 A 的空间地图面板挂在演示相机上（真 XR 挂在 XRCamera3D 上），桌 B 直接复用研究室里的三维山河。
+	if room.get("xr_map_reader") == null:
+		room.call("_build_xr_map_reader", _demo_cam)
+	# 真 XR 里地图查阅面板挂在头显相机上、由手柄射线点；演示视野只有屏幕中心准星，
+	# 面板若跟着相机转就永远只能指到中心点 → 把它改成世界锁定，摆在课程板同一位置，鼠标转头即可瞄按钮。
+	var rd_node: Variant = room.get("xr_map_reader")
+	if rd_node is Node3D and (rd_node as Node3D).get_parent() == _demo_cam:
+		(rd_node as Node3D).reparent(self)
+		(rd_node as Node3D).global_transform = Transform3D(
+			Basis().scaled(Vector3(0.9, 0.9, 0.9)), DEMO_BOARD_POS)
+	board.connect("map_requested", Callable(self, "_on_demo_map"))
+	board.connect("meeting_requested", Callable(self, "_on_demo_meeting"))
 	board.call("open")
 	_demo_board = board
 	add_child(_make_vignette_layer())
@@ -279,16 +302,24 @@ func _demo_update_reticle(delta: float) -> void:
 		return
 	_demo_hover_cd = maxf(0.0, _demo_hover_cd - delta)
 	var hit_now := false
-	if _demo_board != null and bool(_demo_board.get("visible")):
+	if _demo_cam != null:
 		var from := _demo_cam.global_position
 		var dir := -_demo_cam.global_transform.basis.z
-		var p: Variant = _demo_board.get("panel")
-		if p != null:
-			var h: Dictionary = p.call("ray_hit", from, dir)
-			hit_now = not h.is_empty()
+		var mp: Variant = _demo_map_panel()
+		if mp != null:
+			var hm: Dictionary = mp.call("ray_hit", from, dir)
+			hit_now = not hm.is_empty()
 			if hit_now and _demo_hover_cd <= 0.0:
 				_demo_hover_cd = 0.07
-				_demo_board.call("try_hover", from, dir)
+				mp.call("hover_at", hm["point"])
+		elif _demo_board != null and bool(_demo_board.get("visible")):
+			var p: Variant = _demo_board.get("panel")
+			if p != null:
+				var h: Dictionary = p.call("ray_hit", from, dir)
+				hit_now = not h.is_empty()
+				if hit_now and _demo_hover_cd <= 0.0:
+					_demo_hover_cd = 0.07
+					_demo_board.call("try_hover", from, dir)
 	if hit_now != _reticle_on_board:
 		_reticle_on_board = hit_now
 		_reticle.hot = hit_now
@@ -326,14 +357,14 @@ func _make_demo_hint() -> void:
 	title.add_theme_color_override("font_color", Color(0.86, 0.72, 0.45))
 	v.add_child(title)
 	var keys := Label.new()
-	keys.text = "鼠标 转头 ｜ 中心准星对准课程板变金后 左键 / 空格 点击 ｜ Q / E 转 30° ｜ W / S 前后 ｜ Esc 退出 VR"
+	keys.text = "鼠标 转头 ｜ 准星对准变金后 左键 / 空格 点击 ｜ Tab / K 收起·打开课程板 ｜ Q / E 转 30° ｜ W / S 前后 ｜ Esc 退出 VR"
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	keys.add_theme_font_override("font", body)
 	keys.add_theme_font_size_override("font_size", 13)
 	keys.add_theme_color_override("font_color", Color(0.78, 0.74, 0.64))
 	v.add_child(keys)
 	var note := Label.new()
-	note.text = "接入 OpenXR 头显 / 运行时后，同一入口自动切换为双眼立体 VR（整间研究室 · 手柄射线）"
+	note.text = "课程板按钮：上一阶段 / 下一阶段 ｜ 桌 A 看地图（空间地图面板，可放大缩小）｜ 展开桌 B 山河（在右前方，转头看）｜ N4 可进苟坝会议；接入 OpenXR 头显 / 运行时后同一入口自动切换为双眼立体 VR"
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_override("font", body)
 	note.add_theme_font_size_override("font_size", 11)
@@ -348,11 +379,209 @@ func _demo_forward() -> Vector3:
 	return Vector3(-sin(_demo_yaw), 0.0, -cos(_demo_yaw))
 
 
+## 桌 A「地图查阅」空间面板是否开着；开着就返回它的 SpatialPanel，否则 null。
+func _demo_map_panel() -> Variant:
+	if _demo_room == null:
+		return null
+	var rd: Variant = _demo_room.get("xr_map_reader")
+	if rd == null or not (rd is Node3D) or not bool((rd as Node3D).visible):
+		return null
+	return _demo_room.get("xr_map_panel")
+
+
+## 桌 A / 桌 B：先收起演示课程板（真 XR 由 _on_xr_map 自己关 xr_board，演示板不归它管），再走研究室同一套状态/地图逻辑。
+func _on_demo_map(sid: String, map_mode: String) -> void:
+	if _demo_board != null and bool(_demo_board.get("visible")):
+		_demo_board.call("close")
+	print("[VRWHOLE] board map_requested sid=%s mode=%s" % [sid, map_mode])
+	if _demo_room != null:
+		_demo_room.call("_on_xr_map", sid, map_mode)
+
+
+## 课程板「进入苟坝会议」：未接入头显的演示视野里，若走研究室桌面版 2D 会议会夺走相机、把 VR 视野打断；
+## 直接切到统一入口同一款「苟坝会议 · 发言记录」场景（可看 9 拍发言、进堂屋漫游）。
+func _on_demo_meeting(sid: String) -> void:
+	if sid != "N4_gouba":
+		return
+	print("[VRWHOLE] board meeting_requested sid=%s → gouba_meeting_entry（桌面版苟坝会议）" % sid)
+	_demo_on = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var nav := get_node_or_null("/root/AppNav")
+	if nav != null:
+		nav.set("vr_requested", false)
+		nav.set("hub_back_suppress", true)
+	if _demotest_dir != "":
+		# 探针：等新场景 print 出 [GOUBA] entry … 后自动退出（用提前存下的 SceneTree，避免节点被释放后取不到树）
+		var tree := get_tree()
+		tree.create_timer(2.0).timeout.connect(func() -> void: tree.quit(0))
+	get_tree().change_scene_to_file.call_deferred(MEETING_ENTRY_SCENE)
+
+
+## Tab / K：收起或打开课程板（若地图面板开着则先收起地图面板）。对应真 XR 的菜单键 / 课程讲台。
+func _demo_toggle_board() -> void:
+	if _demo_room != null and _demo_map_panel() != null:
+		_demo_room.call("_close_xr_map_reader")
+		print("[VRWHOLE] map reader close")
+		return
+	if _demo_board == null:
+		return
+	if bool(_demo_board.get("visible")):
+		_demo_board.call("close")
+		print("[VRWHOLE] board close")
+	else:
+		var sid := ""
+		if _demo_room != null and _demo_room.get("current_state") is Dictionary:
+			sid = str((_demo_room.get("current_state") as Dictionary).get("chapter_id", ""))
+		if sid == "" and _demo_room != null and _demo_room.get("course_panel") != null:
+			sid = str(_demo_room.get("course_panel").get("current_id"))
+		if sid != "":
+			_demo_board.call("set_current", sid)
+		_demo_board.call("open")
+		print("[VRWHOLE] board open sid=", sid)
+
+
+## 探针辅助：把演示视线对准某个世界坐标（同步更新 yaw/pitch，下一帧 _process 会保持该朝向）。
+func _demo_aim_at(world: Vector3) -> void:
+	if _demo_cam == null:
+		return
+	_demo_cam.global_position = _demo_pos
+	_demo_cam.look_at(world, Vector3.UP)
+	_demo_yaw = _demo_cam.rotation.y
+	_demo_pitch = _demo_cam.rotation.x
+
+
+## 探针辅助：SpatialPanel 里的 UI 像素坐标 → 世界坐标（和 SpatialPanel.world_to_px 互逆）。
+func _demo_px_to_world(panel: Node, px: Vector2) -> Vector3:
+	var vp: SubViewport = panel.get("viewport") as SubViewport
+	var res := Vector2(vp.size)
+	var szm: Vector2 = panel.get("size_m") as Vector2
+	var local := Vector3((px.x / res.x - 0.5) * szm.x, (0.5 - px.y / res.y) * szm.y, 0.0)
+	return (panel as Node3D).to_global(local)
+
+
+func _demo_find_btn(n: Node, txt: String) -> Button:
+	if n is Button and (n as Button).text == txt:
+		return n as Button
+	for c in n.get_children():
+		var r := _demo_find_btn(c, txt)
+		if r != null:
+			return r
+	return null
+
+
+## 探针辅助：把准星对准按钮中心 → _demo_click()（和用户左键点击完全同一条路径）。
+func _demo_click_button(panel: Node, btn: Button) -> void:
+	if btn == null or panel == null:
+		return
+	if not btn.is_visible_in_tree() or btn.disabled:
+		print("[VRWHOLE] dbg skip btn=%s visible=%s disabled=%s" % [btn.text, str(btn.is_visible_in_tree()), str(btn.disabled)])
+		return
+	var c: Vector2 = btn.get_global_rect().get_center()
+	var w := _demo_px_to_world(panel, c)
+	_demo_aim_at(w)
+	await get_tree().process_frame
+	_demo_click()
+
+
+## 桌面模拟头显的 --vrdemotest=<dir> 探针：真实瞄准点按 桌 A 地图 / 地图面板放大·关闭 / 桌 B 山河 / 重开课程板 / 苟坝会议，截图并打印结果后退出。
+func _run_demo_test() -> void:
+	var guard := 0
+	while not _demo_on and guard < 1800:
+		await get_tree().process_frame
+		guard += 1
+	if not _demo_on:
+		printerr("[VRWHOLE] demotest 失败：演示未启动")
+		get_tree().quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(_demotest_dir)
+	for i in 30:
+		await get_tree().process_frame
+	var shot := func(fname: String) -> void:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_demotest_dir + "/" + fname)
+	await shot.call("00_board.png")
+	var board_panel: Variant = _demo_board.get("panel")
+	# 1) 真实射线点按课程板「桌 A 看地图」
+	await _demo_click_button(board_panel, _demo_board.get("_mapa") as Button)
+	for i in 45:
+		await get_tree().process_frame
+	await shot.call("01_map_reader.png")
+	print("[VRWHOLE] demotest map_reader_visible=%s board_visible=%s" % [
+		str(_demo_map_panel() != null), str(bool(_demo_board.get("visible")) if _demo_board != null else false)])
+	# 1b) 点地图面板的「＋ 放大」和「关闭」
+	var mp: Variant = _demo_map_panel()
+	if mp != null:
+		var mp_vp: Node = (mp as Node).get("viewport") as Node
+		var zoom_before := float(_demo_room.get("xr_map_zoom"))
+		await _demo_click_button(mp, _demo_find_btn(mp_vp, "＋ 放大"))
+		for i in 15:
+			await get_tree().process_frame
+		print("[VRWHOLE] demotest map_zoom %.2f→%.2f" % [zoom_before, float(_demo_room.get("xr_map_zoom"))])
+		await _demo_click_button(mp, _demo_find_btn(mp_vp, "关闭"))
+		for i in 15:
+			await get_tree().process_frame
+		print("[VRWHOLE] demotest map_closed=%s" % str(_demo_map_panel() == null))
+	# 2) 重开课程板（Tab / K 同款通道）→ 真实点按「展开桌 B 山河」
+	_demo_toggle_board()
+	for i in 20:
+		await get_tree().process_frame
+	await _demo_click_button(board_panel, _demo_board.get("_mapb") as Button)
+	for i in 90:
+		await get_tree().process_frame
+	# 把演示视线转向研究室里的桌 B（真 XR 里转身去看的位置）
+	var study_n: Node = _demo_room.get("study") if _demo_room != null else null
+	var room_n: Node = study_n.get("room") if study_n != null else null
+	var anchor: Variant = room_n.get("terrain_anchor") if room_n != null else null
+	if anchor != null and anchor is Node3D:
+		var target: Vector3 = (anchor as Node3D).global_position + Vector3(0, 0.18, 0)
+		_demo_pos = Vector3(DEMO_EYE_POS.x + 1.0, DEMO_EYE_POS.y, DEMO_EYE_POS.z - 0.4)
+		_demo_aim_at(target)
+		for i in 12:
+			await get_tree().process_frame
+		await shot.call("02_table_b.png")
+	var st: Variant = _demo_room.get("current_state") if _demo_room != null else null
+	print("[VRWHOLE] demotest state=%s terrain3d=%s board_hidden=%s" % [
+		str((st as Dictionary).get("map_mode", "") if st is Dictionary else ""),
+		str(st is Dictionary and (st as Dictionary).get("map_mode", "") == "terrain_3d"),
+		str(_demo_board != null and not bool(_demo_board.get("visible")))])
+	# 3) 重开课程板：应回到当前阶段（这里演示从 N1 走到 N4 的按钮呈现，直接切到 N4 看「进入苟坝会议」）
+	_demo_pos = DEMO_EYE_POS
+	_demo_aim_at(DEMO_BOARD_POS)
+	_demo_toggle_board()
+	await get_tree().process_frame
+	_demo_board.call("set_current", "N4_gouba")
+	_demo_aim_at(DEMO_BOARD_POS)
+	for i in 30:
+		await get_tree().process_frame
+	await shot.call("03_board_again.png")
+	print("[VRWHOLE] demotest board_reopen_visible=%s current_id=%s" % [
+		str(bool(_demo_board.get("visible")) if _demo_board != null else false), str(_demo_board.get("current_id"))])
+	# 4) 真实点按「进入苟坝会议」（会切到 gouba_meeting_entry，由定时器自动退出）
+	await _demo_click_button(board_panel, _demo_board.get("_meet") as Button)
+	# 若按钮因门控不可用，补一条日志避免探针静默挂住
+	for i in 30:
+		await get_tree().process_frame
+	print("[VRWHOLE] demotest meeting click done_on=%s" % str(_demo_on))
+	if _demo_on:
+		get_tree().quit(2)
+
+
 func _demo_click() -> void:
-	if _demo_board == null or _demo_cam == null:
+	if _demo_cam == null:
 		return
 	var from := _demo_cam.global_position
 	var dir := -_demo_cam.global_transform.basis.z
+	# 1) 桌 A 地图查阅面板开着时优先点它（和真 XR _on_xr_ray 的顺序一致：地图 → 课程板）
+	var mp: Variant = _demo_map_panel()
+	if mp != null:
+		var hm: Dictionary = mp.call("ray_hit", from, dir)
+		if not hm.is_empty():
+			mp.call("press_at", hm["point"])
+			print("[VRWHOLE] map panel press")
+			return
+	# 2) 课程板
+	if _demo_board == null or not bool(_demo_board.get("visible")):
+		return
 	if bool(_demo_board.call("try_press", from, dir)):
 		print("[VRWHOLE] board press")
 
@@ -417,4 +646,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif kk == KEY_SPACE or kk == KEY_ENTER:
 			_demo_click()
+			get_viewport().set_input_as_handled()
+		elif kk == KEY_TAB or kk == KEY_K:
+			_demo_toggle_board()
 			get_viewport().set_input_as_handled()
