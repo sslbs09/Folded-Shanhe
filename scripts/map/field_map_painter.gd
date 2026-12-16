@@ -66,6 +66,19 @@ const PLAN_ENEMY_OFFSET := {
 	"K3": Vector2(94, -87),
 }
 const PLAN_RIVER_LABEL_AT := [105.976, 27.756]
+## 今省界示意（由 tools/map/extract_provinces.py 从省界 GeoJSON 裁出）
+const PROVINCES_PATH := "res://data/prototype/provinces_plan.json"
+const PROV_LINE := Color(0.47, 0.40, 0.31, 0.55)
+const PROV_TEXT := Color(0.44, 0.37, 0.28, 0.62)
+## 省名大字的位置（覆盖 JSON 里自动算的 label_at，避开比例尺与图框）
+const PROV_LABEL_OVERRIDE := {
+	"四川": [105.12, 28.80],
+	"重庆": [106.70, 28.86],
+	"贵州": [107.30, 27.30],
+	"云南": [104.45, 27.42],
+}
+var _provinces_cache: Array = []
+var _provinces_loaded := false
 
 ## 双方兵线预演：不是“补一条敌军箭头”，而是把“敌情—我情—选择”按
 ## 可考的 March 10—17 节点串起来。敌军位置来自 ops_v09 的 K1/K2/K3，
@@ -357,9 +370,11 @@ func _draw_plan() -> void:
 	_placed.clear()
 	_label_bounds = mr.grow(-2.0)
 	draw_rect(mr, PAPER)
+	_draw_plan_province_lines(mr)
 	_draw_plan_rivers(mr)
 	_draw_plan_enemy(mr)
 	_draw_plan_red(mr)
+	_draw_plan_province_labels(mr)
 	_draw_plan_places(mr)
 	_draw_plan_focus(mr)
 	_draw_plan_frame(mr)
@@ -450,6 +465,60 @@ func _draw_house(p: Vector2, col: Color = RED_DEEP, s: float = 1.0) -> void:
 	var dw := w * 0.28
 	var dh := wall_h * 0.62
 	draw_rect(Rect2(p.x - dw * 0.5, wall_bot - dh, dw, dh), col)
+
+func _load_provinces() -> void:
+	if _provinces_loaded:
+		return
+	_provinces_loaded = true
+	var f := FileAccess.open(PROVINCES_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var j: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(j) != TYPE_DICTIONARY:
+		return
+	var arr: Variant = (j as Dictionary).get("provinces", [])
+	if typeof(arr) == TYPE_ARRAY:
+		_provinces_cache = arr
+
+## 省界线（今省界示意）：细棕灰虚线，压在河道/路线下面。
+func _draw_plan_province_lines(mr: Rect2) -> void:
+	_load_provinces()
+	var clip_rect := mr.grow(-1.0)
+	for raw in _provinces_cache:
+		var prov: Dictionary = raw
+		for lraw in prov.get("polylines", []):
+			var line: Array = lraw
+			for i in range(line.size() - 1):
+				var a: Array = line[i]
+				var b: Array = line[i + 1]
+				if a.size() < 2 or b.size() < 2:
+					continue
+				var clipped := _clip(_p(float(a[0]), float(a[1]), mr), _p(float(b[0]), float(b[1]), mr), clip_rect)
+				if clipped.size() != 2:
+					continue
+				draw_dashed_line(clipped[0], clipped[1], PROV_LINE, 1.4, 8.0, true, true)
+
+## 省名（大字、淡棕、纸色描边）：和地名一样提前占位，防止地名压上去。
+func _draw_plan_province_labels(mr: Rect2) -> void:
+	_load_provinces()
+	for raw in _provinces_cache:
+		var prov: Dictionary = raw
+		var name := str(prov.get("name", ""))
+		var at: Variant = PROV_LABEL_OVERRIDE.get(name, prov.get("label_at", null))
+		if typeof(at) != TYPE_ARRAY or (at as Array).size() < 2:
+			continue
+		if name == "":
+			continue
+		var spaced := " ".join(name.split(""))
+		var size_px := 26
+		var p := _p(float(at[0]), float(at[1]), mr)
+		var w := _text_width(spaced, size_px)
+		var top_left := Vector2(p.x - w * 0.5, p.y - size_px * 0.5)
+		if not mr.grow(-8.0).has_point(p):
+			continue
+		draw_string_outline(_font, top_left + Vector2(0, size_px - 2), spaced, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 4, Color(PAPER.r, PAPER.g, PAPER.b, 0.9))
+		draw_string(_font, top_left + Vector2(0, size_px - 2), spaced, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, PROV_TEXT)
+		_placed.append(Rect2(top_left, Vector2(w, float(size_px) + 2.0)))
 
 func _draw_plan_rivers(mr: Rect2) -> void:
 	var clip_rect := mr.grow(-1.0)
@@ -694,7 +763,7 @@ func _draw_plan_frame(mr: Rect2) -> void:
 	_txt_halo(s0 + Vector2(px * 0.5 - 16, 20), "约 %d km" % int(km), 13, INK, 3)
 
 func _draw_plan_legend(mr: Rect2) -> void:
-	var rows := 5
+	var rows := 6
 	var row_h := 25.0
 	var w := 258.0
 	var h := float(rows) * row_h + 20.0
@@ -727,6 +796,10 @@ func _draw_plan_legend(mr: Rect2) -> void:
 	# 河道
 	draw_line(Vector2(x, y + 6), Vector2(x + 44, y + 6), RIVER, 2.6, true)
 	_txt(Vector2(x + 62, y + 11), "赤水河（细蓝线）", 15, INK)
+	y += row_h
+	# 省界
+	draw_dashed_line(Vector2(x, y + 6), Vector2(x + 44, y + 6), Color(PROV_LINE.r, PROV_LINE.g, PROV_LINE.b, 0.85), 1.6, 7.0, true, true)
+	_txt(Vector2(x + 62, y + 11), "省界（今省界示意）", 15, INK)
 
 func _draw_legacy() -> void:
 	_pbox = []
@@ -1679,7 +1752,7 @@ func _draw_footer(mr: Rect2) -> void:
 	if compact:
 		return
 	var y := size.y - 26.0
-	_txt(Vector2(26, y), "底图：AWS Terrain Tiles（DEM）· 河道：© OpenStreetMap contributors · 地点为候选位置｜教学示意，非精确还原，非审图成果", 12, INK_SOFT)
+	_txt(Vector2(26, y), "底图：AWS Terrain Tiles（DEM）· 河道：© OpenStreetMap contributors · 省界为今省界示意 · 地点为候选位置｜教学示意，非精确还原，非审图成果", 12, INK_SOFT)
 
 func _draw_paper_texture() -> void:
 	# 轻纸纹：等距细线，避免大面积纯色
