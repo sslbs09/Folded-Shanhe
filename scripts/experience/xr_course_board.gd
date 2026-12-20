@@ -192,17 +192,19 @@ func _render() -> void:
 	_add_head("可查阅史料")
 	for q in n.get("source_quotes", []):
 		_add("[%s] “%s”" % [str((q as Dictionary).get("ref", "")), str((q as Dictionary).get("text", ""))])
-	_add_head("后来发生了什么")
+	_add_head("历史后来")
 	if revealed.has(current_id):
 		for x in n.get("later", []):
 			_add("· " + str(x))
+		for q in n.get("later_quotes", []):
+			_add("[%s] “%s”" % [str((q as Dictionary).get("ref", "")), str((q as Dictionary).get("text", ""))])
 	else:
-		_add("（在桌面课程面板提交回答后揭示）", UITheme.INK_SOFT)
+		_add("（先在「完整课程」里提交回答，回到这里再看）", UITheme.INK_SOFT)
 	var idx := _index()
 	_prev.disabled = idx <= 0
 	_next.disabled = idx < 0 or idx >= nodes.size() - 1 or not _unlocked(nodes[idx + 1] as Dictionary)
 	_meet.visible = str(n.get("mode", "")) == "meeting"
-	_status.text = "扳机 / 左键指向按钮即可操作；书面回答在桌面课程面板完成。"
+	_status.text = "准星对准按钮后左键 / 空格点击；书面回答请到「完整课程」里完成。"
 
 
 func _add_head(text: String) -> void:
@@ -237,7 +239,7 @@ func _on_next() -> void:
 		if _unlocked(nxt):
 			set_current(str(nxt.get("id", "")))
 		else:
-			_status.text = "下一阶段尚未解锁：先在桌面端完成苟坝判断并揭示。"
+			_status.text = "下一阶段尚未解锁：先在「完整课程」里完成苟坝判断并揭示历史后来。"
 
 
 ## 手柄射线：命中板面则按下

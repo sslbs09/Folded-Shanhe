@@ -243,9 +243,21 @@ func export_learning_result() -> String:
 		if str(e.get("type", "")) in answer_types:
 			answers.append({"wallclock": e.get("wallclock", ""),
 				"type": e.get("type", ""), "payload": e.get("payload", {})})
+	var cw: Dictionary = build_course_walkthrough()
 	var doc := {
 		"generated": Time.get_datetime_string_from_system(false, true),
 		"module": "《%s》%s" % [str(meta.get("work_title", "")), str(meta.get("module_title", ""))],
+		# 课堂七阶段的进度摘要放在最前面：教师不必翻到文件末尾才知道学生走到了哪一步
+		"course_summary": {
+			"course": "四渡赤水 · 七阶段课堂主线",
+			"answered": int(cw.get("answered_count", 0)),
+			"revealed": int(cw.get("revealed_count", 0)),
+			"completed_stages": int(cw.get("completed_stages", 0)),
+			"total_stages": int(cw.get("total_stages", 7)),
+			"completed": int(cw.get("completed_stages", 0)) >= int(cw.get("total_stages", 7)),
+			"stages": "N1 遵义会议 / N2 土城战斗与一渡赤水 / N3 扎西与二渡赤水 / N4 苟坝会议 / N5 鲁班场战斗 / N6 三渡赤水 / N7 四渡赤水与复盘",
+		},
+		"note_teaching_checks": "teaching_checks 四项对应早期的“第一关”书面任务（任务A/B/C与证据分类）；本课按七阶段课堂主线走时，请以 course_summary 与 course_walkthrough 为准。",
 		"course_meta": {
 			"target_course": str(meta.get("target_course", "")),
 			"target_theme": str(meta.get("target_theme", "")),
@@ -258,9 +270,9 @@ func export_learning_result() -> String:
 		"answers": answers,
 		"discussion_questions": tf.get("stage3_discussion", {}).get("questions", []),
 		"rubric": tf.get("rubric", {}).get("items", []),
-"perspective_walkthrough": build_perspective_walkthrough(),
-			"gouba_walkthrough": build_gouba_walkthrough(),
-			"course_walkthrough": build_course_walkthrough(),
+		"perspective_walkthrough": build_perspective_walkthrough(),
+		"gouba_walkthrough": build_gouba_walkthrough(),
+		"course_walkthrough": cw,
 		"integrity_note": "开放题仅记录回答原文与引用标记，系统不采用大模型自动判定思想认同程度；" +
 			"不虚构课堂使用规模与学习提升比例；未经正式课程部署证据不得作相关宣称。",
 		"summary": get_summary(),
@@ -365,46 +377,89 @@ func build_gouba_walkthrough() -> Dictionary:
 
 ## ---------- 正式版课程主线走查（7 阶段） ----------
 ## 逐阶段记录回答原文、引用编号与是否揭示；不自动判定观点对错。
+## 导出与界面一致：任务卡上勾选的史料、观察的地点、各来源的实际提交入口
+## （任务卡 / 课程目录 / 苟坝会议）都原样写出，不硬编码成某一处。
 func build_course_walkthrough() -> Dictionary:
 	var answers := {}
 	var revealed := {}
 	var visited := {}
+	var details := {}
 	for e in _events:
 		var t := str(e.get("type", ""))
 		var p: Dictionary = e.get("payload", {})
+		var sid := str(p.get("stage", ""))
+		if t == "stage_workspace_answer" and sid != "":
+			# 任务卡提交的明细（勾选了哪些史料、观察了哪个地点）；后一次提交覆盖前一次
+			details[sid] = p.duplicate(true)
 		if t == "gouba_judgment":
+			var jtext := str(p.get("text", ""))
 			answers["N4_gouba"] = {
-				"text": str(p.get("text", "")), "chars": str(p.get("text", "")).length(),
-				"refs_cited": [], "source": "meeting"}
+				"text": jtext, "chars": jtext.length(),
+				"refs_cited": p.get("refs_cited", []), "source": "meeting"}
 			visited["N4_gouba"] = true
 		elif t == "gouba_reveal":
 			revealed["N4_gouba"] = true
 		elif t == "course_stage_answered":
-			answers[str(p.get("stage", ""))] = {
+			var src := str(p.get("source", "course_panel"))
+			if src == "":
+				src = "course_panel"
+			answers[sid] = {
 				"text": str(p.get("text", "")), "chars": int(p.get("chars", 0)),
-				"refs_cited": p.get("refs_cited", []), "source": "course_panel"}
+				"refs_cited": p.get("refs_cited", []), "source": src}
 		elif t == "course_stage_revealed":
-			revealed[str(p.get("stage", ""))] = true
+			revealed[sid] = true
 		elif t == "course_stage_visited":
-			visited[str(p.get("stage", ""))] = true
+			visited[sid] = true
 	var stages: Array = []
-	for sid in answers:
+	var done := 0
+	# 按课程顺序列出全部阶段（没作答的也列出），教师一眼看得到进度
+	for node in course_order():
+		var sid := str(node)
+		var a: Dictionary = answers.get(sid, {})
+		var d: Dictionary = details.get(sid, {})
+		var is_revealed := revealed.has(sid)
+		if not a.is_empty() and is_revealed:
+			done += 1
 		stages.append({
 			"stage": sid,
-			"answer": answers[sid].get("text", ""),
-			"chars": answers[sid].get("chars", 0),
-			"refs_cited": answers[sid].get("refs_cited", []),
-			"source": answers[sid].get("source", ""),
-			"revealed": revealed.has(sid),
+			"answered": not a.is_empty(),
+			"answer": a.get("text", ""),
+			"chars": a.get("chars", 0),
+			"refs_cited": a.get("refs_cited", []),
+			"source": a.get("source", ""),
+			"sources_checked": d.get("refs", []),
+			"sources_ok": d.get("refs_ok", ""),
+			"place": d.get("place", ""),
+			"place_ok": d.get("place_ok", ""),
+			"place_origin": d.get("place_origin", ""),
+			"place_focus_seconds": d.get("place_focus_seconds", 0.0),
+			"sources_opened": d.get("sources_opened", []),
+			"revealed": is_revealed,
+			"visited": visited.has(sid),
 		})
 	return {
 		"answered_count": answers.size(),
 		"revealed_count": revealed.size(),
 		"visited_count": visited.size(),
+		"completed_stages": done,
 		"total_stages": 7,
 		"stages": stages,
-		"field_note": "课程主线为 7 阶段；回答只记录原文与引用编号，系统不判定观点对错，供教师复核。",
+		"field_note": "课程主线为 7 阶段；回答只记录原文与引用编号，系统不判定观点对错，供教师复核。source：任务卡=阶段任务卡（K），course_panel=课程目录（Tab），meeting=苟坝会议。",
 	}
+
+## 课程阶段顺序（与 timeline_nodes.json 一致；读取失败时用内置顺序）
+func course_order() -> Array:
+	var f := FileAccess.open("res://data/experience/timeline_nodes.json", FileAccess.READ)
+	if f != null:
+		var v: Variant = JSON.parse_string(f.get_as_text())
+		f.close()
+		if v is Dictionary:
+			var out: Array = []
+			for n in (v as Dictionary).get("nodes", []):
+				out.append(str((n as Dictionary).get("id", "")))
+			if out.size() == 7:
+				return out
+	return ["N1_zunyi", "N2_tucheng", "N3_zhaxi", "N4_gouba", "N5_lubanchang", "N6_sandu", "N7_sidu"]
 
 ## 落盘为 JSON 文件；同时维护 latest.json 便于教师端直接读取
 func save() -> bool:

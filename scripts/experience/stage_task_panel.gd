@@ -221,7 +221,7 @@ func _build() -> void:
 	_submit = UITheme.button("提交回答", _on_submit, UITheme.OK)
 	_submit.custom_minimum_size = Vector2(140, 30)
 	row2.add_child(_submit)
-	_reveal = UITheme.button("查看后续史实", _on_reveal, UITheme.ACCENT)
+	_reveal = UITheme.button("揭示历史后来", _on_reveal, UITheme.ACCENT)
 	_reveal.custom_minimum_size = Vector2(124, 30)
 	row2.add_child(_reveal)
 	_meet = UITheme.button("进入苟坝会议", func() -> void: meeting_requested.emit(current_id), Color(0.55, 0.30, 0.20))
@@ -502,7 +502,7 @@ func _build_later(n: Dictionary) -> void:
 	if not LearningRecord.stage_revealed(current_id):
 		return
 	_later_box.visible = true
-	_later_box.add_child(UITheme.body_label("后来发生了什么", 17, UITheme.OK))
+	_later_box.add_child(UITheme.body_label("历史后来", 17, UITheme.OK))
 	for x in n.get("later", []):
 		var lb := UITheme.body_label("· " + str(x), 14, UITheme.INK, true)
 		lb.custom_minimum_size = Vector2(770, 0)
@@ -524,7 +524,7 @@ func _update_steps(n: Dictionary) -> void:
 		["unfold", "点「展开桌 B」或按 M"],
 		["place", "桌 B：关掉本卡，点击 %s 观察地形" % _place_name(str(task.get("target_place", n.get("location_id", ""))))],
 		["answer", "进入苟坝会议提交判断" if is_meeting else "在任务卡：选依据、选地点、写理由并提交"],
-		["reveal", "查看后来的史实"],
+		["reveal", "揭示历史后来"],
 	]
 	for pair in defs:
 		var step := str(pair[0])
@@ -552,7 +552,7 @@ func _update_buttons(n: Dictionary) -> void:
 	var revealed := LearningRecord.stage_revealed(current_id)
 	_submit.text = "更新回答" if answered else "提交回答"
 	_reveal.disabled = not answered or revealed
-	_reveal.text = "已查看" if revealed else "查看后续史实"
+	_reveal.text = "已揭示" if revealed else "揭示历史后来"
 	_later_box.visible = revealed
 
 
@@ -579,6 +579,12 @@ func _on_submit() -> void:
 	for r in refs:
 		if want.has(r):
 			refs_ok = true
+	# 任务说明写的是“请至少引用一条史料编号”：正文里写明的编号也算依据，
+	# 不只看勾选框（有的史料只能引用、没有单独的勾选项）。
+	var cited: Array = _cites(text)
+	for c in cited:
+		if want.has(c):
+			refs_ok = true
 	var place := ""
 	if _place.selected >= 0:
 		place = str(_place.get_item_metadata(_place.selected))
@@ -598,6 +604,7 @@ func _on_submit() -> void:
 		return
 	LearningRecord.log_event("stage_workspace_answer", {
 		"stage": current_id, "refs": refs, "refs_ok": refs_ok,
+		"required_refs": want,
 		"place": place, "place_ok": place_ok, "place_origin": _place_origin,
 		"place_focus_seconds": focus_secs,
 		"sources_opened": sources_opened,
@@ -611,7 +618,7 @@ func _on_submit() -> void:
 	if place_ok:
 		LearningRecord.log_stage_step(current_id, "place")
 	if refs_ok and place_ok:
-		_set_status("已记录：依据相关、地点 %s 观察到位（%s，聚焦 %.1f 秒）。可以查看后续史实。" % [
+		_set_status("已记录：依据相关、地点 %s 观察到位（%s，聚焦 %.1f 秒）。可以揭示历史后来。" % [
 			_place_name(place), _place_origin, focus_secs], UITheme.OK)
 	elif refs_ok and not place_ok:
 		_set_status("已记录：依据相关；但观察地点不是本阶段目标地点 %s，可再到桌 B 确认。" % _place_name(target), UITheme.ACCENT)
@@ -623,7 +630,7 @@ func _on_submit() -> void:
 
 func _on_reveal() -> void:
 	if LearningRecord.stage_answer(current_id).is_empty():
-		_set_status("请先提交回答，再看后续。", UITheme.DANGER)
+		_set_status("请先提交回答，再揭示历史后来。", UITheme.DANGER)
 		return
 	if not LearningRecord.stage_revealed(current_id):
 		LearningRecord.log_event("course_stage_revealed", {"stage": current_id})
@@ -634,9 +641,9 @@ func _on_reveal() -> void:
 	_update_buttons(n)
 	_scroll_to_later()
 	if int(n.get("order", 0)) >= nodes.size():
-		_set_status("已查看本阶段后续史实。按 Esc 收起，可继续观察，或按 Tab 回顾课程。", UITheme.OK)
+		_set_status("已揭示历史后来。按 Esc 收起，可继续观察，或按 Tab 回顾课程。", UITheme.OK)
 	else:
-		_set_status("已查看本阶段后续史实。按 Esc 收起，可继续在空间中观察或进入下一阶段。", UITheme.OK)
+		_set_status("已揭示历史后来。按 Esc 收起，可继续在空间中观察或进入下一阶段。", UITheme.OK)
 
 
 func _scroll_to_later() -> void:

@@ -148,7 +148,7 @@ func show_panel(has_previous: bool, done: int) -> void:
 		_continue_btn.visible = false
 		_restart_btn.visible = false
 		_fresh_btn.visible = true
-	_note.text = "课程按阶段展示史料。自由查图或进入苟坝会议（含堂屋漫游）均可随时返回，学习进度单独保存。"
+	_note.text = "课程按阶段展示史料：读图、看地形、读史料、写判断，再揭示历史后来。“自由查阅 · 四渡全图”可随时返回研究室；“苟坝会议 · 发言记录”退出后回到作品入口，学习记录保留。"
 	visible = true
 	_root.visible = true
 

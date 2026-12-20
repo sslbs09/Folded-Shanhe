@@ -1053,7 +1053,7 @@ func _build_ui() -> void:
 	_style_label(banner, 13, Color(0.86, 0.82, 0.72))
 	v.add_child(banner)
 	note_label = Label.new()
-	note_label.text = "步骤：到桌 A 打开阶段任务卡"
+	note_label.text = "步骤：到桌 A 打开阶段任务卡，读史料、写判断，再揭示历史后来"
 	_style_label(note_label, 12, Color(0.76, 0.72, 0.62))
 	v.add_child(note_label)
 	conn_label = Label.new()
@@ -1373,9 +1373,9 @@ func _exit_meeting() -> void:
 	elif study.get("desktop") != null:
 		(study.get("desktop").camera as Camera3D).make_current()
 	if banner != null:
-		banner.text = "章节：%s ｜ 时间：%s ｜ 关注：%s ｜ 桌 A：二维地图" % [
-			GeoData.node_title(str(current_state.get("chapter_id", "N4_gouba"))),
-			str(current_state.get("time_key", "")), GeoData.focus_name(pending_focus)]
+		banner.text = "阶段 ｜ %s（%s）｜ %s" % [
+			GeoData.node_title(str(current_state.get("chapter_id", "N4_gouba"))), GeoData.node_date_label(str(current_state.get("chapter_id", "N4_gouba"))),
+			"桌 B 三维地形" if str(current_state.get("map_mode", "paper_2d")) == "terrain_3d" else "桌 A 二维地图"]
 	LearningRecord.log_event("v17_return_to_study", {"focus": pending_focus})
 	_report_status(true)
 
@@ -1668,7 +1668,7 @@ func _update_objective() -> void:
 		["unfold", "按 M 把桌 A 纸图展开到桌 B"],
 		["place", "关掉任务卡，到桌 B 点击 %s 观察地形" % target_name],
 		["answer", "进入苟坝会议，听完观点后提交判断" if is_meeting else "按 K 选依据、选地点、写判断"],
-		["reveal", "按 K 查看后续史实"],
+		["reveal", "按 K 揭示历史后来"],
 	]
 	var done := 0
 	var next_txt := ""
@@ -1697,11 +1697,11 @@ func _update_objective() -> void:
 		elif next_step == "answer":
 			next_txt = "在本卡选依据、选地点、写判断"
 		elif next_step == "reveal":
-			next_txt = "在本卡查看后续史实"
+			next_txt = "在本卡揭示历史后来"
 		elif next_step == "":
 			next_txt = "已完成；收起本卡，或按 Tab 回顾课程" if last_stage else "已完成；收起本卡，或按 Tab 继续"
 	if meeting_active:
-		hud0.call("set_objective", "苟坝会议 ｜ 听完观点与史料，到 B5 表决提交判断")
+		hud0.call("set_objective", "苟坝会议 ｜ 听完观点与史料，到第 5 段（表决）提交判断")
 		if note_label != null:
 			note_label.text = "会议中：Esc 返回研究室；判断与史料保留"
 	else:

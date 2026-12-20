@@ -807,7 +807,7 @@ func _build_ui() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 14)
 	page.add_child(header)
-	var brand := _label("折叠山河  /  90 周年实机切片", 14, C_GOLD)
+	var brand := _label("折叠山河  /  长征胜利九十周年纪念切片", 14, C_GOLD)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(brand)
 	_chapter_label = _label("", 12, C_MUTED)
@@ -1282,7 +1282,7 @@ func _export_record() -> String:
 	DirAccess.make_dir_recursive_absolute(LearningRecord.get_record_dir())
 	var doc := {
 		"generated": Time.get_datetime_string_from_system(false, true),
-		"module": "长征胜利90周年实机切片",
+		"module": "长征胜利九十周年纪念切片（1936—2026）",
 		"boundary": "课堂过程记录；不作学习成效宣称，不自动判定思想认同。",
 		"session_id": LearningRecord.session_id,
 		"chapters_total": _chapters.size(),

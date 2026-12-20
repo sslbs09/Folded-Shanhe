@@ -21,6 +21,7 @@ signal node_requested(node_id: String)
 signal walk_requested
 
 var revealed := false
+var _reveal_logged := false
 var _configured_nodes: Array = []
 var ct_reason: TextEdit
 
@@ -567,7 +568,7 @@ func _build_ui() -> void:
 		stance_buttons[key] = b
 	judgment_edit = TextEdit.new()
 	judgment_edit.custom_minimum_size = Vector2(0, 58)
-	judgment_edit.placeholder_text = "理由（可引用 GX 编号；不要求写长文）"
+	judgment_edit.placeholder_text = "理由至少两条，要写到时间和援军（可引用 GX 编号）"
 	judgment_edit.add_theme_font_size_override("font_size", 13)
 	ct_reason = judgment_edit
 	jv.add_child(judgment_edit)
@@ -959,13 +960,26 @@ func _build_overlay() -> void:
 func configure_nodes(nodes: Array, rev: bool = false) -> void:
 	_configured_nodes = nodes.duplicate(true)
 	revealed = rev
+	if rev:
+		_reveal_logged = true
 
 func set_status(text: String) -> void:
 	if judgment_status != null:
 		judgment_status.text = text
 
+func _log_reveal_once() -> void:
+	if _reveal_logged:
+		return
+	_reveal_logged = true
+	var bid := ""
+	if current_beat >= 0 and current_beat < beats.size():
+		bid = str((beats[current_beat] as Dictionary).get("id", ""))
+	LearningRecord.log_event("gouba_reveal", {"beat": bid, "source": "dialogue_prototype"})
+
+
 func _reveal() -> void:
 	revealed = true
+	_log_reveal_once()
 	reveal_requested.emit()
 	_show_later()
 
@@ -1005,10 +1019,20 @@ func _beat_bbcode(b: Dictionary) -> String:
 		var line := ln as Dictionary
 		var t := str(line.get("type", "B"))
 		var badge := ""
-		match t:
-			"A": badge = "[color=#7fb0d8]〔直接引语/回忆转述〕[/color]"
-			"B": badge = "[color=#c8b88a]〔史料概述〕[/color]"
-			"C": badge = "[color=#d87f5f]〔教学改编·非史实原话〕[/color]"
+		# 三份课堂对读的材料按来源性质标注，和课程板「当时可知」里的叫法一致：
+		# GX-04 是我方电报（林聂建议电），GX-07 是我方指令（内含敌情），GX-10 是会上的判断。
+		var ref0 := str(line.get("ref", ""))
+		if ref0.find("GX-04") >= 0:
+			badge = "[color=#7fb0d8]〔我方电报·林聂建议电〕[/color]"
+		elif ref0.find("GX-07") >= 0:
+			badge = "[color=#7fb0d8]〔我方指令·内含敌情〕[/color]"
+		elif ref0.find("GX-10") >= 0:
+			badge = "[color=#c8a86a]〔会上判断·权威转述〕[/color]"
+		else:
+			match t:
+				"A": badge = "[color=#7fb0d8]〔直接引语/回忆转述〕[/color]"
+				"B": badge = "[color=#c8b88a]〔史料概述〕[/color]"
+				"C": badge = "[color=#d87f5f]〔教学改编·非史实原话〕[/color]"
 		var who := ""
 		if line.get("person") != null:
 			who = "[b]%s[/b] " % str(line.get("person"))
@@ -1022,7 +1046,7 @@ func _beat_bbcode(b: Dictionary) -> String:
 		if line.get("ref") != null and str(line.get("ref")) != "":
 			var ref := str(line.get("ref"))
 			if ref.find("GX-") >= 0:
-				txt += "[color=#8f8468]依据：[color=#8fc8e8][url=ref:%s]%s[/url][/color]（点击查原文）[/color]\n" % [ref, ref]
+				txt += "[color=#8f8468]依据：[color=#8fc8e8][url=ref:%s]%s[/url][/color]（点击查出处）[/color]\n" % [ref, ref]
 			else:
 				txt += "[color=#8f8468]依据：%s[/color]\n" % ref
 		txt += "\n"
@@ -1139,7 +1163,7 @@ func _refresh_beat_hint() -> void:
 		if not _last_judgment_for(str(b.get("id", ""))).is_empty():
 			beat_next_hint.text = "判断已记录。点「下一段 →」继续；也可先看后来的记载。"
 		else:
-			beat_next_hint.text = "这一段要你判断：选立场、写理由，点「记录判断」；然后点「下一段 →」继续。"
+			beat_next_hint.text = "这一段要你判断：选立场，写至少两条理由（要提到时间和援军），点「记录判断」；然后点「下一段 →」继续。"
 	else:
 		beat_next_hint.text = "这一段不是表决：看完材料后点「下一段 →」或按 → 继续；← 返回上一段。"
 
@@ -1166,22 +1190,22 @@ func _update_judgment_visibility(b: Dictionary) -> void:
 		reveal_btn.visible = judgments.size() > 0
 	var bid := str(b.get("id", ""))
 	if bid == "B9":
-		judgment_title.text = "会后复盘：你的最终判断（可与 B5 对照）"
+		judgment_title.text = "会后复盘：你的最终判断（可与第 5 段的判断对照）"
 		var prev := _last_judgment_for("B5")
 		if not prev.is_empty():
 			var prev_text := str(prev.get("text", ""))
 			var prev_label := _stance_label(str(prev.get("stance", "")))
 			if prev_text.begins_with(prev_label):
-				judgment_status.text = "B5 初始判断：%s" % _short(prev_text, 38)
+				judgment_status.text = "表决时的判断：%s" % _short(prev_text, 38)
 			else:
-				judgment_status.text = "B5 初始判断：%s（%s）" % [prev_label, _short(prev_text, 28)]
+				judgment_status.text = "表决时的判断：%s（%s）" % [prev_label, _short(prev_text, 28)]
 			pending_stance = str(prev.get("stance", ""))
 			for k in stance_buttons:
 				(stance_buttons[k] as Button).button_pressed = str(k) == pending_stance
 			judgment_edit.text = str(prev.get("text", ""))
 			missing_edit.text = str(prev.get("missing", ""))
 		else:
-			judgment_status.text = "尚未记录 B5 初始判断；现在写下也可以。"
+			judgment_status.text = "表决那一段还没有记录判断；现在写下也可以。"
 	else:
 		judgment_title.text = "你此刻的判断（允许随后续信息修正）"
 		judgment_status.text = ""
@@ -1245,7 +1269,7 @@ func _show_viewpoint(vid: String) -> void:
 			var ref := str(cl.get("ref"))
 			txt += "  [color=#8f8468]依据：[color=#8fc8e8][url=ref:%s]%s[/url][/color] ｜ 确定性：%s[/color]\n" % [
 				ref, ref, str(cl.get("uncertainty", ""))]
-	txt += "\n[color=#9a8f6f]refs：%s ｜ 教学艺术重建，不代表完整复原人物形象与座次[/color]" % "、".join(vp.get("refs", []))
+	txt += "\n[color=#9a8f6f]出处：%s ｜ 人物形象为教学示意，不代表完整复原人物形象与座次[/color]" % "、".join(vp.get("refs", []))
 	_open_overlay_tex("%s · 观点卡" % str(vp.get("person", "")), txt, "viewpoint",
 		_portrait_tex(_person_for_viewpoint(vid)))
 	_update_status()
@@ -1265,9 +1289,29 @@ func _show_evidence(tag: String) -> void:
 		LearningRecord.log_event("gouba_source_unavailable", {
 			"tag": gx0, "beat": str((beats[current_beat] as Dictionary).get("id", "")),
 			"origin": "dialogue_prototype"})
+		# 一条依据可能并引几个编号（如 GX-07/GX-10）：有卡的给卡片，没卡的给注记。
+		# GX-10 是会上判断的权威转述，没有电报原文可查，用专用说明，不落到通用提示。
+		var parts := gx0.split("/", false)
+		var body := ""
+		var any := false
+		for p in parts:
+			var q := str(p).strip_edges()
+			var ev2 := _evidence_by_tag(q)
+			if not ev2.is_empty():
+				body += "[b]%s[/b] ｜ %s\n%s\n\n" % [q, _grade_label(str(ev2.get("grade", ""))), str(ev2.get("text", ""))]
+				any = true
+			elif q.find("GX-10") >= 0:
+				body += ("[b]GX-10[/b] ｜ 会上判断·权威转述\n" +
+					"毛泽东在会上判断：红军主力12日才能赶到；滇军将与黔军会合；川军可侧击红军。" +
+					"这是党史文章对会上发言的转述，不是电报原文，也不是已核实的情报。\n\n")
+				any = true
+		if any:
+			body += "[color=#9a8f6f]对读方法：GX-04 是我方电报，GX-07 是我方指令（内含敌情），GX-10 是会上判断；三者分量不同，不混在一起用。[/color]"
+			_open_overlay("%s 出处" % gx0, body, "refnote")
+			return
 		_open_overlay("%s 出处注记（未收录原文）" % gx0,
-			"[b]%s[/b]\n\n这里先列出 6 条原文证据（GX-01 / GX-04 / GX-07 / GX-08 / GX-09 / GX-13）。\n\n" % gx0 +
-			"该编号在观点卡或快照中作为**出处注记**保留；这里不伪造未收录的原文。\n\n" +
+			"[b]%s[/b]\n\n这里收录了可查的原文史料（GX-01 / GX-04 / GX-07 / GX-08 / GX-09 / GX-13 / GX-20）。\n\n" % gx0 +
+			"该编号在观点卡或快照中作为出处注记保留；这里不代拟未收录的原文。\n\n" +
 			"[color=#9a8f6f]可在对应观点卡里查看它的转述、时间与确定性说明；" +
 			"需要全文时请回到来源清单核对，这里不代拟原文。[/color]", "refnote")
 		return
@@ -1277,12 +1321,20 @@ func _show_evidence(tag: String) -> void:
 		"source": str(ev.get("id", "")), "gx": gx,
 		"beat": str((beats[current_beat] as Dictionary).get("id", "")),
 		"origin": "dialogue_prototype"})
-	var txt := "[b]%s[/b] ｜ %s ｜ %s\n\n" % [str(ev.get("label", "")), str(ev.get("grade", "")), gx]
+	var txt := "[b]%s[/b] ｜ %s ｜ %s\n\n" % [str(ev.get("label", "")), _grade_label(str(ev.get("grade", ""))), gx]
 	txt += "%s\n\n" % str(ev.get("text", ""))
 	txt += "[color=#8f8468]出处：%s\n链接：%s[/color]\n" % [str(ev.get("ref", "")), str(ev.get("url", ""))]
-	txt += "\n[color=#9a8f6f]类型说明：A=直接引语/回忆转述；B=史料概述；C=教学改编。原话与概述不混同。[/color]"
+	txt += "\n[color=#9a8f6f]类型说明：〔我方电报〕〔我方指令〕是当时材料；〔直接引语/回忆转述〕〔史料概述〕〔教学改编〕分列，原话与概述不混同。[/color]"
 	_open_overlay("%s 史料" % gx, txt, "evidence")
 	_update_status()
+
+## 史料卡上的英文等级码不上屏：译成学生读得懂的说法
+func _grade_label(grade: String) -> String:
+	match grade:
+		"primary_published": return "公开出版的史料"
+		"party_history": return "党史资料"
+		"": return "史料"
+	return grade
 
 func _on_meta_clicked(url: Variant) -> void:
 	var u := str(url)
@@ -1337,13 +1389,13 @@ func _open_portrait(pid: String) -> void:
 	var display := str(rec.get("display", pid))
 	var vp := _viewpoint_by_id(str(rec.get("viewpoint_id", "")))
 	var is_group := str(rec.get("status", "")) == "original_placeholder"
-	var can_use := "可以" if bool(rec.get("can_use_in_submission", false)) else "不可以（仅内部参考）"
+	var who_note := "集体条目" if is_group else (str(vp.get("identity", "")) if (not vp.is_empty() and str(vp.get("identity", "")) != "") else "与会者")
 	var txt := "[b][font_size=18]%s[/font_size][/b]  [color=#c8b88a]%s[/color]\n" % [
-		display, str(rec.get("viewpoint_id", "")) if not is_group else "集体条目"]
+		display, who_note]
 	if is_group:
 		txt += "[color=#d87f5f]原创剪影 · 教学示意（不是任何人的肖像）[/color]\n"
 	txt += "\n[b]图片出处[/b]\n"
-	txt += "文件页：%s\n" % (str(rec.get("source_page", "")) if str(rec.get("source_page", "")) != "" else "本仓库绘制（原创剪影，无外部照片）")
+	txt += "文件页：%s\n" % (str(rec.get("source_page", "")) if str(rec.get("source_page", "")) != "" else "原创剪影（无外部照片）")
 	txt += "所属机构：%s\n" % str(rec.get("institution", ""))
 	txt += "摄影年代：%s ｜ 是否长征时期：%s\n" % [
 		str(rec.get("photo_date", "年代不详")), _long_march_label(str(rec.get("is_long_march", "")))]
@@ -1351,7 +1403,6 @@ func _open_portrait(pid: String) -> void:
 	if not is_group:
 		txt += "许可：%s ｜ 需署名：%s\n" % [
 			str(rec.get("license", "")), "否" if not bool(rec.get("attribution_required", true)) else "是"]
-	txt += "可否用于参赛展示：%s\n" % can_use
 	txt += "[color=#8f8468]%s[/color]\n" % str(rec.get("card_note", ""))
 	txt += "\n[b]照片与观点分开[/b]\n"
 	txt += "%s\n" % str(rec.get("speech_note", ""))
@@ -1361,10 +1412,10 @@ func _open_portrait(pid: String) -> void:
 		txt += "\n[b]该条目的观点（不是从照片推断的）[/b]\n"
 		txt += "立场：%s ｜ 身份：%s\n" % [str(vp.get("stance", "")), str(vp.get("identity", ""))]
 		txt += "%s\n" % _short(str(vp.get("summary", "")), 220)
-		txt += "[color=#8fc8e8][url=vp:%s]打开完整观点卡（claims 与出处）[/url][/color]\n" % str(vp.get("id", ""))
+		txt += "[color=#8fc8e8][url=vp:%s]打开完整观点卡[/url][/color]\n" % str(vp.get("id", ""))
 	else:
 		txt += "\n[b]该人物的观点[/b]\n"
-		txt += "会议记录里只在“与会多数”（VP-N）中呈现该人物，没有单独的观点条目；"
+		txt += "会议记录里只在“与会多数”里呈现该人物，没有单独的观点条目；"
 		txt += "界面不把群体条目拆成个人台词，也不为个人补写立场。\n"
 	var bps := _beats_for_viewpoint(str(vp.get("id", "")))
 	if bps.size() > 0:
@@ -1548,7 +1599,11 @@ func _submit_judgment() -> void:
 		judgment_status.text = "请先选择立场（支持进攻 / 反对进攻 / 信息不足）。"
 		return
 	if text.length() < 8:
-		judgment_status.text = "理由太短：至少写 8 个字，或引用一条 GX 编号。"
+		judgment_status.text = "理由太短：至少写 8 个字。"
+		return
+	var problem := _judgment_problem(text)
+	if problem != "":
+		judgment_status.text = problem
 		return
 	var b := beats[current_beat] as Dictionary
 	var bid := str(b.get("id", ""))
@@ -1573,6 +1628,7 @@ func _submit_judgment() -> void:
 		("；引用 " + "、".join(refs)) if refs.size() > 0 else ""]
 	_update_status()
 	revealed = true
+	_log_reveal_once()
 	if reveal_btn != null:
 		reveal_btn.visible = true
 	_refresh_beat_hint()
@@ -1588,6 +1644,49 @@ func _normalize_stance(s: String) -> String:
 		"insufficient", "信息不足":
 			return "insufficient"
 	return s
+
+## 判断提交门槛（与课堂口播一致）：只写“我觉得能打／不能打”不算完成；
+## 理由至少两条；要提到时间（哪天到、谁先到）和援军（滇军鲁旅、周围各路敌军等）。
+## 只看理由文本是否齐备，不判定立场对错。返回空串表示可以提交。
+const _STANCE_ONLY_RE := "^(我)?(觉得|认为|主张|判断)?(能打|不能打|可以打|不可以打|应该打|不应该打|要打|不打|赞成|反对|支持)?(进攻)?(打鼓新场|新场)?[。！!，,、\\s]*$"
+const _POINT_SPLIT_RE := "[，,。；;！!？?\\n①②③④]"
+const _TIME_RE := "十二|12\\s*[日号]|\\d{1,2}\\s*[日号]|凌晨|深夜|当夜|当晚|次日|第二天|一早|天亮|白天|时间|赶到|先到|才到|来不及|路程|行程|集中"
+const _AID_RE := "援军|增援|支援|跟进|鲁旅|安龚|两旅|孙渡|吴奇伟|周浑元|川军|滇军|中央军|合围|侧击|会合|各路|周围"
+
+static func _judgment_problem(text: String) -> String:
+	var t := text.strip_edges()
+	var only := RegEx.new()
+	only.compile(_STANCE_ONLY_RE)
+	if only.search(t) != null:
+		return "只写“我觉得能打”或“我觉得不能打”不算完成：请写出理由。"
+	# 去掉立场说法后按标点切分，数一数有几条说得开的理由
+	var body := t
+	for w in ["我觉得", "我认为", "我主张", "我判断", "赞成进攻", "反对进攻", "支持进攻",
+			"能打", "不能打", "可以打", "应该打", "要打", "不打", "打鼓新场", "新场"]:
+		body = body.replace(w, "")
+	var seps := "，,。；;！!？?\n①②③④"
+	var points := 0
+	var seg := ""
+	for ch in body:
+		if seps.find(ch) >= 0:
+			if seg.strip_edges().length() >= 4:
+				points += 1
+			seg = ""
+		else:
+			seg += ch
+	if seg.strip_edges().length() >= 4:
+		points += 1
+	if points < 2:
+		return "理由只有一条：至少写两条，用“；”或换行分开。"
+	var time_re := RegEx.new()
+	time_re.compile(_TIME_RE)
+	if time_re.search(t) == null:
+		return "还没写到时间：红军主力什么时候能到？滇军鲁旅什么时候能到新场？"
+	var aid_re := RegEx.new()
+	aid_re.compile(_AID_RE)
+	if aid_re.search(t) == null:
+		return "还没写到援军：如滇军鲁旅、安龚两旅，或周围还有哪些敌军。"
+	return ""
 
 func _stance_label(s: String) -> String:
 	match s:
@@ -1736,6 +1835,31 @@ func _run_prototest() -> void:
 	_submit_judgment()
 	var last_j := _last_judgment_for("B5")
 	checks["judgment_record"] = not last_j.is_empty() and (last_j.get("refs_cited", []) as Array).size() == 2
+	# 提交门槛（与课堂口播一致）：只写能打／不能打不算完成；至少两条理由；要写到时间和援军
+	var rule_cases := [
+		["我觉得不能打新场。", "stance"], ["我觉得能打！！！", "stance"], ["不打。", "stance"],
+		["敌人太多。", "points"],
+		["敌人十二号才到；新场只有黔军。", "aid"],
+		["支持进攻：新场驻黔军，似可乘遵义战役之余威歼敌（GX-04）。", "time"],
+		["反对进攻：滇军鲁旅可能先到新场，红军主力十二日才能集中（GX-07/GX-10）。", "ok"],
+		["打；滇军增援十二号到；红军来不及集中", "ok"],
+	]
+	var rule_ok := true
+	for rc in rule_cases:
+		var got := _judgment_problem(str(rc[0]))
+		var kind := "ok"
+		if got.find("不算完成") >= 0:
+			kind = "stance"
+		elif got.find("至少写两条") >= 0:
+			kind = "points"
+		elif got.find("时间") >= 0:
+			kind = "time"
+		elif got.find("援军") >= 0:
+			kind = "aid"
+		if kind != str(rc[1]):
+			rule_ok = false
+			print("[PROTOTEST] 判断门槛不符：期望 %s，实际 %s ｜ %s" % [str(rc[1]), kind, str(rc[0])])
+	checks["judgment_rule"] = rule_ok
 	# 观点/史料打开路径
 	_show_viewpoint("VP-M")
 	var vp_open := overlay.visible and _overlay_kind == "viewpoint"
@@ -1880,7 +2004,7 @@ func _setup_demo() -> void:
 		{"frame": 655, "pos": func() -> Vector2: return _center(stance_buttons["support"] as Control),
 			"act": func() -> void:
 				_set_pending_stance("support")
-				judgment_edit.text = "支持进攻：新场驻黔军，似可乘遵义战役之余威歼敌（GX-04）。"
+				judgment_edit.text = "支持进攻：新场驻黔军，似可乘遵义战役之余威歼敌；但要防滇军鲁旅先到（GX-04）。"
 				missing_edit.text = "滇军到达新场的准确时间"},
 		{"frame": 730, "pos": func() -> Vector2: return _center(judgment_submit_btn),
 			"act": func() -> void: _submit_judgment()},

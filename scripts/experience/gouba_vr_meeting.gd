@@ -571,7 +571,7 @@ func _show_location_evidence(lid: String) -> void:
 	var sid := _snapshot_for(lid)
 	var snap := _snapshot_by_id(sid)
 	var txt := "[b]%s[/b] ｜ %s\n\n" % [str(loc.get("historical_name", lid)), str(loc.get("precision", ""))]
-	txt += "[color=#6b563f]沙盘视角已聚焦此地（%s）。[/color]\n\n" % ("局部 z12" if sandbox.source_tag == "local" else "全域 z10（该点不在高精度块内）")
+	txt += "[color=#6b563f]沙盘视角已聚焦此地（%s）。[/color]\n\n" % ("局部精细地形" if sandbox.source_tag == "local" else "整体地形（此地暂无精细地形）")
 	if not snap.is_empty():
 		txt += "%s\n\n" % str(snap.get("summary", ""))
 		txt += "[b]当时可知[/b]\n"
@@ -1164,7 +1164,7 @@ func set_beat(i: int, log_view: bool) -> void:
 	if ct_clear_btn != null:
 		ct_clear_btn.visible = not is_j
 	if not is_j:
-		ct_status.text = "先读左右两方材料，进入表决阶段后可提交判断。"
+		ct_status.text = "先读左右两块面板的材料，进入表决阶段后可提交判断。"
 	elif not revealed and judgments.is_empty():
 		ct_status.text = "选立场并写下理由，提交后可主动揭示。"
 
@@ -1323,13 +1323,13 @@ func _on_meta(url: Variant) -> void:
 func _show_evidence(gx: String) -> void:
 	if not _evidence_unlocked(gx):
 		ev_title.text = "史料卡尚未解锁"
-		ev_body.text = "先完成 B5 判断，再主动揭示 3/11 之后的材料。"
+		ev_body.text = "先完成第 5 段（表决）的判断，再主动揭示 3/11 之后的材料。"
 		_sync_desktop_evidence()
 		return
 	var ev := _evidence(gx)
 	if ev.is_empty():
 		ev_title.text = gx + " 出处注记"
-		ev_body.text = "本模块只展开 6 条原文（GX-01/04/07/08/09/13）；该编号仅作出处注记，不伪造原文。"
+		ev_body.text = "这里只收录可查的原文史料（GX-01/04/07/08/09/13/20）；该编号仅作出处注记，不代拟原文。"
 		_sync_desktop_evidence()
 		return
 	viewed_evidence[gx] = true
@@ -1437,7 +1437,7 @@ func configure_nodes(list: Array, revealed_state: bool) -> void:
 			desktop_node_row.add_child(db)
 			desktop_node_buttons[nid] = db
 	if ct_status != null and ct_status.text == "":
-		ct_status.text = "桌边沙盘：点地点看局部地形；节点 4 为本次会议，其余按时间门禁解锁。"
+		ct_status.text = "桌边沙盘：点地点看局部地形；第 4 个节点是本次会议，其余要等揭示后才解锁。"
 
 func set_status(text: String) -> void:
 	if ct_status != null:
@@ -1479,6 +1479,11 @@ func _submit_judgment() -> void:
 	if reason.length() < 8:
 		set_status("请用至少 8 个字写下理由。")
 		return
+	# 与对话版同一个提交门槛：两条理由、写到时间和援军、不接受只写能打／不能打
+	var problem: String = preload("res://scripts/prototype/gouba_dialogue.gd")._judgment_problem(reason)
+	if problem != "":
+		set_status(problem)
+		return
 	var rec := {
 		"beat_id": bid, "beat_order": current_beat + 1, "stance": pending_stance,
 		"text": reason, "missing": missing_field.text.strip_edges(),
@@ -1488,7 +1493,8 @@ func _submit_judgment() -> void:
 	LearningRecord.log_event("gouba_judgment", {
 		"text": reason, "stance": pending_stance, "missing": rec["missing"],
 		"beat": bid, "source": "v12_vr_meeting"})
-	ct_status.text = "已记录判断（%s）。可点“揭示 3/11 之后”查看后续。" % str(rec["stance"])
+	var stance_names := {"support": "支持进攻", "oppose": "反对进攻", "insufficient": "信息不足"}
+	ct_status.text = "已记录判断（%s）。可点“揭示 3/11 之后”查看后续。" % str(stance_names.get(str(rec["stance"]), str(rec["stance"])))
 	ct_reveal_btn.visible = true
 	if desktop_reveal_btn != null:
 		desktop_reveal_btn.visible = true
@@ -1500,7 +1506,7 @@ func _reveal() -> void:
 	if revealed:
 		return
 	if judgments.is_empty():
-		ct_status.text = "请先在 B5 提交立场与理由，再主动揭示 3/11 之后。"
+		ct_status.text = "请先在第 5 段（表决）提交立场与理由，再主动揭示 3/11 之后。"
 		if desktop_status != null:
 			desktop_status.text = ct_status.text
 		return
@@ -1685,7 +1691,7 @@ func _run_v12shots(dir: String) -> void:
 	await _shot(dir + "/v12_04_evidence.png")
 	set_beat(4, true)
 	pending_stance = "support"
-	ct_reason.text = "支持进攻：新场驻黔军，似可乘遵义战役之余威（GX-04）。"
+	ct_reason.text = "支持进攻：新场驻黔军，似可乘遵义战役之余威；但要防滇军鲁旅先到（GX-04）。"
 	ct_missing.text = "滇军到达时间"
 	_submit_judgment()
 	await _shot(dir + "/v12_05_judgment.png")

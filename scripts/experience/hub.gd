@@ -207,7 +207,7 @@ func _build_ui() -> void:
 	cards.add_child(_card(
 		"完整课程",
 		"历史研究室",
-		"从第一关完整走完，保留主工程的地图、档案卡、教师端与学习记录。",
+		"在历史研究室里走完七个阶段：读图、看地形、读史料、写判断、揭示历史后来。",
 		"进入完整课程  →",
 		false,
 		_on_full_course,
@@ -225,7 +225,7 @@ func _build_ui() -> void:
 	cards.add_child(_card(
 		"苟坝会议",
 		"发言记录与推演",
-		"之前设计的会议推演：六人依次发言的会议记录、立场判断、四张态势快照；还能进 1:1 堂屋漫游。",
+		"苟坝会议发言记录：六人依次发言的会议记录、立场判断、四张态势快照；还能进 1:1 堂屋漫游。",
 		"进入苟坝会议  →",
 		false,
 		_on_meeting,
@@ -249,7 +249,7 @@ func _build_ui() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 12)
 	_main_root.add_child(footer)
-	var foot_left := _label("桌面键鼠  ·  F11 全屏  ·  进入后按 F10 返回入口  ·  VR 全作品：有 OpenXR 头显直连，无头显时进桌面模拟头显视野", 12, C_MUTED)
+	var foot_left := _label("桌面键鼠  ·  F11 全屏  ·  进入后按 F10 返回入口  ·  VR 全作品：有 OpenXR 头显直连，无头显时是单眼模拟演示视野（不是真立体 VR）", 12, C_MUTED)
 	foot_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(foot_left)
 	var quit_btn := _small_button("退出")
@@ -282,7 +282,7 @@ func _build_vr_strip() -> PanelContainer:
 	col.add_theme_constant_override("separation", 2)
 	row.add_child(col)
 	col.add_child(_label("VR  ·  整部作品（不是单个场景）", 12, C_GOLD))
-	var body := _label("整间研究室进入 VR：世界空间课程板可逐阶段翻看、查桌 A 地图、展开桌 B 三维山河、进入苟坝会议。有 OpenXR 头显时双眼立体；无头显时进入桌面模拟视野（鼠标转头 · 准星对准后左键/空格点击 · Tab/K 开合课程板 · Q/E 转 30° · W/S 走动 · Esc 退出）。", 13, C_MUTED)
+	var body := _label("整间研究室进入 VR：世界空间课程板可逐阶段翻看、查桌 A 地图、展开桌 B 三维山河、进入苟坝会议。有 OpenXR 头显时双眼立体；无头显时进入单眼模拟演示视野，不是真立体 VR（鼠标转头 · 准星对准后左键/空格点击 · Tab/K 开合课程板 · Q/E 转 30° · W/S 走动 · Esc 退出）。", 13, C_MUTED)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(body)
