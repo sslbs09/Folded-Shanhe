@@ -150,7 +150,7 @@
       "attribution_required": false,
       "can_use_in_submission": true,
       "status": "cleared_pd_other_period",
-      "card_note": "1940年代照片，非长征时期；Commons 文件描述讲的是遵义会议三人小组，与这里呈现的苟坝会议不是同一会议，界面不转述该描述。",
+      "card_note": "1940年代照片，非长征时期。",
       "speech_note": "会议记录未为王稼祥单列观点条目；他出现在“与会多数”条目中，肖像只用于人物标识。",
       "source_page": "https://commons.wikimedia.org/wiki/File:Wang_Jiaxiang.jpg"
     },
@@ -184,8 +184,8 @@
       "asset": "res://assets/portraits/gouba/collective.png",
       "status": "original_placeholder",
       "can_use_in_submission": true,
-      "card_note": "原创剪影（本仓库绘制），教学示意，不是任何人的肖像。与会者 20 余人，无单人照片可代表。",
-      "members_note": "成员名单见 VP-N 观点条目（周恩来、朱德、王稼祥、刘伯承、张云逸、李富春、叶剑英等）；不据照片推断个人表态。",
+      "card_note": "原创剪影，教学示意，不是任何人的肖像。与会者 20 余人，无单人照片可代表。",
+      "members_note": "成员名单见“与会多数”观点条目（周恩来、朱德、王稼祥、刘伯承、张云逸、李富春、叶剑英等）；不据照片推断个人表态。",
       "short_display": "与会多数",
       "source_page": ""
     },
@@ -196,7 +196,7 @@
       "asset": "res://assets/portraits/gouba/collective.png",
       "status": "original_placeholder",
       "can_use_in_submission": true,
-      "card_note": "原创剪影（本仓库绘制），教学示意；本轮未取得二人可核查的公版肖像，不使用替代人脸。",
+      "card_note": "原创剪影，教学示意；未取得二人可核查的公版肖像，不使用替代人脸。",
       "members_note": "该条目代表 3 月 10 日 1 时建议电的两位署名指挥员；发言为电文概述，不是逐字台词。",
       "short_display": "林彪 聂荣臻",
       "source_page": ""
