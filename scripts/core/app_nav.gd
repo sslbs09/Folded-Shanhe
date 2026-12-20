@@ -20,7 +20,8 @@ func _ready() -> void:
 	if not OS.has_feature("unified"):
 		set_process_unhandled_input(false)
 		return
-	layer = 100
+	# 放在课程/任务卡/会议面板（28 及以上）之下，避免右上角按钮压在面板标题栏上；F10 仍随时可用。
+	layer = 25
 	var root := Control.new()
 	root.name = "AppNavRoot"
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

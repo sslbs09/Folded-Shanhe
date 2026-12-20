@@ -327,8 +327,8 @@ func _render(n: Dictionary) -> void:
 	if route_note != "":
 		_meta.text += "\n" + route_note
 	var task: Dictionary = n.get("space_task", {})
-	_question.text = str(task.get("prompt", n.get("question", "")))
-	_reason.placeholder_text = _build_placeholder(n)
+	_question.text = _with_cjk_breaks(str(task.get("prompt", n.get("question", ""))))
+	_reason.placeholder_text = _with_cjk_breaks(_build_placeholder(n))
 	_build_evidence(n)
 	_build_places(n)
 	var ans := LearningRecord.stage_answer(current_id)
@@ -408,6 +408,33 @@ func _build_places(n: Dictionary) -> void:
 
 ## 节点 place_options 不足 2 个时，从 GeoData 现有地点中取同视野邻近地点作干扰项；
 ## 不新增地理数据。目标地点 + 若干邻近干扰项。
+func _with_cjk_breaks(text: String) -> String:
+	# 导出包在部分 Windows 环境没有 ICU 断词数据，Label 的 WORD_SMART 会退化成只在空格换行，
+	# 长中文句会出现大段留白。只在汉字/中文标点之间补零宽断点，英文编号（S02、GX-04）保持完整。
+	var out := ""
+	var n := text.length()
+	for i in n:
+		var ch := text[i]
+		out += ch
+		if i >= n - 1:
+			continue
+		var nxt := text[i + 1]
+		var a_cjk := _is_cjk_breakable(ch)
+		var b_cjk := _is_cjk_breakable(nxt)
+		if a_cjk and b_cjk:
+			out += "\u200b"
+	return out
+
+
+func _is_cjk_breakable(ch: String) -> bool:
+	if ch == "":
+		return false
+	var c := ch.unicode_at(0)
+	if c >= 0x4E00 and c <= 0x9FFF:
+		return true
+	return "，。；：！？、“”‘’（）《》〈〉【】—…·".find(ch) >= 0
+
+
 func _expand_places(n: Dictionary) -> Array:
 	var task: Dictionary = n.get("space_task", {})
 	var opts: Array = []
