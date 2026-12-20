@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>折叠的山河 · 学生端</title>
+<style>
+:root{
+  --paper:#F3EFE4; --paper2:#E8E0CF; --ink:#141B1E; --ink2:#3D4548;
+  --red:#A32B22; --blue:#2C4F6B; --gold:#C39A5B; --gray:#8A8172;
+  --line:rgba(20,27,30,.14);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden;
+}
+.serif{font-family:"Noto Serif SC","Songti SC","SimSun",serif}
+
+/* ---------- 顶栏 ---------- */
+.bar{
+  height:52px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;background:var(--ink);color:var(--paper);
+  border-bottom:2px solid var(--red);position:relative;z-index:5;
+}
+.bar .brand{font-family:"Noto Serif SC","Songti SC",serif;font-size:17px;letter-spacing:.08em}
+.bar .brand span{font-family:"Noto Sans SC",sans-serif;font-size:11px;color:#B9AF9C;letter-spacing:.14em;margin-left:8px}
+.conn{display:flex;align-items:center;gap:6px;font-size:11px;color:#B9AF9C;letter-spacing:.06em}
+.conn i{width:7px;height:7px;border-radius:50%;background:var(--gray);display:block}
+.conn.on i{background:#6FA36F;box-shadow:0 0 0 3px rgba(111,163,111,.18)}
+.conn.off i{background:var(--red)}
+
+/* ---------- 主体 ---------- */
+main{position:absolute;top:52px;left:0;right:0;bottom:0;display:grid;grid-template-rows:minmax(38vh,46vh) 1fr}
+@media(min-width:960px){
+  main{grid-template-rows:1fr;grid-template-columns:1fr minmax(380px,30vw)}
+}
+
+/* ---------- 三维地形 ---------- */
+.mapwrap{position:relative;overflow:hidden;background:var(--paper2);touch-action:none}
+.mapwrap canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#map{cursor:grab}
+#map:active{cursor:grabbing}
+#ovl{pointer-events:none}
+.maphead{position:absolute;left:12px;top:12px;pointer-events:none;max-width:70%;
+  background:rgba(243,239,228,.84);backdrop-filter:blur(3px);
+  padding:8px 12px 9px;border-left:3px solid var(--red)}
+.maphead .k{font-size:10px;letter-spacing:.22em;color:var(--red);margin-bottom:2px}
+.maphead h1{font-family:"Noto Serif SC","Songti SC",serif;font-size:clamp(21px,1.9vw,30px);line-height:1.15;margin:0;font-weight:700;color:var(--ink)}
+.maphead .d{font-size:11px;color:var(--ink2);margin-top:3px;letter-spacing:.04em}
+.tools{position:absolute;right:12px;top:12px;display:flex;gap:8px;z-index:2}
+.tbtn{
+  border:1px solid var(--line);background:rgba(243,239,228,.86);color:var(--ink);
+  font-size:11px;letter-spacing:.1em;padding:6px 10px;border-radius:2px;cursor:pointer;
+  backdrop-filter:blur(4px);
+}
+.tbtn:active{background:var(--paper)}
+.legend{position:absolute;right:12px;bottom:42px;font-size:10px;color:var(--ink2);line-height:1.6;letter-spacing:.03em;text-align:right;
+  background:rgba(243,239,228,.78);padding:4px 7px;border-radius:2px}
+.legend b{display:inline-block;width:16px;height:2px;vertical-align:3px;margin-right:5px}
+.tip{
+  position:absolute;left:27%;bottom:30px;text-align:center;
+  background:rgba(20,27,30,.82);color:var(--paper);font-size:11px;padding:6px 10px;border-radius:2px;
+  letter-spacing:.03em;transition:opacity .4s;max-width:46%;line-height:1.5
+}
+.tip.hide{opacity:0}
+
+/* ---------- 右侧 / 下方内容 ---------- */
+.sheet{background:var(--paper);border-top:1px solid var(--line);overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
+@media(min-width:960px){.sheet{border-top:0;border-left:1px solid var(--line)}}
+.rail{display:flex;gap:0;overflow-x:auto;padding:10px 14px 9px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:3;scrollbar-width:none;
+  mask-image:linear-gradient(to right,#000 88%,transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 88%,transparent 100%)}
+.rail::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;margin-right:6px;
+  border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--ink2);cursor:pointer;background:transparent;
+  white-space:nowrap;
+}
+.chip b{width:17px;height:17px;border-radius:50%;background:var(--paper2);color:var(--ink2);display:grid;place-items:center;font-size:10px;font-weight:600}
+.chip.on{border-color:var(--red);color:var(--red)}
+.chip.on b{background:var(--red);color:#fff}
+.chip.lock{opacity:.45;cursor:not-allowed}
+.chip.done b{background:var(--blue);color:#fff}
+
+.body{padding:16px 16px 40px}
+.body h2{font-family:"Noto Serif SC","Songti SC",serif;font-size:19px;margin:0 0 6px;line-height:1.3}
+.meta{font-size:11px;color:var(--gray);letter-spacing:.06em;margin-bottom:14px}
+.lead{font-size:13.5px;line-height:1.85;color:var(--ink2);margin:0 0 16px}
+h3.sec{font-size:11px;letter-spacing:.2em;color:var(--red);margin:20px 0 8px;font-weight:600}
+ul.pts{margin:0;padding-left:16px}
+ul.pts li{font-size:13px;line-height:1.8;margin-bottom:6px;color:var(--ink2)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--line);padding:10px 12px;background:rgba(232,224,207,.35)}
+.card .t{font-size:10px;letter-spacing:.16em;color:var(--gray);margin-bottom:6px}
+.card ul{margin:0;padding-left:14px}
+.card li{font-size:12px;line-height:1.7;color:var(--ink2);margin-bottom:4px}
+blockquote{
+  margin:8px 0;padding:8px 12px;border-left:2px solid var(--gold);
+  font-family:"Noto Serif SC","Songti SC",serif;font-size:13px;line-height:1.8;color:var(--ink);background:rgba(195,154,91,.08)
+}
+blockquote em{display:block;font-style:normal;font-size:10px;color:var(--gray);margin-top:4px;letter-spacing:.08em}
+
+/* 判断题 */
+.ask{margin-top:8px;border:1px solid rgba(163,43,34,.3);background:rgba(163,43,34,.04);padding:14px}
+.ask .q{font-family:"Noto Serif SC","Songti SC",serif;font-size:15px;line-height:1.6;margin-bottom:10px}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.opt{border:1px solid var(--line);background:#fff;padding:8px 12px;font-size:13px;cursor:pointer;border-radius:2px}
+.opt.on{border-color:var(--red);background:var(--red);color:#fff}
+textarea{
+  width:100%;min-height:64px;border:1px solid var(--line);background:#fff;padding:8px;
+  font-family:inherit;font-size:13px;line-height:1.6;resize:vertical;border-radius:2px;color:var(--ink)
+}
+.submit{
+  margin-top:10px;width:100%;background:var(--ink);color:var(--paper);border:0;padding:11px;
+  font-size:13px;letter-spacing:.16em;cursor:pointer;border-radius:2px
+}
+.submit:disabled{opacity:.4;cursor:default}
+.done-note{font-size:12px;color:var(--blue);line-height:1.7}
+.later{margin-top:16px;padding:12px 14px;border:1px solid var(--line);background:rgba(44,79,107,.05)}
+.later .t{font-size:10px;letter-spacing:.18em;color:var(--blue);margin-bottom:6px}
+footer.note{padding:18px 16px 30px;font-size:10px;color:var(--gray);line-height:1.7;letter-spacing:.02em}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand">折叠的山河<span>学生端 · 1935</span></div>
+  <div class="conn" id="conn"><i></i><span id="connTxt">连接中</span></div>
+</div>
+
+<main>
+  <section class="mapwrap" id="mapwrap">
+    <canvas id="map"></canvas>
+    <canvas id="ovl"></canvas>
+    <div class="maphead">
+      <div class="k" id="kicker">第一段</div>
+      <h1 id="mtitle">遵义会议</h1>
+      <div class="d" id="mdate">1935年1月15日—17日</div>
+    </div>
+    <div class="tools">
+      <button class="tbtn" id="foldBtn">折叠</button>
+      <button class="tbtn" id="fitBtn">复位</button>
+    </div>
+    <div class="legend">
+      <div><b style="background:#A32B22"></b>红军行动</div>
+      <div><b style="background:#2B6B8F"></b>赤水河</div>
+    </div>
+    <div class="tip" id="tip">拖动旋转 · 双指缩放 · 点地名看今名</div>
+  </section>
+
+  <section class="sheet">
+    <div class="rail" id="rail"></div>
+    <div class="body" id="body"></div>
+    <footer class="note">
+      地形：真实 DEM（AWS Terrain Tiles / Copernicus DEM·SRTM 混合源，z10）建模的三维网格，垂直夸大 ×8（教学展示级，非真实坡度）；
+      山体阴影底图同源；河道：© OpenStreetMap contributors（ODbL）。路线为教学示意，非逐日 GPS 轨迹。
+    </footer>
+  </section>
+</main>
+
+<script>
+(function(){
+"use strict";
+/* ============================================================
+ * 《折叠的山河》学生端（浏览器 / 同 WiFi）
+ * 三维地形：/assets/shanhe_terrain.glb（由 make_terrain_model.py 用 v09 DEM 建模）
+ *   - WebGL 直接绘制高程网格；七折风琴折由顶点着色器完成（真立体折叠）
+ *   - 地名 / 路线 / 河道在 2D 叠加层上按三维投影落点
+ * 单一文件，无外部依赖；数据由 /api/st/data 提供，状态经 /api/st/status 回传。
+ * ============================================================ */
+var $=function(id){return document.getElementById(id)};
+var glc=$("map"), ovl=$("ovl"), ctx=ovl.getContext("2d");
+var D=null;                 // student payload
+var ST=null;                // teaching state
+var CH=null;                // current node
+var revealed=false;
+var answered=false;
+var sid=localStorage.getItem("shanhe_sid");
+if(!sid){ sid="s"+Math.random().toString(36).slice(2,10); localStorage.setItem("shanhe_sid",sid); }
+var myName=localStorage.getItem("shanhe_name")||"";
+var COL={paper:"#F3EFE4",paper2:"#E8E0CF",ink:"#141B1E",ink2:"#3D4548",
+  red:"#A32B22",blue:"#2C4F6B",gold:"#C39A5B",gray:"#8A8172",river:"#2B6B8F",riverEdge:"#143D56"};
+
+/* ---------------- 工具 ---------------- */
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function hexA(h,a){var n=parseInt(h.slice(1),16); return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")"}
+function nodeById(id){ if(!D) return null; for(var i=0;i<D.chapters.length;i++) if(D.chapters[i].id===id) return D.chapters[i]; return null; }
+function locById(id){ if(!D) return null; for(var i=0;i<D.locations.length;i++) if(D.locations[i].location_id===id) return D.locations[i]; return null; }
+
+/* ============================================================
+ * 三维地形坐标系（与 make_terrain_model.py / GLB 一致）
+ *   bbox [104.6,26.8,107.3,29.0]；单位 km；x 东正、y 上、z 南正；原点=bbox 中心
+ * ============================================================ */
+var LON0=104.6, LAT0=26.8, LON1=107.3, LAT1=29.0;
+var W_KM=265.628, D_KM=244.493;
+var GRID_W=256, GRID_H=236;
+var PANELS=7.0, FOLD_MAX=1.42, FOV=36*Math.PI/180;
+var DEF_YAW=-0.18, DEF_PITCH=0.95;
+var TERRAIN=null, H=null, GLX=null, WEBGL_OK=false, FLAT=false;
+var reliefImg=null;
+var VW=1, VH=1, DPR=1;
+var fold=0, foldTarget=0, foldCB=null;
+var cam={yaw:DEF_YAW,pitch:DEF_PITCH,dist:220,tx:0,ty:0,tz:0,
+         yawT:DEF_YAW,pitchT:DEF_PITCH,distT:220,txT:0,tyT:0,tzT:0};
+var P=new Float32Array(16), MV=new Float32Array(16), MVP=new Float32Array(16);
+var CAMX={tx:0,ty:0,tz:0};
+var labels=[];
+
+/* ---------------- 画布尺寸 ---------------- */
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  var w=glc.clientWidth||1, h=glc.clientHeight||1;
+  if(!w||!h) return;
+  if(glc.width!==Math.round(w*DPR)||glc.height!==Math.round(h*DPR)){
+    glc.width=Math.round(w*DPR); glc.height=Math.round(h*DPR);
+    ovl.width=glc.width; ovl.height=glc.height;
+  }
+  VW=w; VH=h;
+}
+
+/* ---------------- 矩阵 ---------------- */
+function matPerspective(fovy,aspect,near,far){
+  var f=1/Math.tan(fovy/2), nf=1/(near-far);
+  return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+}
+function matLookAt(ex,ey,ez,cx,cy,cz,ux,uy,uz){
+  var zx=ex-cx, zy=ey-cy, zz=ez-cz;
+  var l=1/Math.sqrt(zx*zx+zy*zy+zz*zz); zx*=l; zy*=l; zz*=l;
+  var xx=uy*zz-uz*zy, xy=uz*zx-ux*zz, xz=ux*zy-uy*zx;
+  l=1/Math.sqrt(xx*xx+xy*xy+xz*xz); xx*=l; xy*=l; xz*=l;
+  var yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+  return new Float32Array([
+    xx,yx,zx,0,
+    xy,yy,zy,0,
+    xz,yz,zz,0,
+    -(xx*ex+xy*ey+xz*ez), -(yx*ex+yy*ey+yz*ez), -(zx*ex+zy*ey+zz*ez), 1
+  ]);
+}
+function mul4(a,b){
+  var o=new Float32Array(16);
+  for(var c=0;c<4;c++) for(var r=0;r<4;r++){
+    var s=0; for(var k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k];
+    o[c*4+r]=s;
+  }
+  return o;
+}
+function projectPoint(x,y,z){
+  var m=MVP;
+  var cx=m[0]*x+m[4]*y+m[8]*z+m[12];
+  var cy=m[1]*x+m[5]*y+m[9]*z+m[13];
+  var cw=m[3]*x+m[7]*y+m[11]*z+m[15];
+  if(cw<=0.01) return null;
+  var nx=cx/cw, ny=cy/cw;
+  return {x:(nx*0.5+0.5)*VW, y:(1-(ny*0.5+0.5))*VH, w:cw};
+}
+
+/* ---------------- 高程采样（网格双线性） ---------------- */
+function heightAtUV(u,v){
+  if(!H) return 0;
+  u=clamp(u,0,1); v=clamp(v,0,1);
+  var x=u*(GRID_W-1), y=v*(GRID_H-1);
+  var x0=Math.min(GRID_W-2,Math.floor(x)), y0=Math.min(GRID_H-2,Math.floor(y));
+  var fx=x-x0, fy=y-y0;
+  var a=H[y0*GRID_W+x0], b=H[y0*GRID_W+x0+1], c=H[(y0+1)*GRID_W+x0], d=H[(y0+1)*GRID_W+x0+1];
+  return (a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+d*fx)*fy;
+}
+/* 风琴折（与顶点着色器同一公式）：输入 u∈[0,1]、y 高程、z；输出折叠后的 [x,y,z] */
+function foldWorld(u,y,z,theta){
+  if(theta<0.001) return [(u-0.5)*W_KM, y, z];
+  var w=W_KM/PANELS;
+  var k=Math.min(PANELS-1, Math.floor(u*PANELS));
+  var t=u*PANELS-k;
+  var ct=Math.cos(theta), st=Math.sin(theta);
+  var x=(k+t)*w*ct-0.5*W_KM*ct;
+  var odd=(k%2===1);
+  var yf=odd? (1-t)*st*w : t*st*w;
+  return [x, yf+y, z];
+}
+function ptLonLat(lon,lat,theta,lift){
+  var u=(lon-LON0)/(LON1-LON0), v=(LAT1-lat)/(LAT1-LAT0);
+  if(u<-0.03||u>1.03||v<-0.03||v>1.03) return null;
+  u=clamp(u,0,1); v=clamp(v,0,1);
+  var y=heightAtUV(u,v)+(lift||0.3);
+  var w=foldWorld(u,y,(v-0.5)*D_KM,theta);
+  return projectPoint(w[0],w[1],w[2]);
+}
+
+/* ---------------- WebGL ---------------- */
+function compile(gl,type,src){
+  var s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error("shader: "+gl.getShaderInfoLog(s));
+  return s;
+}
+function initGL(){
+  var opts={antialias:true,alpha:false,depth:true,preserveDrawingBuffer:false};
+  var gl=glc.getContext("webgl",opts)||glc.getContext("experimental-webgl",opts);
+  if(!gl) return null;
+  var vs=[
+    "precision highp float;",
+    "attribute vec3 aPos;",
+    "attribute vec3 aNrm;",
+    "attribute vec2 aUV;",
+    "uniform mat4 uP;",
+    "uniform mat4 uMV;",
+    "uniform float uTheta;",
+    "uniform float uPanels;",
+    "uniform float uW;",
+    "varying vec3 vNrm;",
+    "varying vec2 vUV;",
+    "void main(){",
+    "  float u=aUV.x;",
+    "  float ct=cos(uTheta), st=sin(uTheta);",
+    "  float k=floor(min(u*uPanels, uPanels-0.001));",
+    "  float t=u*uPanels-k;",
+    "  float w=uW/uPanels;",
+    "  float x=(k+t)*w*ct-0.5*uW*ct;",
+    "  float odd=mod(k,2.0);",
+    "  float yf=(odd<0.5)? (t*st*w) : ((1.0-t)*st*w);",
+    "  float ang=(odd<0.5)? uTheta : -uTheta;",
+    "  float ca=cos(ang), sa=sin(ang);",
+    "  vec3 n=vec3(aNrm.x*ca-aNrm.y*sa, aNrm.x*sa+aNrm.y*ca, aNrm.z);",
+    "  vNrm=n; vUV=aUV;",
+    "  gl_Position=uP*uMV*vec4(x, yf+aPos.y, aPos.z, 1.0);",
+    "}"
+  ].join("\n");
+  var fs=[
+    "precision mediump float;",
+    "varying vec3 vNrm;",
+    "varying vec2 vUV;",
+    "uniform sampler2D uTex;",
+    "uniform vec3 uPaper;",
+    "void main(){",
+    "  vec3 tc=texture2D(uTex, vUV).rgb;",
+    "  vec3 base=mix(tc, uPaper, 0.10);",
+    "  vec3 n=normalize(vNrm);",
+    "  vec3 L=normalize(vec3(-0.45, 0.78, -0.50));",
+    "  float d=max(dot(n,L), 0.0);",
+    "  float shade=0.62+0.52*d;",
+    "  gl_FragColor=vec4(base*shade, 1.0);",
+    "}"
+  ].join("\n");
+  var prog=gl.createProgram();
+  gl.attachShader(prog,compile(gl,gl.VERTEX_SHADER,vs));
+  gl.attachShader(prog,compile(gl,gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw new Error("link: "+gl.getProgramInfoLog(prog));
+  var G={gl:gl,prog:prog,ready:false,tex:null};
+  G.aPos=gl.getAttribLocation(prog,"aPos");
+  G.aNrm=gl.getAttribLocation(prog,"aNrm");
+  G.aUV=gl.getAttribLocation(prog,"aUV");
+  G.uP=gl.getUniformLocation(prog,"uP");
+  G.uMV=gl.getUniformLocation(prog,"uMV");
+  G.uTheta=gl.getUniformLocation(prog,"uTheta");
+  G.uPanels=gl.getUniformLocation(prog,"uPanels");
+  G.uW=gl.getUniformLocation(prog,"uW");
+  G.uTex=gl.getUniformLocation(prog,"uTex");
+  G.uPaper=gl.getUniformLocation(prog,"uPaper");
+  /* 1x1 白贴图占位，贴图加载后替换 */
+  var wt=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,wt);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([235,228,210,255]));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  G.tex=wt;
+  return G;
+}
+function setupBuffers(G,T){
+  var gl=G.gl;
+  function buf(arr,type){
+    var b=gl.createBuffer();
+    if(type===gl.ELEMENT_ARRAY_BUFFER) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);
+    else gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(type===gl.ELEMENT_ARRAY_BUFFER?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);
+    return b;
+  }
+  G.bPos=buf(T.pos); G.bNrm=buf(T.nrm); G.bUV=buf(T.uv); G.bIdx=buf(T.idx,gl.ELEMENT_ARRAY_BUFFER);
+  G.ready=true;
+}
+function loadTexture(G,T){
+  var gl=G.gl;
+  var blob=new Blob([T.texBytes],{type:"image/jpeg"});
+  var url=URL.createObjectURL(blob);
+  var im=new Image();
+  im.onload=function(){
+    var tex=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    G.tex=tex;
+    URL.revokeObjectURL(url);
+  };
+  im.onerror=function(){ URL.revokeObjectURL(url); };
+  im.src=url;
+}
+function parseGLB(buf){
+  var dv=new DataView(buf);
+  if(dv.getUint32(0,true)!==0x46546C67) throw new Error("不是 GLB 文件");
+  var jl=dv.getUint32(12,true);
+  var json=JSON.parse(new TextDecoder("utf-8").decode(new Uint8Array(buf,20,jl)));
+  var off=20+jl, boff=off+8;
+  var accs=json.accessors, bvs=json.bufferViews;
+  function arr(i,ctor){
+    var a=accs[i], bv=bvs[a.bufferView];
+    var comps=a.type==="VEC3"?3:(a.type==="VEC2"?2:1);
+    var start=boff+(bv.byteOffset||0)+(a.byteOffset||0);
+    return new ctor(buf,start,a.count*comps);
+  }
+  var ex=(json.asset&&json.asset.extras)||{};
+  var grid=ex.grid||[256,236];
+  var ib=bvs[json.images[0].bufferView];
+  return {
+    pos:arr(0,Float32Array), nrm:arr(1,Float32Array), uv:arr(2,Float32Array), idx:arr(3,Uint16Array),
+    texBytes:new Uint8Array(buf,boff+ib.byteOffset,ib.byteLength),
+    vertexCount:accs[0].count, indexCount:accs[3].count,
+    grid:grid, exag:Number(ex.vertical_exaggeration||8), sizeKm:ex.size_km||[W_KM,D_KM]
+  };
+}
+function loadTerrain(){
+  return fetch("/assets/shanhe_terrain.glb",{cache:"force-cache"}).then(function(r){
+    if(!r.ok) throw new Error("glb "+r.status);
+    return r.arrayBuffer();
+  }).then(function(buf){
+    var T=parseGLB(buf);
+    TERRAIN=T;
+    GRID_W=T.grid[0]; GRID_H=T.grid[1];
+    W_KM=T.sizeKm[0]; D_KM=T.sizeKm[1];
+    H=new Float32Array(T.vertexCount);
+    for(var i=0;i<T.vertexCount;i++) H[i]=T.pos[i*3+1];
+    if(GLX){ setupBuffers(GLX,T); loadTexture(GLX,T); }
+    if(CH) focusOnChapter(true);
+    return T;
+  });
+}
+
+/* ---------------- 相机 ---------------- */
+function chapterSpan(){
+  var cfg=(D&&D.view)||{};
+  var span=Number((cfg.node_span_km||{})[CH?CH.id:"N1_zunyi"]||cfg.default_span_km||70);
+  return Math.max(span,95);
+}
+function distForSpan(span,pitch){
+  var aspect=VW/Math.max(1,VH), tf=Math.tan(FOV/2);
+  var dh=(span*0.5)/(tf*Math.max(0.35,Math.min(aspect,1.6)));
+  var dv=(span*0.5*Math.sin(pitch||DEF_PITCH))/tf;
+  return Math.max(dh,dv)*1.1;
+}
+function focusOnChapter(resetAngles){
+  if(!CH) return;
+  var loc=locById(CH.location_id)||{longitude:106.1,latitude:27.6};
+  var u=clamp((loc.longitude-LON0)/(LON1-LON0),0,1), v=clamp((LAT1-loc.latitude)/(LAT1-LAT0),0,1);
+  cam.txT=(u-0.5)*W_KM; cam.tzT=(v-0.5)*D_KM;
+  cam.tyT=heightAtUV(u,v);
+  cam.distT=distForSpan(chapterSpan(),cam.pitchT);
+  if(resetAngles){ cam.yawT=DEF_YAW; cam.pitchT=DEF_PITCH; }
+}
+function stepView(){
+  var k=0.16;
+  cam.yaw+=(cam.yawT-cam.yaw)*k;
+  cam.pitch+=(cam.pitchT-cam.pitch)*k;
+  cam.dist+=(cam.distT-cam.dist)*k;
+  cam.tx+=(cam.txT-cam.tx)*k; cam.ty+=(cam.tyT-cam.ty)*k; cam.tz+=(cam.tzT-cam.tz)*k;
+  if(Math.abs(cam.yawT-cam.yaw)<1e-4) cam.yaw=cam.yawT;
+  if(Math.abs(cam.pitchT-cam.pitch)<1e-4) cam.pitch=cam.pitchT;
+  if(Math.abs(cam.distT-cam.dist)<0.01) cam.dist=cam.distT;
+  if(Math.abs(cam.txT-cam.tx)<0.01) cam.tx=cam.txT;
+  if(Math.abs(cam.tyT-cam.ty)<0.01) cam.ty=cam.tyT;
+  if(Math.abs(cam.tzT-cam.tz)<0.01) cam.tz=cam.tzT;
+}
+function stepFold(){
+  var d=foldTarget-fold;
+  if(Math.abs(d)<0.004){
+    fold=foldTarget;
+    if(foldCB){ var cb=foldCB; foldCB=null; cb(); }
+  } else fold+=d*0.18;
+}
+function computeMatrices(){
+  var s=fold*fold*(3-2*fold);
+  var tx=cam.tx*(1-s), ty=cam.ty*(1-s)+12*s, tz=cam.tz*(1-s);
+  /* 折叠时把镜头拉远一点、抬高一点，看到整叠风琴折 */
+  var pitch=cam.pitch+0.16*s;
+  var dist=cam.dist*(1+0.62*s);
+  var cp=Math.cos(pitch), sp=Math.sin(pitch);
+  var ex=tx+dist*cp*Math.sin(cam.yaw);
+  var ey=ty+dist*sp;
+  var ez=tz+dist*cp*Math.cos(cam.yaw);
+  var aspect=VW/Math.max(1,VH);
+  P=matPerspective(FOV,aspect,1.0,4000);
+  MV=matLookAt(ex,ey,ez,tx,ty,tz,0,1,0);
+  MVP=mul4(P,MV);
+  CAMX.tx=tx; CAMX.ty=ty; CAMX.tz=tz;
+}
+
+/* ---------------- 渲染：WebGL 地形 ---------------- */
+function renderGL(){
+  var G=GLX; if(!G) return;
+  var gl=G.gl;
+  gl.viewport(0,0,glc.width,glc.height);
+  gl.clearColor(0.9098,0.8784,0.8118,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  if(!G.ready||!TERRAIN) return;
+  gl.enable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.useProgram(G.prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER,G.bPos); gl.enableVertexAttribArray(G.aPos); gl.vertexAttribPointer(G.aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,G.bNrm); gl.enableVertexAttribArray(G.aNrm); gl.vertexAttribPointer(G.aNrm,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,G.bUV); gl.enableVertexAttribArray(G.aUV); gl.vertexAttribPointer(G.aUV,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,G.bIdx);
+  gl.uniformMatrix4fv(G.uP,false,P);
+  gl.uniformMatrix4fv(G.uMV,false,MV);
+  gl.uniform1f(G.uTheta,fold*FOLD_MAX);
+  gl.uniform1f(G.uPanels,PANELS);
+  gl.uniform1f(G.uW,W_KM);
+  gl.uniform3f(G.uPaper,0.953,0.937,0.894);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D,G.tex);
+  gl.uniform1i(G.uTex,0);
+  gl.drawElements(gl.TRIANGLES,TERRAIN.indexCount,gl.UNSIGNED_SHORT,0);
+  gl.disable(gl.DEPTH_TEST);
+}
+
+/* ---------------- 渲染：2D 叠加层 ---------------- */
+function arrowHead(c,tip,dx,dy,col,size){
+  var len=Math.sqrt(dx*dx+dy*dy); if(len<0.01) return;
+  var ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+  var L=size*2.4,Wd=size*1.15;
+  c.save(); c.fillStyle=col; c.beginPath();
+  c.moveTo(tip.x+ux*L,tip.y+uy*L);
+  c.lineTo(tip.x+nx*Wd*0.5+ux*L*0.2,tip.y+ny*Wd*0.5+uy*L*0.2);
+  c.lineTo(tip.x-nx*Wd*0.5+ux*L*0.2,tip.y-ny*Wd*0.5+uy*L*0.2);
+  c.closePath(); c.fill(); c.restore();
+}
+function drawRivers3D(theta){
+  if(!D||!D.rivers) return;
+  ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
+  for(var i=0;i<D.rivers.length;i++){
+    var pts=D.rivers[i].pts||[]; if(pts.length<2) continue;
+    ctx.beginPath(); var started=false;
+    for(var k=0;k<pts.length;k++){
+      var p=ptLonLat(pts[k][0],pts[k][1],theta,0.25);
+      if(!p){ started=false; continue; }
+      if(!started){ ctx.moveTo(p.x,p.y); started=true; } else ctx.lineTo(p.x,p.y);
+    }
+    if(!started) continue;
+    ctx.strokeStyle=COL.riverEdge; ctx.lineWidth=4.6; ctx.stroke();
+    ctx.strokeStyle=COL.river; ctx.lineWidth=2.4; ctx.stroke();
+    ctx.strokeStyle="rgba(190,225,240,.45)"; ctx.lineWidth=.7; ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawRoutes3D(theta){
+  var rs=(D&&D.routes)||[]; if(!rs.length) return;
+  ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
+  for(var i=0;i<rs.length;i++){
+    var pts=rs[i].points||[]; if(pts.length<2) continue;
+    ctx.beginPath(); var started=false, last=null, prev=null;
+    for(var k=0;k<pts.length;k++){
+      var p=ptLonLat(pts[k][0],pts[k][1],theta,0.45);
+      if(!p){ started=false; continue; }
+      if(!started){ ctx.moveTo(p.x,p.y); started=true; } else ctx.lineTo(p.x,p.y);
+      prev=last; last=p;
+    }
+    if(!started) continue;
+    ctx.strokeStyle="rgba(26,18,10,.28)"; ctx.lineWidth=6.5; ctx.stroke();
+    ctx.strokeStyle=COL.red; ctx.lineWidth=3.2; ctx.stroke();
+    if(prev&&last) arrowHead(ctx,last,last.x-prev.x,last.y-prev.y,COL.red,8);
+  }
+  ctx.restore();
+  ctx.save(); ctx.font="600 11px 'Noto Sans SC',sans-serif";
+  for(var m=0;m<rs.length;m++){
+    var ps=rs[m].points||[];
+    if(ps.length<3) continue;
+    var mid=ps[Math.floor(ps.length*0.55)];
+    var mp=ptLonLat(mid[0],mid[1],theta,0.6);
+    if(!mp||mp.x<40||mp.x>VW-40||mp.y<40||mp.y>VH-40) continue;
+    var txt=rs[m].title||"";
+    ctx.lineWidth=3.4; ctx.strokeStyle="rgba(243,239,228,.9)"; ctx.strokeText(txt,mp.x+8,mp.y-8);
+    ctx.fillStyle=COL.red; ctx.fillText(txt,mp.x+8,mp.y-8);
+  }
+  ctx.restore();
+}
+function drawPlaces3D(theta,tms){
+  var ls=(D&&D.locations)||[];
+  for(var i=0;i<ls.length;i++){
+    var l=ls[i];
+    var p=ptLonLat(l.longitude,l.latitude,theta,0.5);
+    if(!p) continue;
+    if(p.x<-30||p.x>VW+30||p.y<-30||p.y>VH+30) continue;
+    var focus=(CH&&CH.location_id===l.location_id);
+    var r=focus?4.2:2.4;
+    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
+    ctx.fillStyle=focus?COL.red:COL.ink; ctx.fill();
+    if(focus){
+      ctx.beginPath(); ctx.arc(p.x,p.y,9+3*Math.sin(tms/600),0,Math.PI*2);
+      ctx.strokeStyle=hexA(COL.red,.35); ctx.lineWidth=1.4; ctx.stroke();
+    }
+    labels.push({x:p.x,y:p.y,name:l.historical_name.replace(/（.*?）/,""),focus:focus,id:l.location_id});
+  }
+}
+function placeLabels(c,W,Hh){
+  labels.sort(function(a,b){return (b.focus?1:0)-(a.focus?1:0)});
+  var fs=Math.max(0.92,Math.min(1.55,W/620));
+  var boxes=[{x:0,y:0,w:Math.min(300,W*0.72),h:92},{x:W-160,y:0,w:160,h:118},{x:W-150,y:Hh-118,w:150,h:118}];
+  for(var i=0;i<labels.length;i++){
+    var L=labels[i];
+    c.font=(L.focus?"600 "+(13*fs).toFixed(1)+"px":"500 "+(11*fs).toFixed(1)+"px")+" 'Noto Serif SC','Songti SC',serif";
+    var w=c.measureText(L.name).width, h=L.focus?16*fs:13*fs;
+    var cands=[[8,-9],[8,14],[-w-8,-9],[-w-8,14],[-w/2,-14],[-w/2,16]];
+    var put=null;
+    for(var k=0;k<cands.length;k++){
+      var x=L.x+cands[k][0], y=L.y+cands[k][1];
+      var rect={x:x-2,y:y-h+2,w:w+4,h:h+2};
+      if(x<4||x+w>W-4||y<12||y>Hh-6) continue;
+      var hit=false;
+      for(var j=0;j<boxes.length;j++){
+        var b=boxes[j];
+        if(rect.x<b.x+b.w&&rect.x+rect.w>b.x&&rect.y<b.y+b.h&&rect.y+rect.h>b.y){hit=true;break}
+      }
+      if(!hit){put={x:x,y:y,rect:rect};break}
+    }
+    if(!put) continue;
+    boxes.push(put.rect);
+    c.lineWidth=3.2; c.strokeStyle="rgba(243,239,228,.94)";
+    c.strokeText(L.name,put.x,put.y);
+    c.fillStyle=L.focus?COL.red:COL.ink2; c.fillText(L.name,put.x,put.y);
+  }
+}
+function drawHud3D(theta){
+  if(theta>0.05) return;
+  var tf=Math.tan(FOV/2), aspect=VW/Math.max(1,VH);
+  var spanW=2*cam.dist*tf*aspect;
+  ctx.save();
+  ctx.font="10px 'Noto Sans SC',sans-serif";
+  ctx.fillStyle="rgba(20,27,30,.72)";
+  ctx.fillText("视野 ≈ "+Math.round(spanW/10)*10+" km · 垂直夸大 ×8",16,VH-14);
+  /* 指北针：把北向（-z）投影到屏幕，取方向 */
+  var pA=projectPoint(CAMX.tx,CAMX.ty,CAMX.tz);
+  var pB=projectPoint(CAMX.tx,CAMX.ty,CAMX.tz-40);
+  if(pA&&pB){
+    var ang=Math.atan2(pB.y-pA.y,pB.x-pA.x)+Math.PI/2;
+    ctx.save(); ctx.translate(VW-30,VH-134); ctx.rotate(ang);
+    ctx.strokeStyle="rgba(20,27,30,.6)"; ctx.fillStyle="rgba(20,27,30,.75)";
+    ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(4,4); ctx.lineTo(0,1.5); ctx.lineTo(-4,4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle="rgba(20,27,30,.75)";
+    ctx.fillText("北",VW-34,VH-104);
+  }
+  ctx.restore();
+}
+function drawOverlay(tms){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,VW,VH);
+  var mh=document.querySelector(".maphead");
+  if(mh) mh.style.opacity=Math.max(0,1-fold*1.6);
+  if(FLAT){ drawFlat(tms); return; }
+  if(!TERRAIN||!H){
+    ctx.fillStyle="rgba(20,27,30,.55)";
+    ctx.font="12px 'Noto Sans SC',sans-serif";
+    ctx.fillText("三维地形载入中…",16,VH/2);
+    return;
+  }
+  labels.length=0;
+  var theta=fold*FOLD_MAX;
+  drawRivers3D(theta);
+  drawRoutes3D(theta);
+  drawPlaces3D(theta,tms);
+  placeLabels(ctx,VW,VH);
+  drawHud3D(theta);
+}
+
+/* ---------------- 无 WebGL 时的平面兜底 ---------------- */
+function fallbackBBox(){
+  var l=locById((CH&&CH.location_id)||"gouba")||{longitude:106.2,latitude:27.7};
+  var span=chapterSpan(), aspect=VW/Math.max(1,VH);
+  var halfW=span/2, halfH=halfW/aspect;
+  var kmLon=111.320*Math.cos(l.latitude*Math.PI/180), dLon=halfW/kmLon, dLat=halfH/111.133;
+  var bb=[l.longitude-dLon,l.latitude-dLat,l.longitude+dLon,l.latitude+dLat];
+  if(bb[0]<LON0){ var w=bb[2]-bb[0]; bb[0]=LON0; bb[2]=LON0+w; }
+  if(bb[2]>LON1){ var w2=bb[2]-bb[0]; bb[2]=LON1; bb[0]=LON1-w2; }
+  if(bb[1]<LAT0){ var h=bb[3]-bb[1]; bb[1]=LAT0; bb[3]=LAT0+h; }
+  if(bb[3]>LAT1){ var h2=bb[3]-bb[1]; bb[3]=LAT1; bb[1]=LAT1-h2; }
+  return bb;
+}
+function flatProject(lon,lat,bb){
+  var co=Math.cos(((bb[1]+bb[3])/2)*Math.PI/180);
+  return {x:(lon-bb[0])*co/((bb[2]-bb[0])*co)*VW, y:(bb[3]-lat)/(bb[3]-bb[1])*VH};
+}
+function drawFlat(tms){
+  if(!D||!CH) return;
+  var bb=fallbackBBox();
+  ctx.fillStyle=COL.paper2; ctx.fillRect(0,0,VW,VH);
+  if(reliefImg&&reliefImg.width){
+    var u0=(bb[0]-LON0)/(LON1-LON0), u1=(bb[2]-LON0)/(LON1-LON0);
+    var v0=(LAT1-bb[3])/(LAT1-LAT0), v1=(LAT1-bb[1])/(LAT1-LAT0);
+    ctx.drawImage(reliefImg,u0*reliefImg.width,v0*reliefImg.height,
+      (u1-u0)*reliefImg.width,(v1-v0)*reliefImg.height,0,0,VW,VH);
+  }
+  var i,k,p;
+  ctx.save();
+  if(D.rivers) for(i=0;i<D.rivers.length;i++){
+    var rp=D.rivers[i].pts||[]; if(rp.length<2) continue;
+    ctx.beginPath();
+    for(k=0;k<rp.length;k++){ p=flatProject(rp[k][0],rp[k][1],bb); if(k===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y); }
+    ctx.strokeStyle=COL.riverEdge; ctx.lineWidth=4; ctx.stroke();
+    ctx.strokeStyle=COL.river; ctx.lineWidth=2.2; ctx.stroke();
+  }
+  var rs=D.routes||[];
+  for(i=0;i<rs.length;i++){
+    var pts=rs[i].points||[]; if(pts.length<2) continue;
+    ctx.beginPath();
+    for(k=0;k<pts.length;k++){ p=flatProject(pts[k][0],pts[k][1],bb); if(k===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y); }
+    ctx.strokeStyle=COL.red; ctx.lineWidth=3; ctx.stroke();
+  }
+  ctx.restore();
+  labels.length=0;
+  var ls=D.locations||[];
+  for(i=0;i<ls.length;i++){
+    var l=ls[i]; p=flatProject(l.longitude,l.latitude,bb);
+    if(p.x<0||p.x>VW||p.y<0||p.y>VH) continue;
+    var focus=(CH.location_id===l.location_id);
+    ctx.beginPath(); ctx.arc(p.x,p.y,focus?4.2:2.4,0,Math.PI*2);
+    ctx.fillStyle=focus?COL.red:COL.ink; ctx.fill();
+    labels.push({x:p.x,y:p.y,name:l.historical_name.replace(/（.*?）/,""),focus:focus,id:l.location_id});
+  }
+  placeLabels(ctx,VW,VH);
+}
+
+/* ---------------- 数据 ---------------- */
+function fetchData(){
+  return fetch("/api/st/data?sid="+encodeURIComponent(sid),{cache:"no-store"}).then(function(r){return r.json()});
+}
+function applyPayload(p, followClass){
+  D=p; ST=p.state; revealed=!!p.revealed;
+  var prev=CH?CH.id:null;
+  /* 同一段里还没提交的判断草稿（选了哪项、写了什么）不因为教师重发状态而被清空 */
+  var draft=null, ta0=$("reason");
+  if(prev&&$("opts")){ if((ta0&&ta0.value.trim())||picked>=0) draft={picked:picked,text:ta0?ta0.value:""}; }
+  var wantId=followClass?p.state.chapter_id:(p.focus_id||p.state.chapter_id);
+  CH=(p.chapters||[]).filter(function(c){return c.id===wantId})[0]||null;
+  if(!CH) return;
+  revealed=!!CH.done;
+  if(prev&&prev!==CH.id){
+    animateFold(1,function(){
+      focusOnChapter(true);
+      animateFold(0);
+    });
+  }else{
+    focusOnChapter(true);
+  }
+  renderHead(); renderRail(); renderBody();
+  if(draft){
+    var ta1=$("reason"); if(ta1) ta1.value=draft.text;
+    if(draft.picked>=0){ var o1=$("opts"); if(o1&&o1.children[draft.picked]){ picked=draft.picked; o1.children[draft.picked].classList.add("on"); } }
+  }
+}
+function renderHead(){
+  $("kicker").textContent="第"+["一","二","三","四","五","六","七"][CH.order-1]+"段";
+  $("mtitle").textContent=CH.title;
+  $("mdate").textContent=CH.date_label||"";
+}
+
+/* ---------------- 侧栏 ---------------- */
+function renderRail(){
+  var rail=$("rail"); rail.innerHTML="";
+  D.chapters.forEach(function(c){
+    var b=document.createElement("div");
+    var locked=c.locked;
+    b.className="chip"+(c.id===CH.id?" on":"")+(locked?" lock":"")+(c.done?" done":"");
+    b.innerHTML="<b>"+c.order+"</b>"+(locked?"待解锁":c.title);
+    if(!locked) b.onclick=function(){ if(c.id!==CH.id) gotoChapter(c.id); };
+    rail.appendChild(b);
+  });
+}
+function gotoChapter(id){
+  animateFold(1,function(){
+    fetch("/api/st/goto",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({sid:sid,chapter_id:id})})
+    .then(function(r){return r.json()})
+    .then(function(p){ applyPayload(p,false); animateFold(0); })
+    .catch(function(){ animateFold(0); });
+  });
+}
+function esc(s){ return String(s==null?"":s).replace(/[&<>]/g,function(m){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[m] }) }
+
+function renderBody(){
+  var box=$("body"); var h="";
+  h+='<h2 class="serif">'+esc(CH.title)+'</h2>';
+  h+='<div class="meta">'+esc(CH.date_label||"")+' · 第 '+CH.order+' 段 / 共 '+D.chapters.length+' 段</div>';
+  h+='<p class="lead">'+esc(CH.summary||"")+'</p>';
+  if(CH.background&&CH.background.length){
+    h+='<h3 class="sec">背景</h3><ul class="pts">';
+    CH.background.forEach(function(t){h+='<li>'+esc(t)+'</li>'});
+    h+='</ul>';
+  }
+  if((CH.known&&CH.known.length)||(CH.unknown&&CH.unknown.length)){
+    h+='<h3 class="sec">当时知道 / 当时不知道</h3><div class="cols">';
+    h+='<div class="card"><div class="t">当时知道</div><ul>';
+    (CH.known||[]).forEach(function(t){h+='<li>'+esc(t)+'</li>'});
+    h+='</ul></div><div class="card"><div class="t">当时不知道</div><ul>';
+    (CH.unknown||[]).forEach(function(t){h+='<li>'+esc(t)+'</li>'});
+    h+='</ul></div></div>';
+  }
+  if(CH.observe&&CH.observe.length){
+    h+='<h3 class="sec">看哪里</h3><ul class="pts">';
+    CH.observe.forEach(function(t){h+='<li>'+esc(t)+'</li>'});
+    h+='</ul>';
+  }
+  if(CH.question){ h+='<h3 class="sec">这一段的问题</h3><p class="lead" style="color:var(--ink)">'+esc(CH.question)+'</p>'; }
+  if(CH.source_quotes&&CH.source_quotes.length){
+    h+='<h3 class="sec">史料原文</h3>';
+    CH.source_quotes.forEach(function(q){
+      h+='<blockquote>'+esc(q.text)+'<em>'+esc(q.ref)+'</em></blockquote>';
+    });
+  }
+  if(CH.ask&&!answered){
+    h+='<h3 class="sec">轮到你判断</h3><div class="ask" id="askBox">';
+    h+='<div class="q">'+esc(CH.ask.q)+'</div><div class="opts" id="opts">';
+    CH.ask.options.forEach(function(o,i){ h+='<div class="opt" data-i="'+i+'">'+esc(o)+'</div>'; });
+    h+='</div><textarea id="reason" placeholder="'+esc(CH.ask.placeholder||"写两句理由，至少 8 个字")+'"></textarea>';
+    h+='<button class="submit" id="submitBtn">提交判断</button></div>';
+  }
+  if(revealed&&CH.later&&CH.later.length){
+    h+='<div class="later"><div class="t">后来</div><ul class="pts">';
+    CH.later.forEach(function(t){h+='<li>'+esc(t)+'</li>'});
+    h+='</ul></div>';
+    if(CH.later_quotes&&CH.later_quotes.length){
+      CH.later_quotes.forEach(function(q){ h+='<blockquote>'+esc(q.text)+'<em>'+esc(q.ref)+'</em></blockquote>'; });
+    }
+  }
+  if(CH.done&&CH.next_hint){ h+='<p class="done-note" style="margin-top:14px">'+esc(CH.next_hint)+'</p>'; }
+  box.innerHTML=h;
+  bindAsk();
+}
+var picked=-1;
+function bindAsk(){
+  var opts=$("opts"); if(!opts) return;
+  picked=-1;
+  Array.prototype.forEach.call(opts.children,function(el){
+    el.onclick=function(){
+      Array.prototype.forEach.call(opts.children,function(x){x.classList.remove("on")});
+      el.classList.add("on"); picked=parseInt(el.dataset.i,10);
+    };
+  });
+  var btn=$("submitBtn");
+  btn.onclick=function(){
+    var reason=($("reason").value||"").trim();
+    if(picked<0){ flash("先选一个：打，还是不打。"); return; }
+    if(reason.length<8){ flash("理由至少 8 个字——写给自己看。"); return; }
+    btn.disabled=true; btn.textContent="提交中…";
+    fetch("/api/st/status",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({sid:sid,chapter_id:CH.id,choice:CH.ask.options[picked],reason:reason,name:myName})})
+    .then(function(r){return r.json()})
+    .then(function(p){
+      if(!p||p.ok===false||!p.chapters){
+        btn.disabled=false; btn.textContent="提交未成功，再试一次";
+        flash("提交未成功："+((p&&p.error)||"服务没有接收，请稍后再试"));
+        return;
+      }
+      answered=true; applyPayload(p,false);
+      setTimeout(function(){ var l=document.querySelector(".later"); if(l) l.scrollIntoView({behavior:"smooth",block:"center"}); },120);
+    })
+    .catch(function(){ btn.disabled=false; btn.textContent="提交失败，再试一次"; });
+  };
+}
+function flash(t){
+  var tip=$("tip"); if(!tip) return;
+  tip.textContent=t; tip.classList.remove("hide");
+  clearTimeout(flash._t); flash._t=setTimeout(function(){ tip.classList.add("hide"); },2600);
+}
+
+/* ---------------- 连接 ---------------- */
+function setConn(ok,txt){
+  var c=$("conn"); c.className="conn "+(ok?"on":"off"); $("connTxt").textContent=txt;
+}
+function connect(){
+  var proto=location.protocol==="https:"?"wss":"ws";
+  var ws=new WebSocket(proto+"://"+location.host+"/ws/student");
+  ws.onopen=function(){ setConn(true,"已接入课堂"); };
+  ws.onmessage=function(e){
+    var m=JSON.parse(e.data);
+    if(m.type==="state"){
+      /* 只在教师换段时跟着走；教师重发同一段（切二维/三维等）只刷新内容，不把回看前几段的学生拉回 */
+      var classChanged=!ST||m.state.chapter_id!==ST.chapter_id;
+      if(!ST||m.state.revision!==ST.revision||classChanged){
+        fetchData().then(function(p){ applyPayload(p,classChanged); });
+      }
+    }
+    if(m.type==="student"){ /* 忽略他人状态，避免抢答泄露 */ }
+  };
+  ws.onclose=function(){ setConn(false,"连接断开，重试中"); setTimeout(connect,2500); };
+  ws.onerror=function(){ setConn(false,"连接异常"); };
+}
+
+/* ---------------- 折叠 ---------------- */
+function animateFold(to,cb){
+  foldTarget=to;
+  foldCB=cb||null;
+}
+function toggleFold(){
+  var btn=$("foldBtn");
+  if(fold<0.3){ animateFold(0.62); btn.textContent="展开"; }
+  else{ animateFold(0); btn.textContent="折叠"; }
+}
+function fitView(){
+  cam.yawT=DEF_YAW; cam.pitchT=DEF_PITCH;
+  focusOnChapter(false);
+  cam.distT=distForSpan(chapterSpan(),DEF_PITCH);
+}
+function showPlace(id){
+  var l=locById(id); if(!l) return;
+  flash(l.historical_name+(l.modern_name?" · "+l.modern_name:""));
+}
+
+/* ---------------- 交互（旋转 / 缩放 / 点选） ---------------- */
+var ptrs={}, dragMoved=false, downT=0, pinchLast=0;
+function ptrList(){ var a=[]; for(var k in ptrs) a.push(ptrs[k]); return a; }
+function ptrDist(a){ return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); }
+glc.addEventListener("pointerdown",function(e){
+  ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+  try{ glc.setPointerCapture(e.pointerId); }catch(_){}
+  dragMoved=false; downT=Date.now();
+  if(ptrList().length===2) pinchLast=ptrDist(ptrList());
+});
+glc.addEventListener("pointermove",function(e){
+  var p=ptrs[e.pointerId]; if(!p) return;
+  var dx=e.clientX-p.x, dy=e.clientY-p.y;
+  p.x=e.clientX; p.y=e.clientY;
+  var arr=ptrList();
+  if(arr.length>=2){
+    var d=ptrDist(arr);
+    if(pinchLast>0&&d>0){
+      cam.distT=clamp(cam.distT*pinchLast/d,28,900);
+    }
+    pinchLast=d;
+  }else{
+    if(Math.abs(dx)+Math.abs(dy)>3) dragMoved=true;
+    cam.yawT-=dx*0.006;
+    cam.pitchT=clamp(cam.pitchT+dy*0.005,0.30,1.40);
+  }
+});
+function ptrEnd(e){
+  delete ptrs[e.pointerId]; pinchLast=0;
+  if(e.type==="pointerup"&&!dragMoved&&Date.now()-downT<450){
+    var r=glc.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+    var best=null, bd=28;
+    for(var i=0;i<labels.length;i++){
+      var d2=Math.hypot(labels[i].x-x,labels[i].y-y);
+      if(d2<bd){ bd=d2; best=labels[i]; }
+    }
+    if(best) showPlace(best.id);
+  }
+}
+glc.addEventListener("pointerup",ptrEnd);
+glc.addEventListener("pointercancel",ptrEnd);
+glc.addEventListener("wheel",function(e){
+  e.preventDefault();
+  cam.distT=clamp(cam.distT*Math.exp(e.deltaY*0.0012),28,900);
+},{passive:false});
+$("foldBtn").onclick=toggleFold;
+$("fitBtn").onclick=fitView;
+window.addEventListener("resize",function(){ resize(); });
+
+/* ---------------- 主循环 ---------------- */
+function loop(tms){
+  resize();
+  stepView();
+  stepFold();
+  computeMatrices();
+  if(WEBGL_OK) renderGL();
+  drawOverlay(tms||0);
+  requestAnimationFrame(loop);
+}
+/* 自检钩子（不影响界面；供无头浏览器/排障读取） */
+window.__SHANHE_DEBUG=function(){
+  return {
+    webgl:WEBGL_OK, flat:FLAT, terrain:!!TERRAIN, hasH:!!H,
+    grid:[GRID_W,GRID_H], sizeKm:[W_KM,D_KM],
+    chapter:CH?CH.id:null, fold:Math.round(fold*1000)/1000, foldTarget:foldTarget,
+    cam:{yaw:Math.round(cam.yaw*1000)/1000,pitch:Math.round(cam.pitch*1000)/1000,dist:Math.round(cam.dist),tx:Math.round(cam.tx),ty:Math.round(cam.ty),tz:Math.round(cam.tz)},
+    labels:labels.length, routes:(D&&D.routes||[]).length, rivers:(D&&D.rivers||[]).length,
+    lpos:labels.slice(0,20).map(function(l){return [l.name,Math.round(l.x),Math.round(l.y)];}),
+    canvas:[glc.width,glc.height], view:[VW,VH]
+  };
+};
+
+/* ---------------- 启动 ---------------- */
+resize();
+GLX=initGL();
+WEBGL_OK=!!GLX;
+if(!WEBGL_OK){
+  FLAT=true;
+  reliefImg=new Image(); reliefImg.src="/assets/global_relief.jpg";
+  var tip0=$("tip"); if(tip0) tip0.textContent="此浏览器不支持 WebGL，已切换为平面地形";
+}
+if(new URLSearchParams(location.search).get("fold")==="1"){ fold=0.86; foldTarget=0.86; }
+loadTerrain().catch(function(err){
+  WEBGL_OK=false; FLAT=true;
+  reliefImg=new Image(); reliefImg.src="/assets/global_relief.jpg";
+  var tip1=$("tip"); if(tip1) tip1.textContent="三维模型载入失败，已用平面地形（"+err.message+"）";
+});
+fetchData().then(function(p){
+  applyPayload(p,true); setConn(true,"已接入课堂"); connect();
+  setTimeout(function(){ var t=$("tip"); if(t) t.classList.add("hide"); },6000);
+}).catch(function(){
+  setConn(false,"连不上服务");
+  $("body").innerHTML='<h2 class="serif">连不上课堂</h2><p class="lead">请确认和老师电脑在同一个 WiFi，并且老师已经启动课堂服务（Start-Classroom）。</p>';
+});
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

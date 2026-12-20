@@ -219,6 +219,24 @@
       <select id="focus"></select>
       <div class="state" id="focusMeta" style="margin-top:6px"></div>
     </div>
+    <div class="card pub">
+      <h2>课堂入口 · 学生浏览器</h2>
+      <div class="state" id="entryUrls">正在读取本机地址…</div>
+      <img id="entryQr" alt="学生端二维码" style="width:100%;margin-top:8px;border:1px solid #3a2f20;display:none">
+      <div class="btnrow" style="margin-top:8px">
+        <button class="btn" id="copyEntry">复制网址</button>
+        <button class="btn" id="openEntry">本机试看</button>
+      </div>
+      <div class="state" id="entryStats" style="margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <h2>学生主机 · Godot 桌面版</h2>
+      <div class="state" id="hostList">尚无主机连接</div>
+      <div class="state" id="hostCmd" style="margin-top:6px;user-select:all;word-break:break-all;color:#8f836e"></div>
+      <div class="btnrow" style="margin-top:8px">
+        <button class="btn" id="copyHostCmd">复制主机启动命令</button>
+      </div>
+    </div>
     <div class="card">
       <h2>学生状态</h2>
       <div class="state" id="studentState">尚未收到学生端回传</div>
@@ -291,10 +309,37 @@ function nodeEndTime(id) {
   if (m[id] != null) return Number(m[id]);
   return nodeTime(id) + 2.0;
 }
+/* 门禁汇总（server.js 下发）：全体 Godot 主机 + 浏览器学生的揭示情况。
+   多主机课堂里主机回传不进单个 student，只看 student 会一直判成“未揭示”，发布第 5—7 段被 409。 */
+var gate = null;
 function studentRevealed(chapter) {
+  var meeting = data && data.map_view ? data.map_view.meeting_chapter : "N4_gouba";
+  if (gate && ((gate.revealed_stages || []).indexOf(chapter) >= 0 ||
+      (chapter === meeting && gate.gouba_revealed === true))) return true;
   return !!student && ((Array.isArray(student.revealed_stages) && student.revealed_stages.indexOf(chapter) >= 0) ||
     (student.course_stage === chapter && student.stage_revealed === true) ||
     (chapter === data.map_view.meeting_chapter && student.gouba_revealed === true));
+}
+/* 教师接口受配对保护：本机回环免配对；从局域网打开控制台时带上地址栏里的配对码 */
+function api(u) { return u + (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(TOKEN || ""); }
+function pairingText() { return "配对码缺失或已更新：请用服务窗口里打印的完整地址（带 ?token=…）重新打开教师控制台。"; }
+/* 复制到剪贴板：局域网 http 下 navigator.clipboard 不存在，退到 execCommand；成功失败都如实提示 */
+function copyText(text, btn, label) {
+  function done(okFlag) {
+    btn.textContent = okFlag ? "已复制" : "复制失败，请手动选中复制";
+    setTimeout(function () { btn.textContent = label; }, 1600);
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    return;
+  }
+  var ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  var okFlag = false;
+  try { okFlag = document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  done(okFlag);
 }
 function mapAccess(s) {
   var out = clone(s), cfg = data.map_view;
@@ -1295,7 +1340,16 @@ function updateUI() {
 }
 function updateStudent() {
   var el = $("studentState"), chip = $("studentChip");
-  if (!student) { el.textContent = "尚未收到学生端回传"; chip.textContent = "学生端：等待连接"; return; }
+  if (!student) {
+    if (hosts.length) {
+      chip.textContent = "主机：" + hosts.length + " 台在线";
+      el.textContent = "Godot 主机 " + hosts.length + " 台在线（见「学生主机 · Godot 桌面版」）";
+    } else {
+      chip.textContent = "学生端：等待连接";
+      el.textContent = "尚未收到学生端回传";
+    }
+    return;
+  }
   var places = { meeting_visit: "苟坝堂屋参观", atlas: "四渡全图", entrance: "作品入口" };
   if (student.learning_mode === "free_browse") {
     var place = places[student.scene] || "作品入口";
@@ -1305,17 +1359,113 @@ function updateStudent() {
   }
   var scene = student.scene === "meeting" ? "苟坝会议" : "研究室";
   var tasks = student.tasks || {};
+  var snd = node(student.chapter_id);
   el.textContent = "场景：" + scene + " ｜ " + (student.map_mode === "terrain_3d" ? "桌 B 三维" : "桌 A 二维") +
-    "\n章节：" + (student.chapter_id || "—") + "\n历史时点：" + (student.historical_cutoff || student.teaching_date || student.time_key || "—") +
+    "\n章节：" + (snd ? snd.title + "（" + student.chapter_id + "）" : (student.chapter_id || "—")) + "\n历史时点：" + (student.historical_cutoff || student.teaching_date || student.time_key || "—") +
     "\n课程：" + (student.course_done || 0) + "/" + (student.course_total || 7) +
-    "\n苟坝已揭示：" + (studentRevealed(data.map_view.meeting_chapter) ? "是" : "否") +
+    "\n苟坝已揭示：" + (studentRevealed(data.map_view.meeting_chapter) ? "是" : "否") + (gate ? "（主机 " + (gate.hosts_revealed || 0) + "/" + (gate.hosts || 0) + " 台，浏览器学生 " + (gate.students_gouba || 0) + "/" + (gate.students || 0) + " 人）" : "") +
     "\n判断：" + (student.judgement_done ? "已完成" : "未完成") +
     " ｜ 结果：" + (student.exported ? "已导出" : "未导出");
   chip.textContent = "学生端：" + scene;
 }
+
+/* ---------------- 学生主机（Godot 桌面版本体，多台共用同一教师控制） ---------------- */
+var hosts = [];
+var pairInfo = null;
+var entryUrls = [];
+function urlHost(u) { try { return new URL(u).hostname; } catch (e) { return ""; } }
+function hostStatusText(st) {
+  if (!st) return "在线 · 未回传状态";
+  if (st.scene_mode === "anniversary") return "纪念切片 · 第 " + (st.chapter_index || "?") + " 章";
+  if (st.learning_mode === "free_browse") {
+    var pm = { atlas: "自由查阅四渡全图", meeting_visit: "苟坝堂屋参观", entrance: "作品入口" };
+    return pm[st.scene] || "自由探索";
+  }
+  var scene = st.scene === "meeting" ? "苟坝会议" : "研究室";
+  var nd = node(st.chapter_id);
+  return scene + " · " + (nd ? nd.title + "（" + st.chapter_id + "）" : (st.chapter_id || "—")) +
+    (st.map_mode === "terrain_3d" ? " · 桌 B 三维" : " · 桌 A 二维") +
+    (st.gouba_revealed ? " · 苟坝已揭示" : "") +
+    (st.course_done != null ? " · 阶段 " + st.course_done + "/" + (st.course_total || 7) : "");
+}
+function hostPair() {
+  var ip = (pairInfo && pairInfo.ips && pairInfo.ips[0]) || (entryUrls.length ? urlHost(entryUrls[0]) : location.hostname);
+  var tk = (pairInfo && pairInfo.token) || TOKEN || "";
+  return { ip: ip || "教师机IP", token: tk || "见服务窗口配对码" };
+}
+function renderHosts() {
+  var el = $("hostList");
+  if (!hosts.length) {
+    el.textContent = "尚无主机连接（主机运行 Start-Host.cmd，填本机 IP 和配对码）";
+  } else {
+    var lines = ["在线 " + hosts.length + " 台："];
+    hosts.forEach(function (h) {
+      lines.push("● " + (h.name || "主机") + "  " + (h.ip || "") + "  ｜ " + hostStatusText(h.status));
+    });
+    el.textContent = lines.join("\n");
+  }
+  var cmd = $("hostCmd");
+  if (cmd) {
+    var p = hostPair();
+    cmd.textContent = "主机：Start-Host.cmd 填 " + p.ip + " / " + p.token + "\n或直接运行：ShanheUnified.exe -- --teacher-host=" + p.ip + " --teacher-token=" + p.token;
+  }
+  updateStudent();
+}
+function refreshPairing() {
+  fetch(api("/api/pairing"), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (j) { pairInfo = j; renderHosts(); }
+  }).catch(function () {});
+}
+refreshPairing();
+$("copyHostCmd").onclick = function () {
+  var p = hostPair();
+  copyText("ShanheUnified.exe -- --teacher-host=" + p.ip + " --teacher-token=" + p.token, this, "复制主机启动命令");
+};
 function updateDebug() {
   $("debugText").textContent = JSON.stringify({ preview: preview, server: serverState, bbox: preview ? bboxFor(preview) : null }, null, 1);
 }
+
+/* ---------------- 课堂入口（学生浏览器） ---------------- */
+var qrShown = false;
+function refreshEntry() {
+  fetch(api("/api/student"), { cache: "no-store" }).then(function (r) {
+    if (r.status === 403) throw new Error("pairing");
+    return r.json();
+  }).then(function (j) {
+    var o = j.overview || {};
+    if (j.gate) gate = j.gate;
+    entryUrls = o.urls || [];
+    hosts = Array.isArray(o.hostList) ? o.hostList : (Array.isArray(o.hosts) ? o.hosts : []);
+    renderHosts();
+    $("entryUrls").textContent = entryUrls.length
+      ? "同一 WiFi，学生浏览器打开：\n" + entryUrls.join("\n")
+      : "未开启局域网。请用 Start-Classroom.cmd 启动。";
+    $("entryStats").textContent = "在线 " + (o.online || 0) + " ｜ 进过页面 " + (o.joined || 0) +
+      " ｜ 已提交判断 " + (o.answered || 0) + " ｜ 苟坝已提交 " + (o.gouba || 0) +
+      " ｜ Godot 主机 " + hosts.length + " 台（苟坝已揭示 " + (o.hosts_revealed || 0) + " 台）";
+    var qr = $("entryQr");
+    /* 二维码只在服务端本次启动重画成功后才提供；只在第一次出现时取图，不每 6 秒重载 */
+    if (o.qr) {
+      if (!qrShown) { qr.src = "/student-qr.png?t=" + Date.now(); qrShown = true; }
+      qr.style.display = "block";
+    } else {
+      qr.style.display = "none"; qrShown = false;
+    }
+  }).catch(function (e) {
+    $("entryUrls").textContent = e && e.message === "pairing" ? pairingText() : "读取失败：服务未启动。";
+  });
+}
+$("copyEntry").onclick = function () {
+  var text = entryUrls.join("\n");
+  if (!text) { this.textContent = "没有可复制的网址"; var self0 = this; setTimeout(function () { self0.textContent = "复制网址"; }, 1600); return; }
+  copyText(text, this, "复制网址");
+};
+$("openEntry").onclick = function () {
+  var u = entryUrls[0] || (location.origin + "/s");
+  window.open(u, "_blank");
+};
+refreshEntry();
+setInterval(refreshEntry, 6000);
 
 /* ---------------- 发布（字段与 V18.1 完全一致） ---------------- */
 function publish() {
@@ -1338,9 +1488,13 @@ function publish() {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(patch)
-  }).then(function (r) { return r.json(); }).then(function (j) {
+  }).then(function (r) {
+    if (r.status === 403) throw new Error("pairing");
+    return r.json();
+  }).then(function (j) {
     if (j.ok) {
       serverState = j.state;
+      if (j.gate) gate = j.gate;
       if (!localReview) preview = mapAccess(serverState);
       else teachingDraft = clone(serverState);
       ps.textContent = "已发布（revision " + j.state.revision + "）";
@@ -1351,8 +1505,8 @@ function publish() {
       ps.textContent = "发布失败：" + (j.error || "未知");
       ps.className = "dirty";
     }
-  }).catch(function () {
-    ps.textContent = "发布失败：服务未启动";
+  }).catch(function (e) {
+    ps.textContent = e && e.message === "pairing" ? "发布失败：" + pairingText() : "发布失败：服务未启动";
     ps.className = "dirty";
   });
 }
@@ -1370,7 +1524,7 @@ function connectWS() {
   ws.onclose = function () {
     $("conn").textContent = "断开（重试中）";
     $("dot").classList.remove("on");
-    setTimeout(connectWS, 1500);
+    setTimeout(reconnect, 1500);
   };
   ws.onmessage = function (ev) {
     var m = JSON.parse(ev.data);
@@ -1384,8 +1538,36 @@ function connectWS() {
       student = m.status;
       if (!localReview) preview = mapAccess(preview);
       updateUI(); render();
+    } else if (m.type === "hosts") {
+      hosts = m.hosts || [];
+      renderHosts();
+    } else if (m.type === "gate") {
+      /* 门禁汇总变化（某台主机揭示、某个学生提交）：按新的揭示情况刷新预览与时间上限 */
+      gate = m.gate || null;
+      if (!localReview) preview = mapAccess(preview);
+      updateUI(); render();
     }
   };
+}
+/* 重连前先探一次：配对码已更新（403，服务重启过）时不再无限重试，直接提示用新地址打开 */
+var reconnecting = false;
+function reconnect() {
+  if (reconnecting) return;
+  reconnecting = true;
+  fetch(api("/api/state"), { cache: "no-store" }).then(function (r) {
+    reconnecting = false;
+    if (r.status === 403) {
+      $("conn").textContent = "配对码已更新，请用服务窗口里的新地址重新打开本页";
+      $("dot").classList.remove("on");
+      console.error(pairingText());
+      return;
+    }
+    connectWS();
+  }).catch(function () {
+    reconnecting = false;
+    $("conn").textContent = "断开（服务未启动，重试中）";
+    setTimeout(reconnect, 1500);
+  });
 }
 
 /* ---------------- 动画循环（教学焦点呼吸环） ---------------- */
@@ -1395,11 +1577,17 @@ function tick() {
 }
 
 /* ---------------- 启动 ---------------- */
-fetch("/api/data").then(function (r) { return r.json(); }).then(function (d) {
+fetch(api("/api/data")).then(function (r) {
+  if (r.status === 403) throw new Error("pairing");
+  return r.json();
+}).then(function (d) {
   data = d;
   if (!data.map_view.global_bbox) data.map_view.global_bbox = [104.6, 26.8, 107.3, 29.0];
   serverState = d.state;
   student = d.student || null;
+  gate = d.gate || null;
+  hosts = d.hosts || [];
+  renderHosts();
   preview = mapAccess(d.state);
   var layers = (data.relief && data.relief.layers) || [];
   layers.forEach(function (l) {
@@ -1419,7 +1607,7 @@ fetch("/api/data").then(function (r) { return r.json(); }).then(function (d) {
   connectWS();
   requestAnimationFrame(tick);
 }).catch(function (e) {
-  $("conn").textContent = "数据加载失败";
+  $("conn").textContent = e && e.message === "pairing" ? "配对码缺失或已更新，请用服务窗口里的完整地址重新打开" : "数据加载失败";
   console.error(e);
 });
 </script>

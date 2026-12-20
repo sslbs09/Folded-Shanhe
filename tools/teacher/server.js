@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /*
- * 《折叠的山河》教师教学会话服务（V16/V17）
+ * 《折叠的山河》教师教学会话服务（V16/V17 + 多主机 + 学生浏览器端）
  *
  * 职责：
  *   - 教师 2D/2.5D 战役地图页面（/）
- *   - 历史/地理数据（/api/data，读取仓库内 V09 JSON 与 hillshade manifest）
+ *   - 历史/地理数据（/api/data，读取包内 V09 JSON 与 hillshade manifest）
  *   - 教学语义状态（/api/state）+ WebSocket 广播给 Godot 学生端
  *   - 学生状态回传（/api/student）与教师页面展示
+ *   - 多主机：Godot 本体用 hello{app,host,version} 登记，状态各记各的
+ *   - 学生浏览器端（/s）：只读课堂内容 + 提交苟坝判断
  *
  * 用法：
  *   node tools/teacher/server.js [--port 8765] [--lan]
@@ -16,6 +18,16 @@
  *   - 本机回环请求免配对；非回环请求必须携带本次启动生成的随机 token。
  *   - 不写死默认 token；token 只存在于进程内存与本机启动输出中。
  *   - 服务关闭不影响学生端（Godot 本地继续可用）。
+ *
+ * 2026-12-20 修复：
+ *   - 苟坝门禁改为汇总全体学生端（Godot 主机 + 浏览器学生），不再只看“最后一个回传的学生”；
+ *     纯 Godot 多主机课堂发布第 5—7 段不再固定 409。
+ *   - 畸形请求行 / JSON null 请求体不再让服务进程退出（统一回 400）。
+ *   - 端口被占用时给出明确提示，不再一闪而过。
+ *   - 非回环访问教师控制台需带配对码，否则转到学生页；/api/data 同样受配对保护。
+ *   - 二维码只在本次启动重画成功后才提供，避免投出过期二维码。
+ *   - WebSocket 心跳与空闲超时，掉线主机不再长期显示“在线”。
+ *   - 浏览器学生的苟坝判断与 Godot 主机任务 04 用同一提交门槛。
  */
 const http = require("http");
 const fs = require("fs");
@@ -46,7 +58,10 @@ const P_RELIEF = path.join(ROOT, "data", "terrain_real", "hillshade", "manifest.
 const P_GLOBAL_IMG = path.join(ROOT, "data", "terrain_real", "hillshade", "global_relief.jpg");
 const P_ZG_IMG = path.join(ROOT, "data", "terrain_real", "hillshade", "zg_relief.jpg");
 const P_INDEX = path.join(__dirname, "index.html");
-const P_ANNIV = path.join(__dirname, "anniversary.html");
+const P_STUDENT = path.join(__dirname, "student.html");
+const P_QR = path.join(__dirname, "student-qr.png");
+const P_QR_PY = path.join(__dirname, "make_qr.py");
+const P_TERRAIN_GLB = path.join(ROOT, "assets", "terrain", "shanhe_terrain.glb");
 
 // 数据文件路径全部是编译期常量；不接受请求参数拼路径。
 const locRoot = JSON.parse(fs.readFileSync(P_LOC, "utf8"));
@@ -84,7 +99,15 @@ let state = {
 };
 
 const clients = new Set();
+const studentClients = new Set();
+/* 多主机：/ws 上带 hello{app:"shanhe",host} 的 Godot 本体 → {name,ip,since,version,status} */
+const hostClients = new Map();
 let studentStatus = null;
+/* 学生名册：sid -> {sid,name,focus_id,answered:{chapter:true},choice,reason,last} */
+const roster = new Map();
+/* 二维码：只有本次启动重画成功才提供（包里不留旧码） */
+let qrReady = false;
+let lastDenyLog = 0;
 
 function frame(text) {
   const payload = Buffer.from(text, "utf8");
@@ -101,12 +124,46 @@ function frame(text) {
   }
   return Buffer.concat([head, payload]);
 }
+/* WebSocket 控制帧：ping(0x9) / pong(0xA)，空载荷 */
+function controlFrame(op) { return Buffer.from([0x80 | op, 0x00]); }
+function safeWrite(sock, buf) {
+  try { if (sock.writable) sock.write(buf); return true; } catch (e) { return false; }
+}
 function broadcast(obj) {
   const buf = frame(JSON.stringify(obj));
-  for (const s of clients) { try { s.write(buf); } catch (e) {} }
+  const onlyForConsoles = obj && obj.type !== "state"; // Godot 主机只关心 state，其余消息只发给教师控制台
+  for (const s of clients) {
+    if (onlyForConsoles && hostClients.has(s)) continue;
+    safeWrite(s, buf);
+  }
+  if (obj && obj.type === "state") {
+    for (const s of studentClients) safeWrite(s, buf);
+  }
 }
 function sendState(ws) {
-  try { ws.write(frame(JSON.stringify({ type: "state", state }))); } catch (e) {}
+  safeWrite(ws, frame(JSON.stringify({ type: "state", state })));
+}
+/* 在线 Godot 主机（只算还挂在 clients 里的 /ws 连接）；状态各自独立，不互相覆盖 */
+function hostList() {
+  const out = [];
+  for (const [sock, h] of hostClients) {
+    if (!clients.has(sock)) continue;
+    out.push({ name: h.name, ip: h.ip, since: h.since, version: h.version, status: h.status });
+  }
+  out.sort((a, b) => a.since - b.since);
+  return out;
+}
+function broadcastHosts() {
+  const buf = frame(JSON.stringify({ type: "hosts", hosts: hostList() }));
+  for (const s of clients) {
+    if (hostClients.has(s)) continue; // 主机不需要主机表
+    safeWrite(s, buf);
+  }
+}
+function dropClient(sock) {
+  const wasHost = hostClients.delete(sock);
+  clients.delete(sock);
+  if (wasHost) { broadcastHosts(); broadcastGate(); }
 }
 
 function isLoopback(req) {
@@ -116,6 +173,13 @@ function isLoopback(req) {
 function authorized(req, url) {
   if (isLoopback(req)) return true;
   return url.searchParams.get("token") === TOKEN;
+}
+/* 被拒绝的连接只做限速日志：让教师分得清“主机没开”和“配对码不对” */
+function logDenied(what) {
+  const now = Date.now();
+  if (now - lastDenyLog < 5000) return;
+  lastDenyLog = now;
+  console.log("[teacher] 拒绝了一次未配对的" + what + "（配对码缺失或已更新；服务每次重启配对码都会变）");
 }
 
 function parseFrames(sock, chunk) {
@@ -136,14 +200,41 @@ function parseFrames(sock, chunk) {
     }
     buf = buf.slice(off + maskLen + len);
     if (op === 8) { try { sock.end(); } catch (e) {} }
-    else if (op === 9) { /* ping */ }
+    else if (op === 9) { safeWrite(sock, controlFrame(0xA)); } // ping → pong
     else if (op === 1) {
       try {
         const msg = JSON.parse(data.toString("utf8"));
-        if (msg && msg.type === "hello") sendState(sock);
-        if (msg && msg.type === "student" && msg.status) {
-          studentStatus = msg.status;
-          broadcast({ type: "student", status: studentStatus });
+        if (msg && msg.type === "hello") {
+          if (!studentClients.has(sock) && (msg.app === "shanhe" || msg.host) && !hostClients.has(sock)) {
+            const name = String(msg.host || "").trim().slice(0, 40) || "godot-host";
+            const ip = sock._ip || "";
+            // 同名同 IP 的旧连接已经不可写（休眠/断电后没来得及 close）：先摘掉，避免主机表出现重复条目
+            for (const [oldSock, old] of hostClients) {
+              if (oldSock !== sock && old.name === name && old.ip === ip && !oldSock.writable) {
+                hostClients.delete(oldSock);
+                clients.delete(oldSock);
+              }
+            }
+            hostClients.set(sock, {
+              name, ip, since: Date.now(),
+              version: String(msg.version || "").slice(0, 20), status: null,
+            });
+            console.log("[teacher] godot host connected:", name, ip, "(online=" + hostList().length + ")");
+            broadcastHosts();
+          }
+          sendState(sock);
+        }
+        if (msg && msg.type === "student" && msg.status && !studentClients.has(sock)) {
+          if (hostClients.has(sock)) {
+            /* 多主机：各自记状态，教师端主机表分别显示 */
+            hostClients.get(sock).status = msg.status;
+            broadcastHosts();
+            broadcastGate();
+          } else {
+            studentStatus = msg.status;
+            broadcast({ type: "student", status: studentStatus });
+            broadcastGate();
+          }
         }
       } catch (e) {}
     }
@@ -180,23 +271,79 @@ function bboxForState(s) {
   };
 }
 
-// Teacher review is local UI state. This endpoint only accepts course states.
+/* ============================================================
+ * 苟坝门禁：汇总“全体学生端”的揭示情况
+ *   - Godot 主机：任一主机回传 gouba_revealed / revealed_stages / 当前章已揭示；
+ *   - 浏览器学生：任一学生已提交苟坝判断（沿用“一人作答即解锁”的既有口径）；
+ *   - 教师控制台手动回传（/api/student）仍按原逻辑计入。
+ * 修复前这里只读一个全局 studentStatus：多主机的主机回传不进这个变量，
+ * 纯 Godot 课堂发布第 5—7 段会一直 409；浏览器学生则是“最后一个拉数据的人”说了算。
+ * ============================================================ */
+function gateInfo() {
+  const meeting = mapView.meeting_chapter;
+  const revealed = new Set();
+  const hosts = hostList();
+  let hostsReported = 0;
+  let hostsRevealed = 0;
+  for (const h of hosts) {
+    const s = h.status;
+    if (!s) continue;
+    hostsReported++;
+    let hit = false;
+    if (Array.isArray(s.revealed_stages)) {
+      for (const c of s.revealed_stages) revealed.add(String(c));
+      if (s.revealed_stages.includes(meeting)) hit = true;
+    }
+    if (s.course_stage && s.stage_revealed === true) revealed.add(String(s.course_stage));
+    if (s.gouba_revealed === true) { revealed.add(meeting); hit = true; }
+    if (hit) hostsRevealed++;
+  }
+  let studentsAnswered = 0;
+  let studentsGouba = 0;
+  for (const rec of roster.values()) {
+    const ans = Object.keys(rec.answered || {});
+    if (ans.length) studentsAnswered++;
+    if (rec.answered[meeting]) { studentsGouba++; revealed.add(meeting); }
+    for (const c of ans) revealed.add(c);
+  }
+  // 教师控制台手动回传 / 单台回环学生端（/api/student）
+  const single = studentStatus;
+  if (single) {
+    if (Array.isArray(single.revealed_stages)) for (const c of single.revealed_stages) revealed.add(String(c));
+    if (single.course_stage && single.stage_revealed === true) revealed.add(String(single.course_stage));
+    if (single.gouba_revealed === true) revealed.add(meeting);
+  }
+  return {
+    meeting,
+    revealed_stages: Array.from(revealed),
+    gouba_revealed: revealed.has(meeting),
+    hosts: hosts.length,
+    hosts_reported: hostsReported,
+    hosts_revealed: hostsRevealed,
+    students: roster.size,
+    students_answered: studentsAnswered,
+    students_gouba: studentsGouba,
+  };
+}
+let _lastGateSig = "";
+function broadcastGate() {
+  const gate = gateInfo();
+  const sig = JSON.stringify([gate.revealed_stages, gate.hosts, gate.hosts_revealed, gate.students, gate.students_gouba]);
+  if (sig === _lastGateSig) return;
+  _lastGateSig = sig;
+  broadcast({ type: "gate", gate });
+}
+function gateSummary(gate) {
+  const parts = [];
+  if (gate.hosts) parts.push("Godot 主机已揭示 " + gate.hosts_revealed + "/" + gate.hosts + " 台");
+  if (gate.students) parts.push("浏览器学生已提交 " + gate.students_gouba + "/" + gate.students + " 人");
+  return parts.length ? "（" + parts.join("，") + "）" : "（还没有学生端回传）";
+}
 function studentRevealed(chapter) {
-  return !!studentStatus && ((Array.isArray(studentStatus.revealed_stages) && studentStatus.revealed_stages.includes(chapter)) ||
-    (studentStatus.course_stage === chapter && studentStatus.stage_revealed === true) ||
-    (chapter === mapView.meeting_chapter && studentStatus.gouba_revealed === true));
+  return gateInfo().revealed_stages.includes(chapter);
 }
 function teachingState(patch) {
   const next = { ...state, ...patch };
-  // 90 周年切片是独立 8 章线，不复用 N1–N7 的章节/地点/图层门禁。
-  if (next.scene_mode === "anniversary") {
-    if (!/^A0[1-8]$/.test(String(next.chapter_id || ""))) throw new Error("unknown anniversary chapter");
-    return { ...next,
-      learning_mode: "course", campaign_review: false, course_completed: false,
-      stage_revealed: false, historical_cutoff: "", time_key: "", time_sort: 0,
-      map_scope: "global", map_mode: "paper_2d", layers: ["terrain"],
-      focus_location: next.focus_location || "gouba" };
-  }
   const chapter = nodes.find(n => n.id === next.chapter_id);
   if (!chapter) throw new Error("unknown chapter");
   if (!locations.some(l => l.location_id === next.focus_location)) throw new Error("unknown location");
@@ -206,7 +353,8 @@ function teachingState(patch) {
   if (!Array.isArray(next.layers) || next.layers.some(x => !mapView.default_layers.includes(x))) throw new Error("invalid layers");
   if (typeof next.time_sort !== "number" || !Number.isFinite(next.time_sort)) throw new Error("invalid time");
   if (chapter.order > 4 && !studentRevealed(mapView.meeting_chapter)) {
-    const error = new Error("请先在学生端完成苟坝判断并揭示，再发布后续阶段。"); error.status = 409; throw error;
+    const error = new Error("请先在学生端完成苟坝判断并揭示，再发布后续阶段。" + gateSummary(gateInfo()));
+    error.status = 409; throw error;
   }
   const revealed = studentRevealed(chapter.id);
   const ceiling = revealed ? mapView.node_end_time[chapter.id] : nodeTimes[chapter.id];
@@ -219,11 +367,287 @@ function teachingState(patch) {
   };
 }
 
+/* ============================================================
+ * 学生浏览器端（/s）
+ * 只下发“此刻可看”的内容：未解锁的章节没有正文，未揭示的“后来”不下发。
+ * 学生端可读 /api/st/data，可提交判断 /api/st/status；教师端接口仍受配对码保护。
+ * ============================================================ */
+const ASK_MEETING = {
+  q: "打鼓新场，打不打？",
+  options: ["打", "不打", "说不准"],
+  placeholder: "写法提示：理由至少写两点，要提到时间和援军（红军什么时候能到、增援什么时候能到）；可引用 GX 编号。至少 8 个字。",
+};
+/* 判断提交门槛（与 Godot 主机任务 04 相同）：只写“我觉得能打／不能打”不算完成；
+ * 理由至少两条；要提到时间和援军。只看理由文本是否齐备，不判定立场对错。返回空串表示可提交。 */
+function judgmentProblem(text) {
+  const t = String(text || "").trim();
+  if (/^(我)?(觉得|认为|主张|判断)?(能打|不能打|可以打|不可以打|应该打|不应该打|要打|不打|赞成|反对|支持)?(进攻)?(打鼓新场|新场)?[。！!，,、\s]*$/.test(t)) {
+    return "只写“我觉得能打”或“我觉得不能打”不算完成：请写出理由。";
+  }
+  let body = t;
+  const stanceWords = ["我觉得", "我认为", "我主张", "我判断", "赞成进攻", "反对进攻", "支持进攻",
+    "能打", "不能打", "可以打", "应该打", "要打", "不打", "打鼓新场", "新场"];
+  for (const w of stanceWords) body = body.split(w).join("");
+  const points = body.split(/[，,。；;！!？?\n①②③④]/).filter((s) => s.trim().length >= 4).length;
+  if (points < 2) return "理由只有一条：至少写两条，用“；”或换行分开。";
+  if (!/十二|12\s*[日号]|\d{1,2}\s*[日号]|凌晨|深夜|当夜|当晚|次日|第二天|一早|天亮|白天|时间|赶到|先到|才到|来不及|路程|行程|集中/.test(t)) {
+    return "还没写到时间：红军主力什么时候能到？滇军鲁旅什么时候能到新场？";
+  }
+  if (!/援军|增援|支援|跟进|鲁旅|安龚|两旅|孙渡|吴奇伟|周浑元|川军|滇军|中央军|合围|侧击|会合|各路|周围/.test(t)) {
+    return "还没写到援军：如滇军鲁旅、安龚两旅，或周围还有哪些敌军。";
+  }
+  return "";
+}
+
+function chapterById(id) { return nodes.find((n) => n.id === id) || null; }
+function classNode() { return chapterById(state.chapter_id) || nodes[0]; }
+function focusSafe(id, fallback) {
+  const n = chapterById(String(id || ""));
+  const cur = classNode();
+  if (!n) {
+    const f = chapterById(String(fallback || ""));
+    return f ? f.id : cur.id;
+  }
+  return n.order <= cur.order ? n.id : cur.id;
+}
+function recOf(sid) { return roster.get(sid) || null; }
+
+function chapterDoneFor(rec, n) {
+  if (!rec) return false;
+  if (rec.answered && rec.answered[n.id]) return true;
+  if (n.order < classNode().order) return true;
+  return n.id === state.chapter_id && studentRevealed(n.id);
+}
+
+function studentChapter(n, rec, focusId) {
+  const cur = classNode();
+  const locked = n.order > cur.order;
+  const done = chapterDoneFor(rec, n);
+  // 未解锁章节只回序号与“已解锁/已完成”，标题、日期、正文都不下发，避免提前看到
+  const base = {
+    id: n.id, order: n.order, locked, done,
+  };
+  if (locked) return base;
+  const out = Object.assign({}, base, {
+    title: n.title, date_label: n.date_label,
+    location_id: n.location_id,
+    mode: n.mode, summary: n.summary, background: n.background || [],
+    question: n.question || "", known: n.known || [], unknown: n.unknown || [],
+    observe: n.observe || [], refs: n.refs || [], next_hint: n.next_hint || "",
+    source_quotes: n.source_quotes || [],
+  });
+  if (done) {
+    out.later = n.later || [];
+    out.later_quotes = n.later_quotes || [];
+  }
+  const answered = !!(rec && rec.answered && rec.answered[n.id]);
+  if (n.id === focusId && n.id === state.chapter_id && n.id === mapView.meeting_chapter && !done && !answered) {
+    out.ask = ASK_MEETING;
+  }
+  return out;
+}
+
+function buildStudentPayload(focusId, sid) {
+  const cur = classNode();
+  let focus = chapterById(focusId) || cur;
+  if (focus.order > cur.order) focus = cur;
+  const rec = recOf(sid);
+  const cutoff = (focus.order < cur.order ? mapView.chapter_cutoffs[focus.id] : state.historical_cutoff);
+  const routes = campaign
+    .filter((r) => String(r.available_from || "") <= String(cutoff))
+    .map((r) => ({ id: r.id, order: r.order, title: r.title, date_label: r.date_label, points: r.points }));
+  const done = chapterDoneFor(rec, focus);
+  return {
+    state: {
+      chapter_id: state.chapter_id, revision: state.revision,
+      historical_cutoff: cutoff, map_scope: state.map_scope,
+      stage_revealed: done, scene_mode: state.scene_mode,
+    },
+    focus_id: focus.id,
+    revealed: done,
+    chapters: nodes.map((n) => studentChapter(n, rec, focus.id)),
+    locations: locations.map((l) => ({
+      location_id: l.location_id, historical_name: l.historical_name,
+      modern_name: l.modern_name, longitude: l.longitude, latitude: l.latitude,
+    })),
+    rivers: riverRoot.segments || [],
+    routes,
+    relief: { layers: (relief.layers || []).map((l) => ({ id: l.id, bbox: l.bbox })) },
+    view: {
+      aspect: mapView.aspect, global_bbox: mapView.global_bbox,
+      node_span_km: mapView.node_span_km, default_span_km: mapView.default_span_km,
+    },
+  };
+}
+
+/* announce=false：只是拉数据/翻看，登记名册但不改写“学生状态”卡，也不触发门禁变化 */
+function upsertStudent(sid, patch, announce) {
+  const rec = roster.get(sid) || { sid, name: "", answered: {}, focus_id: null, last: 0 };
+  if (patch && patch.name && String(patch.name).trim()) rec.name = String(patch.name).trim().slice(0, 24);
+  if (patch && patch.focus_id && chapterById(patch.focus_id)) rec.focus_id = patch.focus_id;
+  if (patch && patch.answer) {
+    rec.answered[patch.answer.chapter] = true;
+    rec.choice = patch.answer.choice;
+    rec.reason = patch.answer.reason;
+  }
+  rec.last = Date.now();
+  roster.set(sid, rec);
+  if (announce === false) return rec;
+  const answeredChapters = Object.keys(rec.answered);
+  studentStatus = {
+    student_id: sid,
+    name: rec.name || "",
+    course_stage: state.chapter_id,
+    stage_revealed: answeredChapters.indexOf(state.chapter_id) >= 0,
+    revealed_stages: answeredChapters,
+    gouba_revealed: !!rec.answered[mapView.meeting_chapter],
+    choice: rec.choice || "",
+    updated_at: new Date().toISOString(),
+  };
+  return rec;
+}
+
+function studentOverview() {
+  const list = [];
+  for (const rec of roster.values()) {
+    list.push({
+      sid: rec.sid, name: rec.name || "", choice: rec.choice || "", reason: rec.reason || "",
+      answered: Object.keys(rec.answered), last: rec.last,
+    });
+  }
+  list.sort((a, b) => b.last - a.last);
+  const gate = gateInfo();
+  return {
+    online: studentClients.size,
+    joined: roster.size,
+    answered: list.filter((s) => s.answered.length > 0).length,
+    gouba: gate.students_gouba,
+    hosts_revealed: gate.hosts_revealed,
+    hosts_total: gate.hosts,
+    gate_revealed: gate.gouba_revealed,
+    students: list.slice(0, 80),
+    hostList: hostList(),
+    urls: lanIps().map((ip) => `http://${ip}:${PORT}/s`),
+    qr: qrReady && fs.existsSync(P_QR),
+  };
+}
+
+function readBody(req, cb) {
+  let body = "";
+  let over = false;
+  req.on("data", (c) => { body += c; if (body.length > 64 * 1024) { over = true; req.destroy(); } });
+  req.on("end", () => { if (over) return; try { cb(body); } catch (e) { json(resOf(req), 400, { ok: false, error: "bad request" }); } });
+}
+/* 请求 → 响应的临时对应：readBody 的兜底 try/catch 用 */
+const resOf = (req) => req._res;
+function json(res, code, obj) {
+  if (!res || res.headersSent) { try { res.end(); } catch (e) {} return; }
+  res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(obj));
+}
+function parseJsonBody(body) {
+  const v = JSON.parse(body || "{}");
+  return (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+}
+
 const server = http.createServer((req, res) => {
-  const u = new URL(req.url, "http://127.0.0.1");
+  req._res = res;
+  let u;
+  try { u = new URL(req.url, "http://127.0.0.1"); } catch (e) { res.writeHead(400); res.end("bad request"); return; }
+  try {
+    handle(req, res, u);
+  } catch (e) {
+    console.log("[teacher] 请求处理异常（已忽略，服务继续）:", req.method, u.pathname, e && e.message);
+    json(res, 400, { ok: false, error: "bad request" });
+  }
+});
+
+function handle(req, res, u) {
+  const studentPage = u.pathname === "/s" || u.pathname === "/s/" || u.pathname === "/student" || u.pathname === "/student/";
+  /* ---------- 学生端（公开只读 + 提交判断） ---------- */
+  if (studentPage) {
+    // student.html 没随包（比如只导出了源码仓库里的旧教师端目录）：给一句明确提示，不回裸 500
+    if (!fs.existsSync(P_STUDENT)) {
+      res.writeHead(503, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end('<!doctype html><meta charset="utf-8"><title>折叠的山河</title><p style="font:18px sans-serif;padding:24px">这个包里没有学生浏览器页（student.html）。请使用带 Start-Classroom.cmd 的完整课堂包，或改用 Godot 主机（Start-Host.cmd）。</p>');
+      return;
+    }
+    try {
+      const html = fs.readFileSync(P_STUDENT);
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(html);
+    } catch (e) { res.writeHead(500); res.end("student.html missing"); }
+    return;
+  }
+  if (u.pathname === "/student-qr.png") {
+    // 只有本次启动重画成功的二维码才发；包里残留的旧码一律不投
+    if (!qrReady) { res.writeHead(404); res.end("no qr"); return; }
+    try {
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+      res.end(fs.readFileSync(P_QR));
+    } catch (e) { res.writeHead(404); res.end("no qr"); }
+    return;
+  }
+  if (u.pathname === "/api/st/data") {
+    const sid = String(u.searchParams.get("sid") || "").slice(0, 40);
+    const focus = String(u.searchParams.get("chapter") || "");
+    if (sid) upsertStudent(sid, { focus_id: focus || null }, false);
+    json(res, 200, buildStudentPayload(focus, sid));
+    return;
+  }
+  if (u.pathname === "/api/st/status" && req.method === "POST") {
+    readBody(req, (body) => {
+      try {
+        const p = parseJsonBody(body);
+        const sid = String(p.sid || "").slice(0, 40);
+        if (!sid) throw new Error("no sid");
+        const chapter = chapterById(String(p.chapter_id || ""));
+        if (!chapter) throw new Error("unknown chapter");
+        if (chapter.id !== mapView.meeting_chapter) throw new Error("this chapter takes no answer");
+        const choice = String(p.choice || "").slice(0, 20);
+        if (ASK_MEETING.options.indexOf(choice) < 0) throw new Error("invalid choice");
+        const reason = String(p.reason || "").trim().slice(0, 500);
+        if (reason.length < 8) throw new Error("理由太短：至少写 8 个字。");
+        const problem = judgmentProblem(reason);
+        if (problem) throw new Error(problem);
+        const rec = upsertStudent(sid, { name: p.name, answer: { chapter: chapter.id, choice, reason } });
+        rec.focus_id = focusSafe(p.focus_id, chapter.id);
+        broadcast({ type: "student", status: studentStatus });
+        broadcastGate();
+        json(res, 200, buildStudentPayload(rec.focus_id || chapter.id, sid));
+      } catch (e) {
+        json(res, 400, { ok: false, error: e.message });
+      }
+    });
+    return;
+  }
+  if (u.pathname === "/api/st/goto" && req.method === "POST") {
+    readBody(req, (body) => {
+      let p = {};
+      try { p = parseJsonBody(body); } catch (e) { /* 空正文按 {} 处理 */ }
+      const sid = String(p.sid || "").slice(0, 40);
+      const id = focusSafe(p.chapter_id, state.chapter_id);
+      if (sid) upsertStudent(sid, { focus_id: id }, false);
+      json(res, 200, buildStudentPayload(id, sid));
+    });
+    return;
+  }
+  if (u.pathname === "/api/st/overview") {
+    if (!authorized(req, u)) { res.writeHead(403); res.end("pairing"); return; }
+    json(res, 200, studentOverview());
+    return;
+  }
+
+  if (u.pathname === "/api/pairing") {
+    /* 教师端（回环或已带 token）读取主机配对所需信息；不带 token 的局域网请求拿不到 */
+    if (!authorized(req, u)) { res.writeHead(403); res.end("pairing"); return; }
+    json(res, 200, { token: TOKEN, port: PORT, ips: lanIps() });
+    return;
+  }
   if (u.pathname === "/api/data") {
-    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-    res.end(JSON.stringify({
+    // 含全部阶段正文与“后来”，和教师控制台一样受配对保护；学生浏览器端走 /api/st/data
+    if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
+    json(res, 200, {
       locations,
       actions: ops.actions || [],
       routes: ops.schematic_routes || [],
@@ -238,35 +662,39 @@ const server = http.createServer((req, res) => {
       bbox: bboxForState(state),
       state,
       student: studentStatus,
-    }));
+      gate: gateInfo(),
+      hosts: hostList(),
+    });
     return;
   }
   if (u.pathname === "/api/state" && req.method === "GET") {
-    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-    res.end(JSON.stringify(state));
+    if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
+    json(res, 200, state);
     return;
   }
   if (u.pathname === "/api/state" && req.method === "POST") {
     if (!authorized(req, u)) {
-      res.writeHead(403, { "content-type": "application/json" });
-      res.end(JSON.stringify({ ok: false, error: "pairing" }));
+      json(res, 403, { ok: false, error: "pairing" });
       return;
     }
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       try {
-        const patch = JSON.parse(body || "{}");
+        const patch = parseJsonBody(body);
         const allowed = ["chapter_id", "time_sort", "focus_location", "map_scope", "map_mode", "scene_mode", "layers"];
         const filtered = {};
         for (const k of allowed) if (k in patch) filtered[k] = patch[k];
         state = teachingState(filtered);
         state.revision++;
+        if (studentStatus) {
+          studentStatus.course_stage = state.chapter_id;
+          studentStatus.stage_revealed = studentRevealed(state.chapter_id);
+        }
         broadcast({ type: "state", state });
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: true, state }));
+        json(res, 200, { ok: true, state, gate: gateInfo() });
       } catch (e) {
-        res.writeHead(e.status || 400, { "content-type": "application/json" }); res.end(JSON.stringify({ok:false,error:e.message}));
+        json(res, e.status || 400, { ok: false, error: e.message });
       }
     });
     return;
@@ -277,17 +705,18 @@ const server = http.createServer((req, res) => {
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       try {
-        studentStatus = JSON.parse(body || "{}");
+        const st = parseJsonBody(body);
+        studentStatus = st;
         broadcast({ type: "student", status: studentStatus });
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: true }));
-      } catch (e) { res.writeHead(400); res.end("bad json"); }
+        broadcastGate();
+        json(res, 200, { ok: true });
+      } catch (e) { json(res, 400, { ok: false, error: "bad json" }); }
     });
     return;
   }
   if (u.pathname === "/api/student" && req.method === "GET") {
-    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-    res.end(JSON.stringify({ status: studentStatus }));
+    if (!authorized(req, u)) { res.writeHead(403); res.end("pairing"); return; }
+    json(res, 200, { status: studentStatus, overview: studentOverview(), gate: gateInfo() });
     return;
   }
   if (u.pathname === "/assets/global_relief.jpg") {
@@ -304,43 +733,88 @@ const server = http.createServer((req, res) => {
     } catch (e) { res.writeHead(404); res.end("missing image"); }
     return;
   }
+  if (u.pathname === "/assets/shanhe_terrain.glb") {
+    try {
+      const gbuf = fs.readFileSync(P_TERRAIN_GLB);
+      res.writeHead(200, { "content-type": "model/gltf-binary", "content-length": gbuf.length, "cache-control": "max-age=3600" });
+      res.end(gbuf);
+    } catch (e) { res.writeHead(404); res.end("missing terrain model"); }
+    return;
+  }
   if (u.pathname === "/" || u.pathname === "/index.html") {
+    // 局域网里没带配对码就打开根地址的（多半是学生手输漏了 /s）：直接转到学生页，不展示教师控制台
+    if (!authorized(req, u)) {
+      res.writeHead(302, { location: "/s" });
+      res.end();
+      return;
+    }
     const html = fs.readFileSync(P_INDEX);
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
     res.end(html);
     return;
   }
-  if (u.pathname === "/anniversary" || u.pathname === "/anniversary.html") {
-    const html = fs.readFileSync(P_ANNIV);
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    res.end(html);
-    return;
-  }
   res.writeHead(404); res.end("not found");
-});
+}
 
 server.on("upgrade", (req, socket) => {
-  const u = new URL(req.url, "http://127.0.0.1");
-  if (u.pathname !== "/ws" || !authorized(req, u)) {
+  let u;
+  try { u = new URL(req.url, "http://127.0.0.1"); } catch (e) { socket.destroy(); return; }
+  const isStudentWs = u.pathname === "/ws/student";
+  if (isStudentWs) {
+    /* 学生端只读：只要在局域网内即可接入，不发送他人提交内容 */
+  } else if (u.pathname !== "/ws" || !authorized(req, u)) {
+    logDenied("主机/控制台连接");
     socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return;
   }
   const key = req.headers["sec-websocket-key"];
   // RFC 6455 规定 Sec-WebSocket-Accept 是固定 GUID 拼接后的 SHA-1 摘要。
   // 这是协议握手校验，不是安全凭据；访问控制由回环判定/随机配对码承担。
-  const accept = rfc6455Accept(key);
+  const accept = rfc6455Accept(String(key || ""));
   socket.write(
     "HTTP/1.1 101 Switching Protocols\r\n" +
     "Upgrade: websocket\r\nConnection: Upgrade\r\n" +
     "Sec-WebSocket-Accept: " + accept + "\r\n\r\n");
+  // 心跳：75 秒收不到任何数据（含 pong）就断开；休眠/断电的主机不会一直显示“在线”
+  socket.setNoDelay(true);
+  socket.setTimeout(75000, () => socket.destroy());
+  if (isStudentWs) {
+    studentClients.add(socket);
+    sendState(socket);
+    socket.on("data", (c) => parseFrames(socket, c));
+    socket.on("close", () => studentClients.delete(socket));
+    socket.on("error", () => studentClients.delete(socket));
+    return;
+  }
   clients.add(socket);
+  socket._ip = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
   console.log("[teacher] ws client connected", clients.size);
   sendState(socket);
   if (studentStatus) {
-    try { socket.write(frame(JSON.stringify({ type: "student", status: studentStatus }))); } catch (e) {}
+    safeWrite(socket, frame(JSON.stringify({ type: "student", status: studentStatus })));
   }
+  safeWrite(socket, frame(JSON.stringify({ type: "hosts", hosts: hostList() })));
+  safeWrite(socket, frame(JSON.stringify({ type: "gate", gate: gateInfo() })));
   socket.on("data", (c) => parseFrames(socket, c));
-  socket.on("close", () => clients.delete(socket));
-  socket.on("error", () => clients.delete(socket));
+  socket.on("close", () => dropClient(socket));
+  socket.on("error", () => dropClient(socket));
+});
+
+/* 服务端每 25 秒 ping 一次所有连接；浏览器与 Godot 都会自动回 pong，从而刷新上面的空闲计时 */
+setInterval(() => {
+  const ping = controlFrame(0x9);
+  for (const s of clients) safeWrite(s, ping);
+  for (const s of studentClients) safeWrite(s, ping);
+}, 25000).unref();
+
+server.on("error", (e) => {
+  if (e && e.code === "EADDRINUSE") {
+    console.log("");
+    console.log("  [X] 端口 " + PORT + " 已被占用：课堂服务可能已经在运行（请看任务栏里已有的服务窗口），");
+    console.log("      不要重复双击；如果要重开，先关掉旧的窗口再启动。");
+  } else {
+    console.log("  [X] 课堂服务启动失败：" + (e && e.message ? e.message : e));
+  }
+  process.exit(1);
 });
 
 /* RFC 6455 握手摘要（协议固定算法，不是安全凭据） */
@@ -383,24 +857,82 @@ function protocolDigest(buf) {
 }
 
 function lanIps() {
-  const out = [];
-  for (const list of Object.values(os.networkInterfaces())) {
+  const found = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const it of list || []) {
-      if (it.family === "IPv4" && !it.internal) out.push(it.address);
+      if (it.family !== "IPv4" || it.internal) continue;
+      const ip = it.address;
+      if (/^169\.254\./.test(ip)) continue;              // 链路本地
+      if (/^198\.1[89]\./.test(ip)) continue;            // 代理 TUN 的保留段
+      if (/^192\.168\.56\./.test(ip)) continue;          // VirtualBox 仅主机
+      if (/^192\.168\.(164|194)\./.test(ip)) continue;   // VMware 仅主机
+      if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)) continue; // Tailscale
+      if (/vmware|virtualbox|vbox|vethernet|tailscale|meta|loopback|bluetooth|蓝牙/i.test(name)) continue;
+      let score = 0;
+      if (/wi-?fi|wlan|无线/i.test(name)) score += 3;
+      if (/ethernet|以太网/i.test(name)) score += 2;
+      if (/^192\.168\./.test(ip)) score += 1;
+      found.push({ ip, score });
     }
   }
-  return out;
+  if (!found.length) {
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const it of list || []) if (it.family === "IPv4" && !it.internal) found.push({ ip: it.address, score: 0 });
+    }
+  }
+  found.sort((a, b) => b.score - a.score);
+  return found.map((x) => x.ip);
+}
+
+/* 启动时用“学生真正该输入的那个 IP”重画二维码。
+ * 只有重画成功才把二维码提供给学生入口卡；没有 Python / qrcode 时退化为文字网址，并在服务窗口说明。 */
+function refreshQr() {
+  const ip = lanIps()[0];
+  if (!ip) return;
+  try {
+    require("child_process").execFile(
+      "python",
+      [P_QR_PY, String(PORT), ip],
+      { timeout: 8000, windowsHide: true },
+      (err) => {
+        if (err && err.code === "ENOENT") {
+          qrReady = false;
+          console.log("  二维码未生成（找不到 python 命令）：请把上面的文字网址投给学生。");
+          return;
+        }
+        if (err || !fs.existsSync(P_QR)) {
+          qrReady = false;
+          console.log("  二维码未生成（教师机没有安装 qrcode：pip install qrcode pillow）：请把上面的文字网址投给学生。");
+          return;
+        }
+        qrReady = true;
+        console.log("  二维码已生成：http://" + ip + ":" + PORT + "/s  → tools/teacher/student-qr.png");
+      });
+  } catch (e) {
+    qrReady = false;
+    console.log("  二维码未生成（无法调用 Python）：请把上面的文字网址投给学生。");
+  }
 }
 
 server.listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
   const base = `http://127.0.0.1:${PORT}/?token=${encodeURIComponent(TOKEN)}`;
-  console.log("[teacher] 教师控制台：", base);
-  console.log("[teacher] 本次配对码（随机生成，仅本次运行有效）：", TOKEN);
+  console.log("");
+  console.log("  折叠的山河 · 课堂服务");
+  console.log("  ----------------------------------------");
+  console.log("  教师控制台：", base);
+  console.log("  本次配对码（仅本次运行有效）：", TOKEN);
   if (LAN) {
-    console.log("[teacher] 局域网已开启；其他设备必须携带配对码：");
-    for (const ip of lanIps()) console.log(`          http://${ip}:${PORT}/?token=${encodeURIComponent(TOKEN)}`);
+    console.log("");
+    console.log("  学生端（同一 WiFi，手机/电脑浏览器直接打开）：");
+    for (const ip of lanIps()) console.log(`          http://${ip}:${PORT}/s`);
+    console.log("  ----------------------------------------");
+    console.log("  全班在同一个 WiFi 下，输入上面任意一条即可；教师端可看在线人数与提交情况。");
+    console.log("  多主机（每台教室机跑 Godot 本体）：运行包内 Start-Host.cmd，填教师机 IP 和上面的配对码；");
+    console.log("    等价命令：ShanheUnified.exe -- --teacher-host=<本机IP> --teacher-token=<配对码>");
   } else {
-    console.log("[teacher] 仅本机访问（加 --lan 开启局域网）");
+    console.log("  仅本机访问。要让学生连进来，请改用 Start-Classroom.cmd（等价于 --lan）。");
   }
-  console.log("[teacher] 本机 Godot 学生端：ws://127.0.0.1:%d/ws（回环免配对）", PORT);
+  console.log("  本机 Godot 学生端：ws://127.0.0.1:%d/ws（回环免配对）", PORT);
+  console.log("");
+  refreshQr();
 });
