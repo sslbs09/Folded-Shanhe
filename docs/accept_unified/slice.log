@@ -8,6 +8,10 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [QualityTier] 读回: msaa=2 scale=1.000 shadow=4096 ssao=true ssil=false
 [APPNAV] enabled=true
 [ANNIV] 数据准入 PASS：8 章 / 17 个地图节点 / 来源 S01–S25 / 主判断 3 + 检查 4
+[TEACH] connected ws://127.0.0.1:8765 host=PC
+[TEACH] recv {"type":"state","state":{"chapter_id":"N1_zunyi","time_key":"1935-01-15","historical_cutof
+[TEACH] recv {"type":"student","status":{"student_id":"soa9foogn","name":"","course_stage":"N1_zunyi","
+[TEACH] recv {"type":"state","state":{"chapter_id":"N1_zunyi","time_key":"1935-01-15","historical_cutof
 [ANNIV-AUTOTEST] PASS：8 章数据、来源/事实卡、3 个主判断 + 4 个理解检查、首尾边界
 
 

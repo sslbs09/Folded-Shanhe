@@ -7,17 +7,24 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [QualityTier] 施加: msaa=2 scale=1.00 shadow=4096 ssao=true
 [QualityTier] 读回: msaa=2 scale=1.000 shadow=4096 ssao=true ssil=false
 [APPNAV] enabled=true
-[BOOT] 0/6 模式判定：桌面调试（OpenXR 接口存在=false）
+[BOOT] 0/6 模式判定：桌面调试（OpenXR 接口存在=false，vr_requested=false）
 [BOOT] 1/6 构建房间…
 [BOOT] 2/6 载入统一地理数据…
 [BOOT] 3/6 构建地形与展开动画…
-[MAP] field rebuilt 271 ms bbox=[104.6, 26.8, 107.3, 29.0] grid=128x90
+[MAP] field rebuilt 247 ms bbox=[104.6, 26.8, 107.3, 29.0] grid=128x90
 [BOOT] 4/6 生成档案卡…
 [BOOT] 5/6 生成时间轴与结果展板…
 [BOOT] 6/6 控制器与UI装配…
 [V17] viewport=(1600.0, 1600.0) window=(0, 0)
 [TEACH] state chapter=N1_zunyi time=1935-01 focus=zunyi_site scope=event map=paper_2d scene=research_room teacher=false
-[MAP] field rebuilt 145 ms bbox=[106.56102128802, 27.4697127061814, 107.27117871198, 27.9132872938186] grid=128x90
+[MAP] field rebuilt 79 ms bbox=[106.56102128802, 27.4697127061814, 107.27117871198, 27.9132872938186] grid=128x90
 [MAP] bbox=[106.56102128802, 27.4697127061814, 107.27117871198, 27.9132872938186] focus=zunyi_site t=8.00 layer=global mode=paper_2d
+[TEACH] connected ws://127.0.0.1:8765 host=PC
+[TEACH] recv {"type":"state","state":{"chapter_id":"N1_zunyi","time_key":"1935-01-15","historical_cutof
+[TEACH] state chapter=N1_zunyi time=1935-01-15 focus=zunyi_site scope=global map=paper_2d scene=research_room teacher=true
+[MAP] field rebuilt 92 ms bbox=[104.6, 26.8, 107.3, 29.0] grid=128x90
+[MAP] bbox=[104.6, 26.8, 107.3, 29.0] focus=zunyi_site t=8.00 layer=global mode=paper_2d
+[TEACH] recv {"type":"student","status":{"student_id":"soa9foogn","name":"","course_stage":"N1_zunyi","
+[TEACH] recv {"type":"state","state":{"chapter_id":"N1_zunyi","time_key":"1935-01-15","historical_cutof
 
 
