@@ -9,6 +9,15 @@ override.cfg
 # 导出产物
 builds/
 
+# 运行时生成：教师端文案覆盖稿 / 二维码
+data/copy_overrides/
+tools/teacher/student-qr.png
+
+# 视频成片与录屏原件（交付目录单独交付，不入库）
+*.mp4
+*.webm
+*.mov
+
 # 系统文件
 Thumbs.db
 .DS_Store

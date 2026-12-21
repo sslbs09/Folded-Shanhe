@@ -123,6 +123,38 @@ textarea{
 .later .t{font-size:10px;letter-spacing:.18em;color:var(--blue);margin-bottom:6px}
 footer.note{padding:18px 16px 30px;font-size:10px;color:var(--gray);line-height:1.7;letter-spacing:.02em}
 .hidden{display:none!important}
+
+/* ---------- 双版本：毛选讲课版 = 宣纸 / 朱砂 / 松墨；讲座版保持深色顶栏 ---------- */
+html[data-edition="maoxuan"]{
+  --paper:#f6efdf; --paper2:#e9dcc2; --ink:#201a14; --ink2:#514334;
+  --red:#9c3125; --blue:#3d6047; --gold:#b08245; --gray:#7e6c58;
+  --line:rgba(64,44,24,.16);
+  color-scheme:light;
+}
+html[data-edition="maoxuan"] body{background:#efe5d1;color:var(--ink)}
+html[data-edition="maoxuan"] .bar{
+  background:#f7f0e1;color:#201a14;border-bottom:3px solid var(--red);
+}
+html[data-edition="maoxuan"] .bar .brand{color:#8b2118;font-weight:700}
+html[data-edition="maoxuan"] .bar .brand span{color:#6c5a47}
+html[data-edition="maoxuan"] .conn{color:#6c5a47}
+html[data-edition="maoxuan"] .mapwrap{background:#ddceb5}
+html[data-edition="maoxuan"] .maphead{background:rgba(250,244,232,.92)}
+html[data-edition="maoxuan"] .tbtn{background:rgba(250,244,232,.92);border-color:#c4b095;color:#201a14}
+html[data-edition="maoxuan"] .legend{background:rgba(250,244,232,.9);color:#514334}
+html[data-edition="maoxuan"] .sheet{background:var(--paper)}
+html[data-edition="maoxuan"] .rail{background:var(--paper)}
+html[data-edition="maoxuan"] .card{background:rgba(233,220,194,.5);border-color:#d2c1a7}
+html[data-edition="maoxuan"] blockquote{
+  background:rgba(156,49,37,.055);border-left-color:var(--red);
+}
+html[data-edition="maoxuan"] .ask{background:rgba(156,49,37,.045);border-color:rgba(156,49,37,.28)}
+html[data-edition="maoxuan"] .opt{background:#fbf5e8}
+html[data-edition="maoxuan"] textarea{background:#fbf5e8;border-color:#c4b095}
+html[data-edition="maoxuan"] .submit{background:#9c3125;color:#fff5e8}
+html[data-edition="maoxuan"] .body h2, html[data-edition="maoxuan"] .ask .q{
+  font-family:"Noto Serif SC","Songti SC","SimSun",serif;
+}
 </style>
 </head>
 <body>
@@ -172,6 +204,13 @@ footer.note{padding:18px 16px 30px;font-size:10px;color:var(--gray);line-height:
  * 单一文件，无外部依赖；数据由 /api/st/data 提供，状态经 /api/st/status 回传。
  * ============================================================ */
 var $=function(id){return document.getElementById(id)};
+var EDITION=document.documentElement.getAttribute("data-edition")||"lecture";
+(function(){
+  if(EDITION!=="maoxuan") return;
+  document.title="折叠的山河 · 学生端（毛选讲课版）";
+  var sub=document.querySelector(".bar .brand span");
+  if(sub) sub.textContent="学生端 · 毛选讲课版";
+})();
 var glc=$("map"), ovl=$("ovl"), ctx=ovl.getContext("2d");
 var D=null;                 // student payload
 var ST=null;                // teaching state
@@ -181,7 +220,7 @@ var answered=false;
 var sid=localStorage.getItem("shanhe_sid");
 if(!sid){ sid="s"+Math.random().toString(36).slice(2,10); localStorage.setItem("shanhe_sid",sid); }
 var myName=localStorage.getItem("shanhe_name")||"";
-var COL={paper:"#F3EFE4",paper2:"#E8E0CF",ink:"#141B1E",ink2:"#3D4548",
+var COL={paper:"#F3EFE4",paper2:"#FCFAF4",ink:"#141B1E",ink2:"#3D4548",
   red:"#A32B22",blue:"#2C4F6B",gold:"#C39A5B",gray:"#8A8172",river:"#2B6B8F",riverEdge:"#143D56"};
 
 /* ---------------- 工具 ---------------- */
@@ -626,7 +665,7 @@ function placeLabels(c,W,Hh){
     }
     if(!put) continue;
     boxes.push(put.rect);
-    c.lineWidth=3.2; c.strokeStyle="rgba(243,239,228,.94)";
+    c.lineWidth=3.2; c.strokeStyle="rgba(252,250,244,.96)";
     c.strokeText(L.name,put.x,put.y);
     c.fillStyle=L.focus?COL.red:COL.ink2; c.fillText(L.name,put.x,put.y);
   }
@@ -695,13 +734,21 @@ function drawFlat(tms){
   if(!D||!CH) return;
   var bb=fallbackBBox();
   ctx.fillStyle=COL.paper2; ctx.fillRect(0,0,VW,VH);
-  if(reliefImg&&reliefImg.width){
-    var u0=(bb[0]-LON0)/(LON1-LON0), u1=(bb[2]-LON0)/(LON1-LON0);
-    var v0=(LAT1-bb[3])/(LAT1-LAT0), v1=(LAT1-bb[1])/(LAT1-LAT0);
-    ctx.drawImage(reliefImg,u0*reliefImg.width,v0*reliefImg.height,
-      (u1-u0)*reliefImg.width,(v1-v0)*reliefImg.height,0,0,VW,VH);
-  }
   var i,k,p;
+  /* 简易白底省界：与桌 A 同一份省界数据 */
+  if(D.provinces&&D.provinces.length){
+    ctx.save(); ctx.strokeStyle="rgba(132,112,84,.46)"; ctx.lineWidth=1.1; ctx.setLineDash([5,4]);
+    for(i=0;i<D.provinces.length;i++){
+      var pls=D.provinces[i].polylines||[];
+      for(var j=0;j<pls.length;j++){
+        var line=pls[j]||[]; if(line.length<2) continue;
+        ctx.beginPath();
+        for(k=0;k<line.length;k++){ p=flatProject(Number(line[k][0]),Number(line[k][1]),bb); if(k===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y); }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   ctx.save();
   if(D.rivers) for(i=0;i<D.rivers.length;i++){
     var rp=D.rivers[i].pts||[]; if(rp.length<2) continue;
@@ -718,6 +765,19 @@ function drawFlat(tms){
     ctx.strokeStyle=COL.red; ctx.lineWidth=3; ctx.stroke();
   }
   ctx.restore();
+  /* 省名大字（淡棕） */
+  if(D.provinces&&D.provinces.length){
+    var pov={"四川":[105.12,28.80],"重庆":[106.70,28.86],"贵州":[107.30,27.30],"云南":[104.45,27.42]};
+    ctx.save(); ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.font="700 24px 'Noto Serif SC','Songti SC',serif"; ctx.fillStyle="rgba(126,104,74,.30)";
+    for(i=0;i<D.provinces.length;i++){
+      var pr=D.provinces[i], at=pov[pr.name]||pr.label_at; if(!at) continue;
+      p=flatProject(Number(at[0]),Number(at[1]),bb);
+      if(p.x<30||p.x>VW-30||p.y<30||p.y>VH-30) continue;
+      ctx.fillText(String(pr.name||"").split("").join(" "),p.x,p.y);
+    }
+    ctx.restore();
+  }
   labels.length=0;
   var ls=D.locations||[];
   for(i=0;i<ls.length;i++){
@@ -995,14 +1055,12 @@ GLX=initGL();
 WEBGL_OK=!!GLX;
 if(!WEBGL_OK){
   FLAT=true;
-  reliefImg=new Image(); reliefImg.src="/assets/global_relief.jpg";
-  var tip0=$("tip"); if(tip0) tip0.textContent="此浏览器不支持 WebGL，已切换为平面地形";
+  var tip0=$("tip"); if(tip0) tip0.textContent="此浏览器不支持 WebGL，已切换为简易省界图";
 }
 if(new URLSearchParams(location.search).get("fold")==="1"){ fold=0.86; foldTarget=0.86; }
 loadTerrain().catch(function(err){
   WEBGL_OK=false; FLAT=true;
-  reliefImg=new Image(); reliefImg.src="/assets/global_relief.jpg";
-  var tip1=$("tip"); if(tip1) tip1.textContent="三维模型载入失败，已用平面地形（"+err.message+"）";
+  var tip1=$("tip"); if(tip1) tip1.textContent="三维模型载入失败，已用简易省界图（"+err.message+"）";
 });
 fetchData().then(function(p){
   applyPayload(p,true); setConn(true,"已接入课堂"); connect();

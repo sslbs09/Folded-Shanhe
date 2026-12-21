@@ -128,15 +128,351 @@
     .chip { font-size: 10px; padding: 2px 6px; }
     #timeTicks span { font-size: 9px; }
   }
+
+  /* ============================================================
+   * 双版本界面底座（2026-12-21）
+   *  - 基础：右侧课堂操作按“发布→学情→入口→主机→画面→复盘→图层”排序，
+   *          投影更易读；左侧保留章节/事件/史料三卡。
+   *  - 正常讲座版 lecture：暗色作战档案 + 黄铜（原风格，字号与层次刷新）。
+   *  - 毛选讲课版 maoxuan：宣纸讲读台 + 朱砂红 + 松墨；强调整本讲读而非沙盘控制。
+   * ============================================================ */
+  #right { gap: 8px; }
+  #right > [data-card="publish"] { order: 1; }
+  #right > [data-card="students"] { order: 2; }
+  #right > [data-card="entry"] { order: 3; }
+  #right > [data-card="hosts"] { order: 4; }
+  #right > [data-card="view"] { order: 5; }
+  #right > [data-card="review"] { order: 6; }
+  #right > [data-card="focus"] { order: 7; }
+  #right > [data-card="layers"] { order: 8; }
+  #right > details.debug { order: 9; }
+  #right .card { padding: 10px 10px 9px; }
+  #right .card h2 { font-size: 12.5px; letter-spacing: 1.6px; }
+  #left .card h2 { font-size: 12.5px; letter-spacing: 1.6px; }
+  .chapters button { font-size: 12.5px; padding: 6px 8px; }
+  .chapters em { font-size: 10.5px; }
+  #evSummary, #evQuestion { font-size: 12.5px; line-height: 1.7; }
+  .known { font-size: 11.5px; }
+  .state { font-size: 11.5px; }
+  .btn, #mapTools button { font-size: 11.5px; }
+  .editionChip { font-size: 11px; letter-spacing: .08em; }
+  html[data-edition="lecture"] .chip.editionChip {
+    color: #e6c98e; border-color: #7a6038; background: #221b11;
+  }
+
+  /* ---------- 毛选讲课版：宣纸讲读台 ---------- */
+  html[data-edition="maoxuan"] body {
+    background: #efe5d1; color: #241c15; color-scheme: light;
+  }
+  html[data-edition="maoxuan"] header {
+    background: #f7f0e1; border-bottom: 2px solid #9c3125;
+  }
+  html[data-edition="maoxuan"] .brand {
+    color: #8b2118; font-family: "Noto Serif SC","Songti SC","SimSun",serif;
+    font-weight: 700;
+  }
+  html[data-edition="maoxuan"] .brand span { color: #6c5a47; }
+  html[data-edition="maoxuan"] .chip {
+    background: #f3ead8; border-color: #c4b095; color: #5b4b3a;
+  }
+  html[data-edition="maoxuan"] .chip b { color: #241c15; }
+  html[data-edition="maoxuan"] .chip.editionChip {
+    color: #fff4e6; background: #9c3125; border-color: #9c3125;
+  }
+  html[data-edition="maoxuan"] .chip.dirty {
+    background: #f6ddd4; border-color: #9c3125; color: #8b2118;
+  }
+  html[data-edition="maoxuan"] .dot { background: #b9a88e; }
+  html[data-edition="maoxuan"] .dot.on { background: #3d6047; box-shadow: 0 0 6px #3d604766; }
+  html[data-edition="maoxuan"] aside { background: #f3ead8; }
+  html[data-edition="maoxuan"] #left { border-right-color: #cdbca2; }
+  html[data-edition="maoxuan"] #right { border-left-color: #cdbca2; }
+  html[data-edition="maoxuan"] .card {
+    background: #fbf5e8; border-color: #d2c1a7;
+  }
+  html[data-edition="maoxuan"] .card h2 {
+    color: #8b2118; border-bottom-color: #decbb0;
+  }
+  html[data-edition="maoxuan"] .chapters button { color: #4c3f32; border-left-color: #d6c5ab; }
+  html[data-edition="maoxuan"] .chapters button:hover { background: #f2e4cf; color: #201a14; }
+  html[data-edition="maoxuan"] .chapters button.active {
+    border-left-color: #9c3125; background: #f1e0cb; color: #201a14;
+  }
+  html[data-edition="maoxuan"] .chapters em { color: #857259; }
+  html[data-edition="maoxuan"] #evTitle { color: #201a14; }
+  html[data-edition="maoxuan"] #evMeta { color: #8b2118; }
+  html[data-edition="maoxuan"] #evSummary, html[data-edition="maoxuan"] #evQuestion { color: #3a3026; }
+  html[data-edition="maoxuan"] .kv { color: #655543; }
+  html[data-edition="maoxuan"] .kv b { color: #241c15; }
+  html[data-edition="maoxuan"] .known { color: #514334; }
+  html[data-edition="maoxuan"] .refs span { color: #7c3227; border-color: #d6b7a7; background: #f7e8df; }
+  html[data-edition="maoxuan"] #center { background: #ddceb5; }
+  html[data-edition="maoxuan"] #mapTools {
+    background: #fbf5e8ee; border-color: #cdbca2; color: #5b4b3a;
+  }
+  html[data-edition="maoxuan"] #mapTools button, html[data-edition="maoxuan"] .btn {
+    background: #f8f1e3; color: #2c2219; border-color: #b9a58a;
+  }
+  html[data-edition="maoxuan"] #mapTools button:hover, html[data-edition="maoxuan"] .btn:hover {
+    border-color: #9c3125; color: #8b2118;
+  }
+  html[data-edition="maoxuan"] #mapTools button.on {
+    background: #9c3125; border-color: #9c3125; color: #fff5e8;
+  }
+  html[data-edition="maoxuan"] .btn.primary {
+    background: #9c3125; border-color: #9c3125; color: #fff5e8;
+  }
+  html[data-edition="maoxuan"] .btn.primary:hover { background: #b03a2c; }
+  html[data-edition="maoxuan"] .card.pub { border-color: #c89383; }
+  html[data-edition="maoxuan"] #right label.layer { color: #4c3f32; }
+  html[data-edition="maoxuan"] #right label.layer input { accent-color: #9c3125; }
+  html[data-edition="maoxuan"] select {
+    background: #fbf5e8; color: #201a14; border-color: #b9a58a;
+  }
+  html[data-edition="maoxuan"] #pubState { color: #6d5c49; }
+  html[data-edition="maoxuan"] #pubState.dirty { color: #9c3125; }
+  html[data-edition="maoxuan"] #pubState.ok { color: #3d6047; }
+  html[data-edition="maoxuan"] #entryQr { border-color: #cdbca2 !important; }
+  html[data-edition="maoxuan"] details.debug { color: #7a6a58; }
+  html[data-edition="maoxuan"] details.debug pre {
+    background: #f3ead8; color: #3a3026;
+  }
+  html[data-edition="maoxuan"] footer {
+    background: #f7f0e1; border-top-color: #cdbca2; color: #3a3026;
+  }
+  html[data-edition="maoxuan"] #timeTicks span { color: #7c6b57; }
+
+  /* ---------- 2026-12-21 教师端简化：常用四块 + 更多工具折叠 + 文案编辑 ---------- */
+  .headerBtn {
+    background: #241e16; color: #ded1b6; border: 1px solid #8a5a2a; border-radius: 2px;
+    padding: 4px 12px; font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .headerBtn:hover { border-color: #c9a961; color: #fff2d4; }
+  html[data-edition="maoxuan"] .headerBtn {
+    background: #9c3125; color: #fff5e8; border-color: #9c3125;
+  }
+  html[data-edition="maoxuan"] .headerBtn:hover { background: #b03a2c; color: #fff5e8; }
+
+  #right > [data-card="publish"] { order: 1; }
+  #right > [data-card="entry"] { order: 2; }
+  #right > [data-card="students"] { order: 3; }
+  #right > [data-card="copy"] { order: 4; }
+  #right > details.moreTools { order: 5; }
+  #right > details.debug { order: 6; }
+
+  details.moreTools {
+    border: 1px solid #332a1e; border-radius: 3px; background: #1a1611; padding: 8px 10px;
+    font-size: 12px; color: #b9ac93;
+  }
+  details.moreTools > summary {
+    cursor: pointer; color: #c9a961; font-weight: 600; letter-spacing: 1.2px; outline: none;
+  }
+  details.moreTools[open] > summary { margin-bottom: 8px; }
+  details.moreTools .moreBody { display: flex; flex-direction: column; gap: 8px; }
+  details.moreTools .card { background: #17140f; }
+  html[data-edition="maoxuan"] details.moreTools { background: #f6eedc; border-color: #d2c1a7; color: #4c3f32; }
+  html[data-edition="maoxuan"] details.moreTools > summary { color: #8b2118; }
+  html[data-edition="maoxuan"] details.moreTools .card { background: #fbf5e8; }
+  .card.subtle { font-size: 11px; color: #8f836e; }
+  html[data-edition="maoxuan"] .state { color: #3a3026; }
+html[data-edition="maoxuan"] #studentState .task { color: #6f5d48; }
+html[data-edition="maoxuan"] .card.subtle { color: #7a6a58; }
+  .card h2 small { font-weight: 400; letter-spacing: 0; color: #8f836e; margin-left: 6px; font-size: 10.5px; }
+  html[data-edition="maoxuan"] .card h2 small { color: #8a7660; }
+  #copyMeta { line-height: 1.55; }
+
+  /* 文案编辑抽屉 */
+  #copyModal {
+    position: fixed; inset: 0; z-index: 60; display: none; background: rgba(8, 6, 4, .58);
+  }
+  #copyModal.open { display: flex; justify-content: flex-end; }
+  .copyPanel {
+    width: min(940px, 96vw); height: 100%; display: flex; flex-direction: column;
+    background: #18140f; color: #e6ddc7; border-left: 1px solid #4a3d29;
+    box-shadow: -18px 0 46px rgba(0, 0, 0, .5);
+  }
+  .copyHead {
+    display: flex; align-items: center; gap: 10px; padding: 12px 18px;
+    border-bottom: 1px solid #332a1e; background: #1c1711;
+  }
+  .copyHead h3 { margin: 0; font-size: 15px; color: #d9b66a; font-weight: 600; letter-spacing: 1px; }
+  .copyHead .hint { font-size: 11px; color: #8f836e; }
+  .copyBody { flex: 1; min-height: 0; display: flex; }
+  .copyStages {
+    width: 188px; flex: 0 0 188px; overflow: auto; padding: 10px;
+    border-right: 1px solid #332a1e; display: flex; flex-direction: column; gap: 4px;
+  }
+  .copyStages button {
+    text-align: left; background: transparent; color: #b9ac93; border: 1px solid transparent;
+    border-left: 3px solid #3a2f21; border-radius: 2px; padding: 6px 8px; font-size: 12px;
+    cursor: pointer; line-height: 1.45;
+  }
+  .copyStages button:hover { background: #241e16; color: #ece2ca; }
+  .copyStages button.active { border-left-color: #b2372a; background: #2a2019; color: #f4e7c8; }
+  .copyStages button.edited::after { content: " ●"; color: #d9a35c; font-size: 9px; }
+  .copyForm { flex: 1; overflow: auto; padding: 14px 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+  .copyField { display: flex; flex-direction: column; gap: 4px; }
+  .copyField label { font-size: 11.5px; color: #c9a961; letter-spacing: .04em; }
+  .copyField input, .copyField textarea {
+    width: 100%; background: #12100d; color: #e6ddc7; border: 1px solid #453a28; border-radius: 2px;
+    padding: 7px 9px; font: 13px/1.65 "Noto Serif SC","SimSun",serif; resize: vertical;
+  }
+  .copyField input:focus, .copyField textarea:focus { outline: none; border-color: #a85b3a; }
+  .copyFoot {
+    display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-top: 1px solid #332a1e;
+    background: #1c1711;
+  }
+  #copyMsg { flex: 1; font-size: 12px; color: #8f836e; }
+  #copyMsg.ok { color: #7fae70; }
+  #copyMsg.err { color: #e07b66; }
+  html[data-edition="maoxuan"] .copyPanel { background: #fbf5e8; color: #241c15; border-left-color: #c4b095; }
+  html[data-edition="maoxuan"] .copyHead,
+  html[data-edition="maoxuan"] .copyFoot { background: #f7f0e1; border-color: #d2c1a7; }
+  html[data-edition="maoxuan"] .copyHead h3 { color: #8b2118; }
+  html[data-edition="maoxuan"] .copyHead .hint { color: #7a6a58; }
+  html[data-edition="maoxuan"] .copyStages { border-right-color: #d2c1a7; }
+  html[data-edition="maoxuan"] .copyStages button { color: #4c3f32; border-left-color: #d6c5ab; }
+  html[data-edition="maoxuan"] .copyStages button:hover { background: #f2e4cf; color: #201a14; }
+  html[data-edition="maoxuan"] .copyStages button.active { border-left-color: #9c3125; background: #f1e0cb; color: #201a14; }
+  html[data-edition="maoxuan"] .copyStages button.edited::after { color: #9c3125; }
+  html[data-edition="maoxuan"] .copyField label { color: #8b2118; }
+  html[data-edition="maoxuan"] .copyField input,
+  html[data-edition="maoxuan"] .copyField textarea { background: #fffaf0; color: #201a14; border-color: #b9a58a; }
+  html[data-edition="maoxuan"] #copyMsg { color: #7a6a58; }
+  html[data-edition="maoxuan"] #copyMsg.ok { color: #3d6047; }
+  html[data-edition="maoxuan"] #copyMsg.err { color: #9c3125; }
+  @media (max-width: 760px) {
+    .copyBody { flex-direction: column; }
+    .copyStages { width: auto; flex: none; max-height: 140px; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid #332a1e; }
+    .copyStages button { white-space: nowrap; }
+  }
+
+  /* ---------- 使用说明（页面内图解） ---------- */
+  .headerBtn.guideBtn { background: #1a1611; color: #cbbd9f; border-color: #5a4a34; }
+  .headerBtn.guideBtn:hover { border-color: #c9a961; color: #fff2d4; }
+  html[data-edition="maoxuan"] .headerBtn.guideBtn { background: #f7f0e1; color: #5b4b3a; border-color: #c4b095; }
+  html[data-edition="maoxuan"] .headerBtn.guideBtn:hover { border-color: #9c3125; color: #8b2118; }
+  #guideModal { position: fixed; inset: 0; z-index: 70; display: none; background: rgba(8, 6, 4, .58); }
+  #guideModal.open { display: flex; justify-content: flex-end; }
+  .guidePanel {
+    width: min(1160px, 97vw); height: 100%; display: flex; flex-direction: column;
+    background: #18140f; color: #e6ddc7; border-left: 1px solid #4a3d29;
+    box-shadow: -18px 0 46px rgba(0, 0, 0, .5);
+  }
+  .guideHead {
+    display: flex; align-items: center; gap: 10px; padding: 12px 18px;
+    border-bottom: 1px solid #332a1e; background: #1c1711;
+  }
+  .guideHead h3 { margin: 0; font-size: 15px; color: #d9b66a; font-weight: 600; letter-spacing: 1px; }
+  .guideTabs {
+    display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 18px 0;
+    border-bottom: 1px solid #332a1e; background: #1a1611;
+  }
+  .guideTabs button {
+    background: transparent; color: #b9ac93; border: 1px solid transparent; border-bottom: 3px solid transparent;
+    padding: 7px 12px 6px; cursor: pointer; font-size: 12.5px; border-radius: 2px 2px 0 0;
+  }
+  .guideTabs button:hover { color: #fff2d4; }
+  .guideTabs button.active { color: #f4e7c8; background: #241e16; border-bottom-color: #b2372a; }
+  .guideBody { flex: 1; overflow: auto; padding: 16px 20px 30px; }
+  .guidePane { display: none; }
+  .guidePane.active { display: block; }
+  .guideHero {
+    background: #221c14; border: 1px solid #3a2f20; border-left: 4px solid #c9a961;
+    padding: 10px 14px; font-size: 13px; margin-bottom: 14px; line-height: 1.75; color: #e3d7bf;
+  }
+  .guideSecTitle {
+    margin: 16px 0 8px; font-size: 13px; color: #d9b66a; font-weight: 600; letter-spacing: .08em;
+    padding-left: 9px; border-left: 3px solid #b2372a;
+  }
+  .guideFig { margin: 0 0 14px; background: #12100d; border: 1px solid #3a2f20; border-radius: 4px; padding: 8px; }
+  .guideFig img { display: block; width: 100%; height: auto; cursor: zoom-in; border-radius: 2px; }
+  .guideFig figcaption { font-size: 11.5px; color: #8f836e; margin-top: 6px; padding: 0 2px; line-height: 1.6; }
+  .guideSteps { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; margin: 8px 0 14px; }
+  .guideSteps.stack { flex-direction: column; align-items: stretch; }
+  .guideSteps.stack .guideStep { flex: 0 0 auto; }
+  .guideStep {
+    flex: 1 1 150px; min-width: 140px; background: #1e1912; border: 1px solid #3a2f20;
+    border-radius: 3px; padding: 9px 10px;
+  }
+  .guideStep b { display: block; color: #d9b66a; font-size: 11.5px; margin-bottom: 3px; letter-spacing: .05em; }
+  .guideStep span { font-size: 12.5px; color: #d8ccb4; line-height: 1.6; }
+  .guideCols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0 12px; }
+  .guideCard {
+    background: #1e1912; border: 1px solid #3a2f20; border-radius: 3px;
+    padding: 11px 13px; font-size: 12.5px; line-height: 1.75; color: #cbbfa8;
+  }
+  .guideCard h4 { margin: 0 0 6px; color: #d9b66a; font-size: 12.5px; letter-spacing: .05em; }
+  .guideCard p { margin: 0; }
+  .guideTable { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0 14px; }
+  .guideTable th, .guideTable td { border: 1px solid #3a2f20; padding: 6px 9px; text-align: left; vertical-align: top; line-height: 1.65; }
+  .guideTable th { background: #221c14; color: #d9b66a; font-weight: 500; white-space: nowrap; }
+  .guideTable td:first-child { color: #e6ddc7; white-space: nowrap; }
+  .guideSplit { display: grid; grid-template-columns: 258px 1fr; gap: 16px; align-items: start; margin-bottom: 8px; }
+  .guideMiniBox { margin: 0; background: #12100d; border: 1px solid #3a2f20; padding: 8px; border-radius: 4px; }
+  .guideMiniBox img { width: 100%; height: auto; display: block; border-radius: 2px; cursor: zoom-in; }
+  .guideMiniBox figcaption { font-size: 11px; color: #8f836e; margin-top: 6px; line-height: 1.5; }
+  .guideFlow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+  .guideFlow span.node {
+    background: #1e1912; border: 1px solid #4a3d29; border-radius: 3px; padding: 7px 10px;
+    font-size: 12px; color: #e6ddc7;
+  }
+  .guideFlow span.arr { color: #8f836e; font-size: 12px; }
+  .guideFaq details { background: #1e1912; border: 1px solid #3a2f20; border-radius: 3px; margin-bottom: 8px; padding: 8px 12px; }
+  .guideFaq summary { cursor: pointer; color: #e6d7b8; font-size: 13px; font-weight: 600; outline: none; }
+  .guideFaq p { margin: 6px 0 2px; font-size: 12.5px; color: #c2b59c; line-height: 1.8; }
+  .guideBtnRow { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+  #guideLightbox {
+    position: fixed; inset: 0; z-index: 90; background: rgba(5, 4, 3, .92);
+    display: none; align-items: center; justify-content: center; cursor: zoom-out; padding: 16px;
+  }
+  #guideLightbox.open { display: flex; }
+  #guideLightbox img { max-width: 96vw; max-height: 92vh; box-shadow: 0 12px 50px rgba(0, 0, 0, .7); border: 2px solid #e9dcc2; background: #f7f1e3; }
+
+  html[data-edition="maoxuan"] .guidePanel { background: #fbf5e8; color: #241c15; border-left-color: #c4b095; }
+  html[data-edition="maoxuan"] .guideHead,
+  html[data-edition="maoxuan"] .guideTabs { background: #f7f0e1; border-color: #d2c1a7; }
+  html[data-edition="maoxuan"] .guideHead h3 { color: #8b2118; }
+  html[data-edition="maoxuan"] .guideTabs button { color: #5b4b3a; }
+  html[data-edition="maoxuan"] .guideTabs button:hover { color: #8b2118; }
+  html[data-edition="maoxuan"] .guideTabs button.active { color: #8b2118; background: #f1e0cb; border-bottom-color: #9c3125; }
+  html[data-edition="maoxuan"] .guideHero { background: #f3ead8; border-color: #d2c1a7; border-left-color: #9c3125; color: #3a3026; }
+  html[data-edition="maoxuan"] .guideSecTitle { color: #8b2118; border-left-color: #9c3125; }
+  html[data-edition="maoxuan"] .guideFig,
+  html[data-edition="maoxuan"] .guideMiniBox { background: #fffaf0; border-color: #d2c1a7; }
+  html[data-edition="maoxuan"] .guideFig figcaption,
+  html[data-edition="maoxuan"] .guideMiniBox figcaption { color: #7a6a58; }
+  html[data-edition="maoxuan"] .guideStep,
+  html[data-edition="maoxuan"] .guideCard,
+  html[data-edition="maoxuan"] .guideFaq details { background: #f7f0e1; border-color: #d2c1a7; color: #3a3026; }
+  html[data-edition="maoxuan"] .guideStep b,
+  html[data-edition="maoxuan"] .guideCard h4 { color: #8b2118; }
+  html[data-edition="maoxuan"] .guideStep span { color: #3a3026; }
+  html[data-edition="maoxuan"] .guideTable th,
+  html[data-edition="maoxuan"] .guideTable td { border-color: #d2c1a7; }
+  html[data-edition="maoxuan"] .guideTable th { background: #f3ead8; color: #8b2118; }
+  html[data-edition="maoxuan"] .guideTable td:first-child { color: #241c15; }
+  html[data-edition="maoxuan"] .guideFlow span.node { background: #f7f0e1; border-color: #c4b095; color: #241c15; }
+  html[data-edition="maoxuan"] .guideFlow span.arr { color: #8b2118; }
+  html[data-edition="maoxuan"] .guideFaq summary { color: #241c15; }
+  html[data-edition="maoxuan"] .guideFaq p { color: #4c3f32; }
+  @media (max-width: 860px) {
+    .guideCols3 { grid-template-columns: 1fr; }
+    .guideSplit { grid-template-columns: 1fr; }
+    .guideMiniBox { max-width: 258px; }
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">折叠的山河<span>教师战役地图 · 1935</span></div>
+  <div class="chip editionChip" id="editionChip">正常讲座版</div>
   <div class="chip" id="modeChip">教学态势 · 遵义会议</div>
   <div class="chip" id="scopeChip">视野：<b>事件</b></div>
   <div class="chip" id="phaseChip">当前章节时点</div>
   <div class="spacer"></div>
+  <button class="headerBtn guideBtn" id="openGuideTop">使用说明</button>
+  <button class="headerBtn" id="openCopyTop">文案编辑</button>
   <div class="chip" id="studentChip">学生端：<b>等待连接</b></div>
   <div class="chip"><span class="dot" id="dot"></span><span id="conn">连接中…</span></div>
 </header>
@@ -183,44 +519,14 @@
     </div>
   </section>
   <aside id="right">
-    <div class="card pub">
-      <h2>发布</h2>
+    <div class="card pub" data-card="publish">
+      <h2>上课 · 发布</h2>
       <button class="btn primary" id="publish" style="width:100%;padding:8px">发布到学生端</button>
       <div id="pubState">当前预览与学生端一致</div>
     </div>
 
-    <div class="card">
-      <h2>历史复盘</h2>
-      <button class="btn" id="reviewCampaign" style="width:100%;padding:8px">教师完整复盘预览</button>
-      <div id="reviewNotice" class="state" style="margin-top:6px">仅教师本机预览，不向学生发布。</div>
-      <div id="campaignLegend" class="state" style="margin-top:8px"></div>
-    </div>
-    <div class="card">
-      <h2>地图图层</h2>
-      <label class="layer"><input type="checkbox" data-layer="terrain" checked> 地形晕渲底图</label>
-      <label class="layer"><input type="checkbox" data-layer="red_ops" checked> 红军行动与部署</label>
-      <label class="layer"><input type="checkbox" data-layer="kmt_ops" checked> 国民党军行动与部署</label>
-      <label class="layer"><input type="checkbox" data-layer="battle_sites" checked> 交战地点</label>
-    </div>
-    <div class="card">
-      <h2>学生端画面</h2>
-      <div class="btnrow">
-        <button class="btn" id="toA">二维 · 桌 A</button>
-        <button class="btn" id="toB">三维 · 桌 B</button>
-      </div>
-      <div class="btnrow" style="margin-top:6px">
-        <button class="btn primary" id="enterMeeting">进入苟坝会议</button>
-        <button class="btn" id="backRoom">返回研究室</button>
-      </div>
-      <div class="state" id="mapState" style="margin-top:6px"></div>
-    </div>
-    <div class="card">
-      <h2>关注地点</h2>
-      <select id="focus"></select>
-      <div class="state" id="focusMeta" style="margin-top:6px"></div>
-    </div>
-    <div class="card pub">
-      <h2>课堂入口 · 学生浏览器</h2>
+    <div class="card pub" data-card="entry">
+      <h2>课堂入口<small>学生浏览器</small></h2>
       <div class="state" id="entryUrls">正在读取本机地址…</div>
       <img id="entryQr" alt="学生端二维码" style="width:100%;margin-top:8px;border:1px solid #3a2f20;display:none">
       <div class="btnrow" style="margin-top:8px">
@@ -229,18 +535,62 @@
       </div>
       <div class="state" id="entryStats" style="margin-top:6px"></div>
     </div>
-    <div class="card">
-      <h2>学生主机 · Godot 桌面版</h2>
-      <div class="state" id="hostList">尚无主机连接</div>
-      <div class="state" id="hostCmd" style="margin-top:6px;user-select:all;word-break:break-all;color:#8f836e"></div>
-      <div class="btnrow" style="margin-top:8px">
-        <button class="btn" id="copyHostCmd">复制主机启动命令</button>
-      </div>
-    </div>
-    <div class="card">
+
+    <div class="card" data-card="students">
       <h2>学生状态</h2>
       <div class="state" id="studentState">尚未收到学生端回传</div>
     </div>
+
+    <div class="card" data-card="copy">
+      <h2>文案编辑</h2>
+      <button class="btn" id="openCopy" style="width:100%;padding:8px">编辑本阶段文案</button>
+      <div class="state" id="copyMeta" style="margin-top:6px">可改标题、问题、背景与史料；保存后学生端即时更新。</div>
+    </div>
+
+    <details class="moreTools" id="moreTools">
+      <summary>更多工具 · 主机 / 画面 / 复盘 / 图层</summary>
+      <div class="moreBody">
+        <div class="card" data-card="hosts">
+          <h2>学生主机 · Godot 桌面版</h2>
+          <div class="state" id="hostList">尚无主机连接</div>
+          <div class="state" id="hostCmd" style="margin-top:6px;user-select:all;word-break:break-all;color:#8f836e"></div>
+          <div class="btnrow" style="margin-top:8px">
+            <button class="btn" id="copyHostCmd">复制主机启动命令</button>
+          </div>
+        </div>
+        <div class="card" data-card="view">
+          <h2>学生端画面</h2>
+          <div class="btnrow">
+            <button class="btn" id="toA">二维 · 桌 A</button>
+            <button class="btn" id="toB">三维 · 桌 B</button>
+          </div>
+          <div class="btnrow" style="margin-top:6px">
+            <button class="btn primary" id="enterMeeting">进入苟坝会议</button>
+            <button class="btn" id="backRoom">返回研究室</button>
+          </div>
+          <div class="state" id="mapState" style="margin-top:6px"></div>
+        </div>
+        <div class="card" data-card="review">
+          <h2>历史复盘</h2>
+          <button class="btn" id="reviewCampaign" style="width:100%;padding:8px">教师完整复盘预览</button>
+          <div id="reviewNotice" class="state" style="margin-top:6px">仅教师本机预览，不向学生发布。</div>
+          <div id="campaignLegend" class="state" style="margin-top:8px"></div>
+        </div>
+        <div class="card" data-card="focus">
+          <h2>关注地点</h2>
+          <select id="focus"></select>
+          <div class="state" id="focusMeta" style="margin-top:6px"></div>
+        </div>
+        <div class="card" data-card="layers">
+          <h2>地图图层</h2>
+          <label class="layer"><input type="checkbox" data-layer="terrain" checked> 简易省界底图</label>
+          <label class="layer"><input type="checkbox" data-layer="red_ops" checked> 红军行动与部署</label>
+          <label class="layer"><input type="checkbox" data-layer="kmt_ops" checked> 国民党军行动与部署</label>
+          <label class="layer"><input type="checkbox" data-layer="battle_sites" checked> 交战地点</label>
+        </div>
+      </div>
+    </details>
+
     <details class="debug">
       <summary>调试信息（revision / 原始状态）</summary>
       <pre id="debugText"></pre>
@@ -258,6 +608,142 @@
   <input id="time" type="range" min="8" max="18" step="0.05" value="10.2">
   <div id="timeTicks"></div>
 </footer>
+
+<div id="copyModal" aria-hidden="true">
+  <div class="copyPanel" role="dialog" aria-modal="true" aria-label="文案编辑">
+    <div class="copyHead">
+      <h3>文案编辑 <span id="copyEdLabel" style="font-weight:400;font-size:12px;opacity:.75"></span></h3>
+      <span class="spacer"></span>
+      <span class="hint" id="copyScope"></span>
+      <button class="btn" id="closeCopy">关闭</button>
+    </div>
+    <div class="copyBody">
+      <div class="copyStages" id="copyStages"></div>
+      <div class="copyForm" id="copyForm"></div>
+    </div>
+    <div class="copyFoot">
+      <span id="copyMsg"></span>
+      <button class="btn" id="resetCopy">恢复本阶段默认</button>
+      <button class="btn primary" id="saveCopy">保存并生效</button>
+    </div>
+  </div>
+</div>
+
+<div id="guideModal" aria-hidden="true">
+  <div class="guidePanel" role="dialog" aria-modal="true" aria-label="使用说明">
+    <div class="guideHead">
+      <h3>使用说明 <span id="guideEdLabel" style="font-weight:400;font-size:12px;opacity:.75"></span></h3>
+      <span class="spacer"></span>
+      <button class="btn" id="guideOpenCopyHead">打开文案编辑</button>
+      <button class="btn" id="closeGuide">关闭</button>
+    </div>
+    <div class="guideTabs" role="tablist">
+      <button type="button" data-gtab="start" class="active">① 快速上手</button>
+      <button type="button" data-gtab="copy">② 文案编辑</button>
+      <button type="button" data-gtab="entry">③ 课堂入口与状态</button>
+      <button type="button" data-gtab="faq">④ 常见问题</button>
+    </div>
+    <div class="guideBody">
+
+      <section class="guidePane active" data-gpanel="start">
+        <div class="guideHero">一句话：<b>左边选阶段，中间看地图，右边管上课、入口、学情和文案。</b>两个版本布局一致，只是配色与顶部标题不同。点击图解可以放大看。</div>
+        <figure class="guideFig">
+          <img src="/guide/guide_01_overview.png" alt="教师端总览图解" data-zoom>
+          <figcaption>图 1｜教师端总览：① 顶部栏；② 左栏；③ 中间地图；④ 右栏四块；⑤ 更多工具；⑥ 底部时间轴。</figcaption>
+        </figure>
+        <div class="guideSecTitle">上课六步</div>
+        <div class="guideSteps">
+          <div class="guideStep"><b>第 1 步 · 选阶段</b><span>左栏「历史章节」点某一讲。</span></div>
+          <div class="guideStep"><b>第 2 步 · 看预览</b><span>中间地图与左栏「当前事件」同步切换。</span></div>
+          <div class="guideStep"><b>第 3 步 · 发布</b><span>右栏「上课 · 发布」→ 发布到学生端。</span></div>
+          <div class="guideStep"><b>第 4 步 · 进课堂</b><span>右栏「课堂入口」：学生同 WiFi 输网址或扫码。</span></div>
+          <div class="guideStep"><b>第 5 步 · 看状态</b><span>右栏「学生状态」看回传；在线/已提交看「课堂入口」。</span></div>
+          <div class="guideStep"><b>第 6 步 · 更多操作</b><span>展开「更多工具」：主机、画面、复盘、图层。</span></div>
+        </div>
+        <div class="guideSecTitle">一页速查：想做什么，点哪里</div>
+        <table class="guideTable">
+          <tr><th>想做什么</th><th>点哪里</th></tr>
+          <tr><td>切换历史阶段</td><td>左栏「历史章节」</td></tr>
+          <tr><td>把当前阶段推给学生</td><td>右栏「上课 · 发布」→「发布到学生端」</td></tr>
+          <tr><td>给学生网址 / 二维码</td><td>右栏「课堂入口」</td></tr>
+          <tr><td>看学生在线与提交</td><td>右栏「课堂入口」统计 +「学生状态」</td></tr>
+          <tr><td>改当前阶段文案</td><td>右上角「文案编辑」或右栏「文案编辑」</td></tr>
+          <tr><td>调二维/三维画面、进苟坝会议</td><td>更多工具 → 学生端画面</td></tr>
+          <tr><td>教师完整复盘</td><td>更多工具 → 历史复盘</td></tr>
+          <tr><td>看主机、改关注地点、切图层</td><td>更多工具</td></tr>
+        </table>
+      </section>
+
+      <section class="guidePane" data-gpanel="copy">
+        <div class="guideHero">入口：右上角<b>「文案编辑」</b>，或右栏「文案编辑」卡片里的<b>「编辑本阶段文案」</b>。打开后默认定位当前阶段；修改按版本独立保存。</div>
+        <figure class="guideFig">
+          <img src="/guide/guide_02_copy.png" alt="文案编辑界面图解" data-zoom>
+          <figcaption>图 2｜文案编辑：① 阶段列表；② 字段表单；③ 保存并生效；④ 恢复本阶段默认；⑤ 独立保存标识与关闭。</figcaption>
+        </figure>
+        <div class="guideSecTitle">可改的 10 项内容</div>
+        <table class="guideTable">
+          <tr><th>字段</th><th>说明</th></tr>
+          <tr><td>阶段标题（必填）</td><td>用于左栏章节名、阶段标题和学生端，不能为空。</td></tr>
+          <tr><td>日期</td><td>例如「1935年1月15日—17日」。</td></tr>
+          <tr><td>一句话概述</td><td>简短概括这一阶段。</td></tr>
+          <tr><td>本阶段问题</td><td>抛给学生的核心问题。</td></tr>
+          <tr><td>背景</td><td>每行一段。</td></tr>
+          <tr><td>已知</td><td>每行一条。</td></tr>
+          <tr><td>尚未知</td><td>每行一条。</td></tr>
+          <tr><td>沙盘观察</td><td>每行一条；桌 A / 桌 B 的观察提示。</td></tr>
+          <tr><td>历史后来</td><td>每行一段；学生揭示后显示。</td></tr>
+          <tr><td>下一步提示</td><td>完成本阶段后给学生看的下一阶段提示。</td></tr>
+        </table>
+        <div class="guideCols3">
+          <div class="guideCard"><h4>填写规则</h4><p>列表类字段<b>每行一条</b>，空行自动忽略；单条不要超过 1200 字，最多 40 条。切换阶段不会自动保存。</p></div>
+          <div class="guideCard"><h4>保存并生效</h4><p>点底部<b>「保存并生效」</b>；看到「已保存并推送到学生端（revision N）」才会同步教师端和已打开的学生端。原始默认稿不会被改写。</p></div>
+          <div class="guideCard"><h4>恢复与双版本</h4><p><b>「恢复本阶段默认」</b>只还原选中的这一阶段。毛选版与讲座版各自保存修改，修改互不影响。</p></div>
+        </div>
+        <div class="guideBtnRow"><button class="btn primary" id="guideOpenCopyBtn" type="button">打开文案编辑</button></div>
+      </section>
+
+      <section class="guidePane" data-gpanel="entry">
+        <div class="guideHero">学生用手机或电脑浏览器就能进课堂，不需要装软件。同一 WiFi 下，用「课堂入口」里的网址或二维码即可。</div>
+        <div class="guideSplit">
+          <figure class="guideMiniBox">
+            <img src="/guide/guide_03_right_cards.png" alt="右栏四块卡" data-zoom>
+            <figcaption>图 3｜右栏四块：上课·发布 / 课堂入口 / 学生状态 / 文案编辑。</figcaption>
+          </figure>
+          <div>
+            <div class="guideSecTitle">四步带学生进课堂</div>
+            <div class="guideSteps stack">
+              <div class="guideStep"><b>1 · 发布</b><span>右栏「上课 · 发布」点「发布到学生端」，看到「已发布（revision N）」才算切过去了。</span></div>
+              <div class="guideStep"><b>2 · 给入口</b><span>右栏「课堂入口」显示网址和二维码；点「复制网址」，或让学生扫二维码、手动输入网址。</span></div>
+              <div class="guideStep"><b>3 · 看学情</b><span>「课堂入口」下方看在线人数、已提交判断人数；学生提交后，右栏「学生状态」显示场景、章节、进度与判断状态。</span></div>
+              <div class="guideStep"><b>4 · 其它画面</b><span>要切二维桌 A / 三维桌 B / 进入苟坝会议 / 历史复盘，展开「更多工具」操作。</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="guideSecTitle">连接流程</div>
+        <div class="guideFlow">
+          <span class="node">教师机启动服务</span><span class="arr">→</span>
+          <span class="node">学生同 WiFi 打开 /s 或扫码</span><span class="arr">→</span>
+          <span class="node">学生提交判断</span><span class="arr">→</span>
+          <span class="node">教师端「学生状态」回传</span>
+        </div>
+        <div class="guideCard"><h4>「学生状态」一直空白？</h4><p>空白只表示学生还没提交/回传，不代表掉线。在线人数和已提交人数看「课堂入口」底部统计；学生提交判断后这里才会显示详细状态。</p></div>
+      </section>
+
+      <section class="guidePane" data-gpanel="faq">
+        <div class="guideFaq">
+          <details open><summary>学生端没看到新文案？</summary><p>确认已经点「保存并生效」，并看到 revision N 提示；看顶部版本标签，确认不是改到了另一版本；让学生刷新一次网页（通常会自己刷新，不需要重扫）。</p></details>
+          <details><summary>「学生状态」一直空白？</summary><p>表示学生还没提交或还没回传，不是掉线。在线与已提交人数看「课堂入口」下方统计；学生提交判断后这里会显示场景、章节、课程进度和判断状态。</p></details>
+          <details><summary>局域网学生打不开网址？</summary><p>确认学生设备和教师机在同一 WiFi；使用「课堂入口」显示的地址，不要用 127.0.0.1；先点「本机试看」确认教师机自己能打开。</p></details>
+          <details><summary>教师端显示「配对码缺失或已更新」？</summary><p>服务重启过，配对码变了。请用服务窗口里新给出的完整教师端地址重新打开本页。</p></details>
+          <details><summary>保存文案失败怎么办？</summary><p>看底部红字：常见原因是阶段标题为空、单条超长，或服务被关掉。按提示修改后重试；服务未启动时重新运行启动命令。</p></details>
+          <details><summary>学生主机（Godot 桌面版）连不上？</summary><p>展开「更多工具 → 学生主机」，点「复制主机启动命令」按提示配置；在线主机数量会同步显示在「课堂入口」统计里。</p></details>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+<div id="guideLightbox" aria-hidden="true"><img alt="图解放大预览"></div>
 <script>
 /* ============================================================
  * 《折叠的山河》教师战役地图 V19 — E方向品质升级
@@ -265,6 +751,18 @@
  * 发布仅发送课程状态；截止、揭示与会议门禁由 server.js 再校验。
  * ============================================================ */
 var TOKEN = new URLSearchParams(location.search).get("token") || "";
+var EDITION = document.documentElement.getAttribute("data-edition") || "lecture";
+(function () {
+  var chip = document.getElementById("editionChip");
+  if (EDITION === "maoxuan") {
+    document.title = "折叠的山河 · 教师讲读台（毛选讲课版）";
+    var sub = document.querySelector(".brand span");
+    if (sub) sub.textContent = "教师讲读台 · 毛选讲课版";
+    if (chip) chip.textContent = "毛选讲课版";
+  } else if (chip) {
+    chip.textContent = "正常讲座版";
+  }
+})();
 var canvas = document.getElementById("map");
 var ctx = canvas.getContext("2d");
 var data = null;
@@ -286,13 +784,14 @@ var pendingLabels = [];
 
 /* ---------- 配色（历史档案 · 课堂投影可读） ---------- */
 var COL = {
-  paper: "#e2d1a8",
+  paper: "#fcfaf4",
   red: "#b23a2e", redDark: "#7c2118",
   blue: "#2f4d8c", blueDark: "#1d3260",
   ochre: "#9a6a22", ochreDark: "#6e4a14",
   river: "#2b6b8f", riverEdge: "#143d56",
   ink: "#2c2216", inkSoft: "#4a3a24"
 };
+var PROV_LABEL_OVERRIDE = { "四川": [105.12, 28.80], "重庆": [106.70, 28.86], "贵州": [107.30, 27.30], "云南": [104.45, 27.42] };
 
 function $(id) { return document.getElementById(id); }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -397,11 +896,14 @@ function spanFor(chapter) {
   var m = (data && data.map_view && data.map_view.node_span_km) || {};
   return Number(m[chapter] || (data && data.map_view && data.map_view.default_span_km) || 70);
 }
+function mapExtent() {
+  if (data && data.provinces_bbox) return data.provinces_bbox.slice();
+  return (data && data.map_view && data.map_view.global_bbox) ? data.map_view.global_bbox.slice() : [103.8, 26.65, 108.15, 29.15];
+}
 function bboxFor(s) {
   var scope = s.map_scope || (s.focus_location ? "event" : "global");
   if (scope === "global") {
-    var r = data && data.map_view && data.map_view.global_bbox;
-    return r ? r.slice() : [104.6, 26.8, 107.3, 29.0];
+    return mapExtent();
   }
   var f = s.focus_location || (node(s.chapter_id) ? node(s.chapter_id).location_id : "gouba");
   var l = loc(f);
@@ -423,12 +925,10 @@ function displayBBox(b, W, H) {
   var out = b.slice();
   if (cur < aspectCanvas) { wKm = hKm * aspectCanvas; var dLon = (wKm / kmLon) / 2; out = [cLon - dLon, b[1], cLon + dLon, b[3]]; }
   else if (cur > aspectCanvas) { hKm = wKm / aspectCanvas; var dLat = (hKm / 111.133) / 2; out = [b[0], cLat - dLat, b[2], cLat + dLat]; }
-  var g = (data.map_view && data.map_view.global_bbox) || [104.6, 26.8, 107.3, 29.0];
-  var wOut = out[2] - out[0], hOut = out[3] - out[1];
-  if (out[0] < g[0]) { out[0] = g[0]; out[2] = g[0] + wOut; }
-  if (out[2] > g[2]) { out[2] = g[2]; out[0] = g[2] - wOut; }
-  if (out[1] < g[1]) { out[1] = g[1]; out[3] = g[1] + hOut; }
-  if (out[3] > g[3]) { out[3] = g[3]; out[1] = g[3] - hOut; }
+  var g = mapExtent();
+  /* 填满画布而外扩时，不越过省界底图范围；两侧留白对称 */
+  if (out[0] < g[0] || out[2] > g[2]) { out[0] = g[0]; out[2] = g[2]; }
+  if (out[1] < g[1] || out[3] > g[3]) { out[1] = g[1]; out[3] = g[3]; }
   return out;
 }
 function reliefFor(bbox) {
@@ -538,17 +1038,16 @@ function render() {
     ctx.restore();
   }
   $("footInfo").textContent = "视野 " + Math.round(spanFor(preview.chapter_id)) + " km · " +
-    (reliefFor(bbox) ? reliefFor(bbox).note : "") + " · 底图为DEM晕渲（非卫星影像）";
+    " · 底图为简易示意地图（今省界示意，非精确还原）";
   updateDebug();
 }
 
 /* 通用场景绘制：vg 为投影视图，clip 为圆形裁剪（放大镜用） */
 function drawScene(vg, bbox, clip) {
-  /* 纸面 */
+  /* 白纸底 */
   ctx.fillStyle = COL.paper;
   ctx.fillRect(0, 0, vg.w, vg.h);
-  drawRelief(vg, bbox, clip);
-  if (!clip) drawGraticule(vg, bbox);
+  drawProvinces(vg, bbox, clip);
   drawRivers(vg, bbox, clip);
   if (militaryAllowed() && preview.map_scope !== "global" && !localReview) {
     drawRoutes(vg, bbox, clip);
@@ -556,12 +1055,60 @@ function drawScene(vg, bbox, clip) {
     drawBattles(vg, bbox, clip);
   }
   drawCampaign(vg, bbox, clip);
+  drawProvinceLabels(vg, bbox);
   drawLocations(vg, bbox, clip);
   if (clip) { pendingLabels = []; } else { flushLabels(); }
   if (!clip) {
     drawFocus(vg, bbox);
     drawOverlays(vg, bbox);
   }
+}
+
+/* 简易白底省界地图：今省界示意 + 省名大字（与 Godot 桌 A、视频白地图同一份省界数据） */
+function drawProvinces(vg, bbox, clip) {
+  if (!layerOn("terrain")) return;
+  var ps = (data && data.provinces) || [];
+  if (!ps.length) return;
+  ctx.save();
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(132,112,84,0.46)";
+  ctx.lineWidth = 1.15;
+  ctx.setLineDash([5, 4]);
+  for (var i = 0; i < ps.length; i++) {
+    var lines = ps[i].polylines || [];
+    for (var j = 0; j < lines.length; j++) {
+      var line = lines[j] || [];
+      if (line.length < 2) continue;
+      ctx.beginPath();
+      for (var k = 0; k < line.length; k++) {
+        var pt = line[k];
+        if (!pt || pt.length < 2) continue;
+        var q = projectV(vg, Number(pt[0]), Number(pt[1]));
+        if (k === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function drawProvinceLabels(vg, bbox) {
+  if (!layerOn("terrain")) return;
+  var ps = (data && data.provinces) || [];
+  if (!ps.length) return;
+  ctx.save();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "700 26px 'Noto Serif SC','Songti SC','SimSun',serif";
+  for (var i = 0; i < ps.length; i++) {
+    var p = ps[i];
+    var at = PROV_LABEL_OVERRIDE[p.name] || p.label_at;
+    if (!at || at.length < 2) continue;
+    if (at[0] < bbox[0] || at[0] > bbox[2] || at[1] < bbox[1] || at[1] > bbox[3]) continue;
+    var q = projectV(vg, Number(at[0]), Number(at[1]));
+    if (q.x < -40 || q.x > vg.w + 40 || q.y < -40 || q.y > vg.h + 40) continue;
+    ctx.fillStyle = "rgba(126,104,74,0.30)";
+    ctx.fillText(String(p.name || "").split("").join(" "), q.x, q.y);
+  }
+  ctx.restore();
 }
 
 /* 地形晕渲：多方向光照 + 暖色纸感着色（同一 DEM，不新增数据）
@@ -605,15 +1152,15 @@ function drawReliefLayer(vg, bbox, layer, clip, isBase) {
   if (dw <= 0.5 || dh <= 0.5) return;
   ctx.save();
   if (clip) { ctx.beginPath(); ctx.arc(clip.x, clip.y, clip.r, 0, Math.PI * 2); ctx.clip(); }
-  /* 底图压平一点，细节层保留对比；两者色阶接近，避免拼块边缘突兀 */
-  ctx.filter = isBase ? "contrast(1.02) saturate(0.66) brightness(1.05)" : "contrast(1.09) saturate(0.78) brightness(0.965)";
+  /* 白模底图：直接读白模晕渲，轻提对比，保留山形层次；不再叠暖棕纸感罩层 */
+  ctx.filter = isBase ? "contrast(1.14) saturate(0.92) brightness(1.0)" : "contrast(1.16) saturate(0.95) brightness(0.985)";
   ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, p0.x, p0.y, dw, dh);
   if (!isBase && dw * dh < 2400000) {
     /* 反向补光（南东向低透明），形成山体体积感；大视野时省略以省 GPU */
     ctx.save();
     ctx.beginPath(); ctx.rect(p0.x, p0.y, dw, dh); ctx.clip();
-    ctx.globalAlpha = 0.18;
-    ctx.filter = "contrast(1.08) brightness(1.08)";
+    ctx.globalAlpha = 0.10;
+    ctx.filter = "contrast(1.10) brightness(1.02)";
     ctx.translate(p0.x + dw, p0.y);
     ctx.scale(-1, 1);
     ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, 0, 0, dw, dh);
@@ -621,9 +1168,6 @@ function drawReliefLayer(vg, bbox, layer, clip, isBase) {
   }
   ctx.globalAlpha = 1;
   ctx.filter = "none";
-  /* 暖色纸感罩层（档案纸） */
-  ctx.fillStyle = isBase ? "rgba(122,84,36,0.10)" : "rgba(122,84,36,0.11)";
-  ctx.fillRect(p0.x, p0.y, dw, dh);
   ctx.restore();
 }
 function drawRelief(vg, bbox, clip) {
@@ -654,7 +1198,7 @@ function drawGraticule(vg, bbox) {
     /* 经度注记放底边（避开顶部标题横幅），纸底描边；概览小窗下不注记 */
     var ltx = clamp(x - 16, 4, vg.w - 46), lty = vg.h - 32;
     if (ltx < vg.w - 200) {
-      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,226,192,0.85)";
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(252,250,244,0.92)";
       ctx.strokeText(lon.toFixed(2) + "°E", ltx, lty);
       ctx.lineWidth = 1; ctx.fillStyle = "rgba(70,52,28,0.78)";
       ctx.fillText(lon.toFixed(2) + "°E", ltx, lty);
@@ -663,7 +1207,7 @@ function drawGraticule(vg, bbox) {
   for (var lat = Math.ceil(bbox[1] / step) * step; lat < bbox[3]; lat += step) {
     var y = projectV(vg, bbox[0], lat).y;
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(vg.w, y); ctx.stroke();
-    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,226,192,0.85)";
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(252,250,244,0.92)";
     ctx.strokeText(lat.toFixed(2) + "°N", 6, y + 3);
     ctx.lineWidth = 1; ctx.fillStyle = "rgba(70,52,28,0.78)";
     ctx.fillText(lat.toFixed(2) + "°N", 6, y + 3);
@@ -701,7 +1245,7 @@ function drawRivers(vg, bbox, clip) {
     var mp = projectV(vg, mid[0], mid[1]);
     if (mp.x > 20 && mp.x < vg.w - 60 && mp.y > 20 && mp.y < vg.h - 30) {
       ctx.font = "italic 12px 'Noto Serif SC','SimSun',serif";
-      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(226,209,168,0.9)";
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(252,250,244,0.95)";
       ctx.strokeText("赤水河", mp.x, mp.y - 6);
       ctx.fillStyle = "#1d4e6b";
       ctx.fillText("赤水河", mp.x, mp.y - 6);
@@ -911,9 +1455,13 @@ function drawLocations(vg, bbox, clip) {
     }
     /* 字号/字重/颜色分级 */
     var name = l.historical_name + (est ? "（推定）" : "");
-    if (t === 1) { haloLabel(p.x + 8, p.y + 4, name, COL.ink, 15, 1, false, "700"); }
-    else if (t === 2) { haloLabel(p.x + 7, p.y + 3, name, COL.ink, 12, 2, false, "600"); }
-    else { haloLabel(p.x + 6, p.y + 2, name, COL.inkSoft, 10, 5, false, "400 italic"); }
+    /* 核心地点标签避开焦点旗环与苟坝会议小房子 */
+    var isFocus = preview.focus_location === l.location_id;
+    var offX = isFocus ? 22 : (l.location_id === "gouba" ? 12 : (t === 1 ? 8 : (t === 2 ? 7 : 6)));
+    var offY = l.location_id === "gouba" ? 16 : (t === 1 ? 4 : (t === 2 ? 3 : 2));
+    if (t === 1) { haloLabel(p.x + offX, p.y + offY, name, COL.ink, 15, 1, false, "700"); }
+    else if (t === 2) { haloLabel(p.x + offX, p.y + offY, name, COL.ink, 12, 2, false, "600"); }
+    else { haloLabel(p.x + offX, p.y + offY, name, COL.inkSoft, 10, 5, false, "400 italic"); }
   }
 }
 
@@ -951,8 +1499,8 @@ function drawOverlays(vg, bbox) {
   ctx.font = "700 17px 'Noto Serif SC','SimSun',serif";
   var tw = ctx.measureText(title).width;
   var bx = vg.w / 2 - tw / 2 - 18, by = 14;
-  ctx.fillStyle = "rgba(238,226,192,0.92)";
-  ctx.strokeStyle = "rgba(90,60,25,0.5)";
+  ctx.fillStyle = "rgba(255,253,247,0.96)";
+  ctx.strokeStyle = "rgba(118,92,58,0.42)";
   ctx.beginPath(); ctx.rect(bx, by, tw + 36, 30); ctx.fill(); ctx.stroke();
   ctx.fillStyle = "#2c2216";
   ctx.font = "700 16px 'Noto Serif SC','SimSun',serif";
@@ -964,8 +1512,8 @@ function drawOverlays(vg, bbox) {
   var subTxt = localReview ? "1935年1—3月 · 仅教师本地预览，不发布" : "已知截止 " + preview.historical_cutoff + " · 当前教学态势";
   var subW = ctx.measureText(subTxt).width;
   /* 副标题单独纸牌：不再左对齐溢出标题框，避免压在等高线上 */
-  ctx.fillStyle = "rgba(238,226,192,0.88)";
-  ctx.strokeStyle = "rgba(90,60,25,0.32)";
+  ctx.fillStyle = "rgba(255,253,247,0.92)";
+  ctx.strokeStyle = "rgba(118,92,58,0.28)";
   ctx.beginPath(); ctx.rect(vg.w / 2 - subW / 2 - 9, by + 33, subW + 18, 19); ctx.fill(); ctx.stroke();
   ctx.fillStyle = "#6b4d20";
   ctx.textAlign = "center";
@@ -1043,7 +1591,7 @@ function drawOverlays(vg, bbox) {
 
 /* 全局概览小窗：局部战场放大时，全局与局部同时可见 */
 function drawOverview(vg, bbox) {
-  var g = (data.map_view && data.map_view.global_bbox) || [104.6, 26.8, 107.3, 29.0];
+  var g = mapExtent();
   var ow = 176, oh = 128;
   var ox = vg.w - ow - 14, oy = vg.h - oh - 44;
   ctx.save();
@@ -1051,17 +1599,27 @@ function drawOverview(vg, bbox) {
   ctx.fillRect(ox - 5, oy - 5, ow + 10, oh + 22);
   ctx.strokeStyle = "rgba(200,170,110,0.5)"; ctx.lineWidth = 1;
   ctx.strokeRect(ox - 5, oy - 5, ow + 10, oh + 22);
-  /* 缩略晕渲 */
-  var gimg = reliefImages.global;
-  if (gimg && layerOn("terrain")) {
-    ctx.globalAlpha = 0.85;
-    ctx.drawImage(gimg, ox, oy, ow, oh);
-    ctx.globalAlpha = 1;
-  } else {
-    ctx.fillStyle = "#d8c49a"; ctx.fillRect(ox, oy, ow, oh);
-  }
   function ovProj(lon, lat) {
     return { x: ox + (lon - g[0]) / (g[2] - g[0]) * ow, y: oy + (g[3] - lat) / (g[3] - g[1]) * oh };
+  }
+  /* 白底缩略省界 */
+  ctx.fillStyle = "#fcfaf4"; ctx.fillRect(ox, oy, ow, oh);
+  if (layerOn("terrain") && data.provinces) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(132,112,84,0.5)"; ctx.lineWidth = 0.55; ctx.setLineDash([2, 2]);
+    for (var pi = 0; pi < data.provinces.length; pi++) {
+      var pl = data.provinces[pi].polylines || [];
+      for (var pj = 0; pj < pl.length; pj++) {
+        var line = pl[pj]; if (!line || line.length < 2) continue;
+        ctx.beginPath();
+        for (var pk = 0; pk < line.length; pk++) {
+          var q = ovProj(Number(line[pk][0]), Number(line[pk][1]));
+          if (pk === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
   /* 四渡编号 */
   visibleCampaign().forEach(function (e) {
@@ -1115,7 +1673,7 @@ function putLabel(p) {
   }
   if (!chosen) { ctx.restore(); return; }
   /* 光晕描边：档案地图字感，不压军事符号（避让已处理） */
-  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(238,226,192,0.92)";
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(252,250,244,0.95)";
   ctx.strokeText(p.text, chosen.x + 2, chosen.y + sz);
   ctx.fillStyle = p.color;
   ctx.fillText(p.text, chosen.x + 2, chosen.y + sz);
@@ -1312,7 +1870,7 @@ function updateUI() {
   $("modeChip").textContent = (preview.map_scope === "global" ? "全局态势" : "事件聚焦") + " · " + (localReview ? "教师复盘" : preview.historical_cutoff);
   $("focus").value = preview.focus_location || "";
   $("focusMeta").textContent = l ? ("精度：" + l.precision + "\n来源：" + l.source) : "";
-  $("mapState").textContent = (preview.map_mode === "terrain_3d" ? "桌 B：三维地形" : "桌 A：二维地图") +
+  $("mapState").textContent = (preview.map_mode === "terrain_3d" ? "桌 B：三维地形" : "桌 A：简易省界图") +
     " ｜ " + (preview.scene_mode === "meeting" ? "苟坝会议中" : "研究室");
   var cbs = document.querySelectorAll("[data-layer]");
   for (var k = 0; k < cbs.length; k++) {
@@ -1332,10 +1890,11 @@ function updateUI() {
   var events = visibleCampaign(), legend = $("campaignLegend");
   legend.textContent = "① 渡河阶段 · 镇级候选定位\n";
   events.forEach(function(e) { legend.textContent += "\n" + e.order + " " + e.title + " · " + e.date_label + "\n" + e.direction_label + "：" + (e.summary_lines || []).join("；") + "\n"; });
-  if (!events.length) legend.textContent += "当前仅供地点与地形观察，后续渡河信息尚未开放。\n";
+  if (!events.length) legend.textContent += "当前仅供地点与省界观察，后续渡河信息尚未开放。\n";
   legend.textContent += "\n箭头只示东西方位，不是行军轨迹。\n教学示意 · 非精确还原 · 非审图成果\n时序依据：中国军网、中央网信办";
   $("gateInfo").textContent = "已开放渡河阶段 " + events.length + " / 4";
   updateStudent();
+  updateCopyMeta();
   updateDebug();
 }
 function updateStudent() {
@@ -1511,6 +2070,310 @@ function publish() {
   });
 }
 
+/* ---------------- 文案编辑（按版本覆盖保存，学生端即时同步） ---------------- */
+var copyEdited = {};
+var copyStageId = null;
+var copySaving = false;
+var COPY_FIELD_DEFS = [
+  { key: "title", label: "阶段标题", tag: "input" },
+  { key: "date_label", label: "日期", tag: "input" },
+  { key: "summary", label: "一句话概述", tag: "textarea", rows: 2 },
+  { key: "question", label: "本阶段问题", tag: "textarea", rows: 2 },
+  { key: "background", label: "背景（每行一段）", tag: "textarea", rows: 5, array: true },
+  { key: "known", label: "已知（每行一条）", tag: "textarea", rows: 4, array: true },
+  { key: "unknown", label: "尚未知（每行一条）", tag: "textarea", rows: 3, array: true },
+  { key: "observe", label: "沙盘观察（每行一条）", tag: "textarea", rows: 3, array: true },
+  { key: "later", label: "历史后来（每行一段）", tag: "textarea", rows: 5, array: true },
+  { key: "next_hint", label: "下一步提示", tag: "input" }
+];
+function copySetEdited(list) {
+  copyEdited = {};
+  (list || []).forEach(function (id) { copyEdited[id] = true; });
+}
+function copyStageNodes() {
+  return (data && data.nodes ? data.nodes.slice() : []).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+}
+function showCopyMsg(text, cls) {
+  var el = $("copyMsg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = cls || "";
+}
+function updateCopyMeta() {
+  var n = preview ? node(preview.chapter_id) : null;
+  var edited = !!(n && copyEdited[n.id]);
+  var el = $("copyMeta");
+  if (el) {
+    el.textContent = edited
+      ? "本阶段已自定义（学生端已生效） · 可再次修改或恢复默认。"
+      : "可改标题、问题、背景与史料；保存后学生端即时更新。";
+  }
+  var btn = $("openCopy");
+  if (btn) btn.textContent = edited ? "编辑本阶段文案（已修改）" : "编辑本阶段文案";
+}
+function refreshChapterListLabels() {
+  var btns = document.querySelectorAll("#chapterList button");
+  for (var i = 0; i < btns.length; i++) {
+    var n = node(btns[i].dataset.id);
+    if (!n) continue;
+    btns[i].textContent = n.order + ". " + n.title;
+    var date = document.createElement("em");
+    date.textContent = n.date_label;
+    btns[i].appendChild(date);
+  }
+}
+function renderCopyStages() {
+  var host = $("copyStages");
+  if (!host) return;
+  host.innerHTML = "";
+  copyStageNodes().forEach(function (n) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.dataset.id = n.id;
+    b.textContent = n.order + " · " + (n.title || n.id);
+    if (n.id === copyStageId) b.className = "active";
+    if (copyEdited[n.id]) b.className = (b.className ? b.className + " " : "") + "edited";
+    b.title = copyEdited[n.id] ? "此阶段文案已修改" : "点击编辑此阶段";
+    b.addEventListener("click", function () {
+      if (n.id === copyStageId) return;
+      selectCopyStage(n.id);
+    });
+    host.appendChild(b);
+  });
+}
+function buildCopyForm(n) {
+  var form = $("copyForm");
+  if (!form) return;
+  form.innerHTML = "";
+  var tip = document.createElement("div");
+  tip.className = "hint";
+  tip.style.cssText = "font-size:11.5px;color:#8f836e;line-height:1.6";
+  tip.textContent = "修改后点“保存并生效”才会推送到学生端；切换阶段不会自动保存。列表类字段每行一条，空行会被忽略。";
+  form.appendChild(tip);
+  COPY_FIELD_DEFS.forEach(function (f) {
+    var wrap = document.createElement("div");
+    wrap.className = "copyField";
+    var lab = document.createElement("label");
+    lab.htmlFor = "cf_" + f.key;
+    lab.textContent = f.label;
+    wrap.appendChild(lab);
+    var el = document.createElement(f.tag === "textarea" ? "textarea" : "input");
+    if (f.tag === "textarea") el.rows = f.rows || 3;
+    el.id = "cf_" + f.key;
+    el.dataset.key = f.key;
+    var v = n ? n[f.key] : "";
+    if (f.array) el.value = Array.isArray(v) ? v.join("\n") : (v || "");
+    else el.value = v == null ? "" : String(v);
+    wrap.appendChild(el);
+    form.appendChild(wrap);
+  });
+}
+function selectCopyStage(id) {
+  var n = node(id);
+  if (!n) return;
+  copyStageId = id;
+  renderCopyStages();
+  buildCopyForm(n);
+  showCopyMsg("", "");
+}
+function openCopyEditor(stageId) {
+  var modal = $("copyModal");
+  if (!modal || !data) return;
+  var ed = $("copyEdLabel");
+  if (ed) ed.textContent = EDITION === "maoxuan" ? "· 毛选讲课版" : "· 正常讲座版";
+  var sc = $("copyScope");
+  if (sc) sc.textContent = EDITION === "maoxuan" ? "独立保存 · 不影响讲座版" : "独立保存 · 不影响毛选版";
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  showCopyMsg("", "");
+  selectCopyStage(stageId || (preview && preview.chapter_id) || (copyStageNodes()[0] && copyStageNodes()[0].id));
+  fetch(api("/api/copy"), { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error("copy load failed");
+    return r.json();
+  }).then(function (j) {
+    if (!j || !j.ok) return;
+    copySetEdited(j.edited || []);
+    renderCopyStages();
+    updateCopyMeta();
+  }).catch(function () { /* 离线或旧服务：仍可本地查看，保存时会报错 */ });
+}
+function closeCopyEditor() {
+  var modal = $("copyModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
+function collectCopyFields() {
+  var out = {};
+  COPY_FIELD_DEFS.forEach(function (f) {
+    var el = $("cf_" + f.key);
+    if (!el) return;
+    if (f.array) {
+      out[f.key] = el.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    } else {
+      out[f.key] = el.value.trim();
+    }
+  });
+  return out;
+}
+function saveCopy() {
+  if (copySaving || !copyStageId) return;
+  var fields = collectCopyFields();
+  if (!fields.title) {
+    showCopyMsg("阶段标题不能为空。", "err");
+    var t = $("cf_title"); if (t) t.focus();
+    return;
+  }
+  copySaving = true;
+  var btn = $("saveCopy");
+  if (btn) { btn.disabled = true; btn.textContent = "保存中…"; }
+  fetch(api("/api/copy"), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chapter_id: copyStageId, fields: fields })
+  }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); }).then(function (res) {
+    if (!res.ok || !res.json || !res.json.ok) throw new Error((res.json && res.json.error) || "保存失败");
+    var j = res.json;
+    var n = node(copyStageId);
+    if (n && j.node) {
+      Object.keys(j.node).forEach(function (k) { n[k] = j.node[k]; });
+    }
+    copySetEdited(j.edited || []);
+    refreshChapterListLabels();
+    renderCopyStages();
+    if (n) buildCopyForm(n);
+    updateUI();
+    render();
+    updateCopyMeta();
+    showCopyMsg("已保存并推送到学生端（revision " + j.revision + "）。", "ok");
+  }).catch(function (e) {
+    showCopyMsg("保存失败：" + (e && e.message === "copy load failed" ? "服务未连接" : (e.message || e)), "err");
+  }).finally(function () {
+    copySaving = false;
+    if (btn) { btn.disabled = false; btn.textContent = "保存并生效"; }
+  });
+}
+function resetCopy() {
+  if (!copyStageId) return;
+  if (!window.confirm("确定把本阶段文案恢复为默认稿吗？此操作会立即同步到学生端。")) return;
+  var btn = $("resetCopy");
+  if (btn) btn.disabled = true;
+  fetch(api("/api/copy/reset"), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chapter_id: copyStageId })
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.ok) throw new Error((j && j.error) || "恢复失败");
+    var n = node(copyStageId);
+    if (n && j.node) {
+      Object.keys(j.node).forEach(function (k) { n[k] = j.node[k]; });
+    }
+    copySetEdited(j.edited || []);
+    refreshChapterListLabels();
+    renderCopyStages();
+    if (n) buildCopyForm(n);
+    updateUI();
+    render();
+    updateCopyMeta();
+    showCopyMsg("已恢复默认文案并同步学生端。", "ok");
+  }).catch(function (e) {
+    showCopyMsg("恢复失败：" + (e && e.message || e), "err");
+  }).finally(function () {
+    if (btn) btn.disabled = false;
+  });
+}
+function bindCopyEditor() {
+  var top = $("openCopyTop"), card = $("openCopy");
+  if (top) top.addEventListener("click", function () { openCopyEditor(); });
+  if (card) card.addEventListener("click", function () { openCopyEditor(); });
+  var close = $("closeCopy");
+  if (close) close.addEventListener("click", closeCopyEditor);
+  var modal = $("copyModal");
+  if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) closeCopyEditor(); });
+  var save = $("saveCopy");
+  if (save) save.addEventListener("click", saveCopy);
+  var reset = $("resetCopy");
+  if (reset) reset.addEventListener("click", resetCopy);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && modal && modal.classList.contains("open")) closeCopyEditor();
+  });
+  fetch(api("/api/copy"), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (j && j.ok) { copySetEdited(j.edited || []); updateCopyMeta(); renderCopyStages(); }
+  }).catch(function () {});
+}
+
+/* ---------------- 使用说明（页面内图解） ---------------- */
+var guideCurrentTab = "start";
+function showGuideTab(tab) {
+  guideCurrentTab = tab || "start";
+  var tabs = document.querySelectorAll("#guideModal [data-gtab]");
+  for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle("active", tabs[i].dataset.gtab === guideCurrentTab);
+  var panes = document.querySelectorAll("#guideModal [data-gpanel]");
+  for (var k = 0; k < panes.length; k++) panes[k].classList.toggle("active", panes[k].dataset.gpanel === guideCurrentTab);
+  var body = document.querySelector("#guideModal .guideBody");
+  if (body) body.scrollTop = 0;
+}
+function openGuide(tab) {
+  var modal = $("guideModal");
+  if (!modal) return;
+  var ed = $("guideEdLabel");
+  if (ed) ed.textContent = EDITION === "maoxuan" ? "· 毛选讲课版" : "· 正常讲座版";
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  showGuideTab(tab || guideCurrentTab || "start");
+}
+function closeGuide() {
+  var modal = $("guideModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+  closeGuideLightbox();
+}
+function openGuideLightbox(src, alt) {
+  var lb = $("guideLightbox");
+  if (!lb) return;
+  var img = lb.querySelector("img");
+  if (img) { img.src = src; img.alt = alt || "图解放大预览"; }
+  lb.classList.add("open");
+  lb.setAttribute("aria-hidden", "false");
+}
+function closeGuideLightbox() {
+  var lb = $("guideLightbox");
+  if (!lb) return;
+  lb.classList.remove("open");
+  lb.setAttribute("aria-hidden", "true");
+}
+function bindGuide() {
+  var open = $("openGuideTop");
+  if (open) open.addEventListener("click", function () { openGuide("start"); });
+  var close = $("closeGuide");
+  if (close) close.addEventListener("click", closeGuide);
+  var modal = $("guideModal");
+  if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) closeGuide(); });
+  var tabs = document.querySelectorAll("#guideModal [data-gtab]");
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener("click", function () { showGuideTab(this.dataset.gtab); });
+  }
+  function goCopy() {
+    closeGuide();
+    openCopyEditor();
+  }
+  var c1 = $("guideOpenCopyHead"), c2 = $("guideOpenCopyBtn");
+  if (c1) c1.addEventListener("click", goCopy);
+  if (c2) c2.addEventListener("click", goCopy);
+  var imgs = document.querySelectorAll("#guideModal img[data-zoom]");
+  for (var k = 0; k < imgs.length; k++) {
+    imgs[k].addEventListener("click", function () { openGuideLightbox(this.src, this.alt); });
+  }
+  var lb = $("guideLightbox");
+  if (lb) lb.addEventListener("click", closeGuideLightbox);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (lb && lb.classList.contains("open")) { closeGuideLightbox(); return; }
+    if (modal && modal.classList.contains("open")) closeGuide();
+  });
+}
+
 /* ---------------- 连接 ---------------- */
 function connectWS() {
   var proto = location.protocol === "https:" ? "wss" : "ws";
@@ -1589,19 +2452,15 @@ fetch(api("/api/data")).then(function (r) {
   hosts = d.hosts || [];
   renderHosts();
   preview = mapAccess(d.state);
-  var layers = (data.relief && data.relief.layers) || [];
-  layers.forEach(function (l) {
-    var img = new Image();
-    img.onload = function () { render(); };
-    img.src = "/assets/" + (l.id === "zg" ? "zg_relief.jpg" : "global_relief.jpg");
-    reliefImages[l.id] = img;
-  });
   buildControls();
   var t = preview.time_sort;
   var ticks = $("timeTicks");
   var minT = Number(data.map_view.time_min || 8), maxT = Number(data.map_view.time_max || 18);
   $("time").min = minT; $("time").max = maxT;
   fitBBox(bboxFor(preview));
+  updateCopyMeta();
+  bindCopyEditor();
+  bindGuide();
   updateUI();
   render();
   connectWS();

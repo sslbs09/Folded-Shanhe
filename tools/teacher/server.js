@@ -42,6 +42,17 @@ function arg(name, def) {
 }
 const PORT = parseInt(arg("--port", "8765"), 10);
 const LAN = args.includes("--lan");
+// 双版本：lecture=正常讲座版（默认）；maoxuan=毛选讲课版。可由启动参数、环境变量或页面 ?edition= 预览覆盖。
+function normalizeEdition(v) {
+  return String(v || "").trim().toLowerCase() === "maoxuan" ? "maoxuan" : "lecture";
+}
+const EDITION = normalizeEdition(process.env.SHANHE_EDITION || arg("--edition", "lecture"));
+function applyEditionAttr(html, ed) {
+  const e = normalizeEdition(ed);
+  return html.replace(/<html([^>]*)>/i, function (m, attrs) {
+    return '<html' + String(attrs || '').replace(/\sdata-edition="[^"]*"/g, '') + ' data-edition="' + e + '">';
+  });
+}
 // 每次启动生成随机配对码；也可由环境变量提供（不写入源码）
 const TOKEN = process.env.SHANHE_TEACHER_TOKEN || arg("--token", "") || crypto.randomBytes(12).toString("base64url");
 const ROOT = path.resolve(__dirname, "../..");
@@ -54,6 +65,7 @@ const P_SOURCES = path.join(ROOT, "data", "history", "sources.json");
 const P_VIEW = path.join(ROOT, "data", "experience", "map_view.json");
 const P_RIVER = path.join(ROOT, "data", "terrain_real", "chishui_river_layer.json");
 const P_CAMPAIGN = path.join(ROOT, "data", "prototype", "campaign_routes_1935.json");
+const P_PROVINCES = path.join(ROOT, "data", "prototype", "provinces_plan.json");
 const P_RELIEF = path.join(ROOT, "data", "terrain_real", "hillshade", "manifest.json");
 const P_GLOBAL_IMG = path.join(ROOT, "data", "terrain_real", "hillshade", "global_relief.jpg");
 const P_ZG_IMG = path.join(ROOT, "data", "terrain_real", "hillshade", "zg_relief.jpg");
@@ -61,6 +73,7 @@ const P_INDEX = path.join(__dirname, "index.html");
 const P_STUDENT = path.join(__dirname, "student.html");
 const P_QR = path.join(__dirname, "student-qr.png");
 const P_QR_PY = path.join(__dirname, "make_qr.py");
+const P_GUIDE_DIR = path.join(__dirname, "guide");
 const P_TERRAIN_GLB = path.join(ROOT, "assets", "terrain", "shanhe_terrain.glb");
 
 // 数据文件路径全部是编译期常量；不接受请求参数拼路径。
@@ -76,6 +89,96 @@ try { riverRoot = JSON.parse(fs.readFileSync(P_RIVER, "utf8")); } catch (e) { /*
 const relief = JSON.parse(fs.readFileSync(P_RELIEF, "utf8"));
 const campaignData = JSON.parse(fs.readFileSync(P_CAMPAIGN, "utf8"));
 const campaign = campaignData.routes || [];
+let provinces = [];
+let provincesBBox = null;
+try {
+  const pr = JSON.parse(fs.readFileSync(P_PROVINCES, "utf8"));
+  provinces = pr.provinces || [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of provinces) {
+    for (const line of p.polylines || []) {
+      for (const pt of line) {
+        if (!Array.isArray(pt) || pt.length < 2) continue;
+        x0 = Math.min(x0, Number(pt[0])); x1 = Math.max(x1, Number(pt[0]));
+        y0 = Math.min(y0, Number(pt[1])); y1 = Math.max(y1, Number(pt[1]));
+      }
+    }
+  }
+  if (isFinite(x0) && isFinite(x1) && x1 > x0 && y1 > y0) {
+    /* 留一点边距，让省界与省名不贴画布边 */
+    const padX = 0.16, padY = 0.16;
+    provincesBBox = [x0 - padX, y0 - padY, x1 + padX, y1 + padY];
+  }
+} catch (e) { /* 省界层可选；缺失时退回地形晕渲范围 */ }
+
+/* ---------- 教师端文案编辑：按版本落盘覆盖，不改原始 timeline_nodes.json ---------- */
+const P_COPY_DIR = path.join(ROOT, "data", "copy_overrides");
+const P_COPY_FILE = path.join(P_COPY_DIR, EDITION + ".json");
+const COPY_STRING_FIELDS = { title: 80, date_label: 80, summary: 600, question: 400, next_hint: 400, note: 600 };
+const COPY_ARRAY_FIELDS = ["background", "known", "unknown", "observe", "later"];
+const COPY_ALL_FIELDS = Object.keys(COPY_STRING_FIELDS).concat(COPY_ARRAY_FIELDS);
+const copyDefaults = JSON.parse(JSON.stringify(nodes));
+let copyOverrides = {};
+try {
+  if (fs.existsSync(P_COPY_FILE)) {
+    const j = JSON.parse(fs.readFileSync(P_COPY_FILE, "utf8"));
+    if (j && typeof j === "object" && !Array.isArray(j)) copyOverrides = j;
+  }
+} catch (e) { console.log("[teacher] 文案覆盖文件无效，已忽略:", e.message); }
+
+function copyFieldsOf(n) {
+  const out = {};
+  for (const k of COPY_ALL_FIELDS) {
+    const v = n[k];
+    out[k] = Array.isArray(v) ? v.slice() : (v == null ? "" : String(v));
+  }
+  return out;
+}
+function applyNodeCopy(n, ov) {
+  if (!n || !ov) return;
+  for (const k of Object.keys(COPY_STRING_FIELDS)) {
+    if (typeof ov[k] === "string") n[k] = ov[k];
+  }
+  for (const k of COPY_ARRAY_FIELDS) {
+    if (Array.isArray(ov[k])) n[k] = ov[k].slice();
+  }
+}
+function applyAllCopy() {
+  for (const n of nodes) {
+    const base = copyDefaults.find(x => x.id === n.id);
+    if (base) for (const k of COPY_ALL_FIELDS) n[k] = Array.isArray(base[k]) ? base[k].slice() : base[k];
+    if (copyOverrides[n.id]) applyNodeCopy(n, copyOverrides[n.id]);
+  }
+}
+function saveCopyOverrides() {
+  fs.mkdirSync(P_COPY_DIR, { recursive: true });
+  fs.writeFileSync(P_COPY_FILE, JSON.stringify(copyOverrides, null, 2) + "\n", "utf8");
+}
+function sanitizeCopyPatch(src) {
+  const patch = {};
+  if (!src || typeof src !== "object") throw new Error("没有可保存的内容");
+  for (const k of Object.keys(COPY_STRING_FIELDS)) {
+    if (!(k in src)) continue;
+    if (typeof src[k] !== "string") throw new Error("字段格式不对：" + k);
+    const v = src[k].replace(/\r\n/g, "\n").trim();
+    if (v.length > COPY_STRING_FIELDS[k]) throw new Error("内容太长（最多 " + COPY_STRING_FIELDS[k] + " 字）：" + k);
+    patch[k] = v;
+  }
+  if ("title" in patch && !patch.title) throw new Error("阶段标题不能为空");
+  for (const k of COPY_ARRAY_FIELDS) {
+    if (!(k in src)) continue;
+    let arr = src[k];
+    if (typeof arr === "string") arr = arr.split(/\r?\n/);
+    if (!Array.isArray(arr)) throw new Error("字段格式不对：" + k);
+    const clean = arr.map(x => String(x == null ? "" : x).trim()).filter(Boolean);
+    if (clean.length > 40) throw new Error("条目太多（最多 40 条）：" + k);
+    for (const s of clean) if (s.length > 1200) throw new Error("单条内容太长（最多 1200 字）：" + k);
+    patch[k] = clean;
+  }
+  if (!Object.keys(patch).length) throw new Error("没有可保存的字段");
+  return patch;
+}
+applyAllCopy();
 
 const nodeTimes = {};
 for (const n of nodes) nodeTimes[n.id] = Number(n.sandbox_time == null ? 10.0 : n.sandbox_time);
@@ -471,6 +574,8 @@ function buildStudentPayload(focusId, sid) {
       modern_name: l.modern_name, longitude: l.longitude, latitude: l.latitude,
     })),
     rivers: riverRoot.segments || [],
+    provinces,
+    provinces_bbox: provincesBBox,
     routes,
     relief: { layers: (relief.layers || []).map((l) => ({ id: l.id, bbox: l.bbox })) },
     view: {
@@ -563,6 +668,17 @@ const server = http.createServer((req, res) => {
 });
 
 function handle(req, res, u) {
+  /* ---------- 使用说明图解（静态图片，教师端弹层引用） ---------- */
+  if (u.pathname.startsWith("/guide/")) {
+    const name = decodeURIComponent(u.pathname.slice(7));
+    if (!/^[A-Za-z0-9._-]+\.(png|jpg|jpeg|webp|svg)$/.test(name)) { res.writeHead(404); res.end("not found"); return; }
+    const fp = path.join(P_GUIDE_DIR, name);
+    if (!fp.startsWith(P_GUIDE_DIR) || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) { res.writeHead(404); res.end("not found"); return; }
+    const mime = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml" }[path.extname(name).toLowerCase()] || "application/octet-stream";
+    res.writeHead(200, { "content-type": mime, "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" });
+    fs.createReadStream(fp).on("error", () => { try { res.destroy(); } catch (e) {} }).pipe(res);
+    return;
+  }
   const studentPage = u.pathname === "/s" || u.pathname === "/s/" || u.pathname === "/student" || u.pathname === "/student/";
   /* ---------- 学生端（公开只读 + 提交判断） ---------- */
   if (studentPage) {
@@ -573,9 +689,10 @@ function handle(req, res, u) {
       return;
     }
     try {
-      const html = fs.readFileSync(P_STUDENT);
+      const html = fs.readFileSync(P_STUDENT, "utf8");
+      const ed = u.searchParams.get("edition") || EDITION;
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(html);
+      res.end(applyEditionAttr(html, ed));
     } catch (e) { res.writeHead(500); res.end("student.html missing"); }
     return;
   }
@@ -638,6 +755,76 @@ function handle(req, res, u) {
     return;
   }
 
+  if (u.pathname === "/api/copy") {
+    if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
+    if (req.method === "GET") {
+      json(res, 200, {
+        ok: true, edition: EDITION,
+        edited: Object.keys(copyOverrides),
+        stringFields: Object.keys(COPY_STRING_FIELDS), arrayFields: COPY_ARRAY_FIELDS,
+      });
+      return;
+    }
+    if (req.method === "POST") {
+      readBody(req, (body) => {
+        try {
+          const p = parseJsonBody(body);
+          const id = String(p.chapter_id || "");
+          const n = nodes.find(x => x.id === id);
+          if (!n) throw new Error("阶段不存在：" + id);
+          const patch = sanitizeCopyPatch(p.fields && typeof p.fields === "object" ? p.fields : p);
+          const ov = Object.assign({}, copyOverrides[id] || {}, patch);
+          // 只保存与默认稿不同的字段，便于以后判断哪些阶段被改过
+          const base = copyDefaults.find(x => x.id === id);
+          if (base) {
+            for (const k of Object.keys(ov)) {
+              const same = Array.isArray(ov[k]) && Array.isArray(base[k])
+                ? JSON.stringify(ov[k]) === JSON.stringify(base[k])
+                : ov[k] === base[k];
+              if (same) delete ov[k];
+            }
+          }
+          if (Object.keys(ov).length) copyOverrides[id] = ov; else delete copyOverrides[id];
+          saveCopyOverrides();
+          applyAllCopy();
+          state.revision++;
+          broadcast({ type: "state", state });
+          json(res, 200, { ok: true, node: copyFieldsOf(n), edited: Object.keys(copyOverrides), revision: state.revision });
+        } catch (e) {
+          json(res, 400, { ok: false, error: e.message || "保存失败" });
+        }
+      });
+      return;
+    }
+    json(res, 405, { ok: false, error: "method not allowed" });
+    return;
+  }
+  if (u.pathname === "/api/copy/reset") {
+    if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
+    if (req.method !== "POST") { json(res, 405, { ok: false, error: "method not allowed" }); return; }
+    readBody(req, (body) => {
+      try {
+        const p = parseJsonBody(body);
+        const id = String(p.chapter_id || "");
+        if (p.all === true) {
+          copyOverrides = {};
+        } else {
+          if (!nodes.find(x => x.id === id)) throw new Error("阶段不存在：" + id);
+          delete copyOverrides[id];
+        }
+        if (Object.keys(copyOverrides).length) saveCopyOverrides();
+        else { try { fs.unlinkSync(P_COPY_FILE); } catch (e) {} }
+        applyAllCopy();
+        state.revision++;
+        broadcast({ type: "state", state });
+        const n = nodes.find(x => x.id === id);
+        json(res, 200, { ok: true, node: n ? copyFieldsOf(n) : null, edited: Object.keys(copyOverrides), revision: state.revision });
+      } catch (e) {
+        json(res, 400, { ok: false, error: e.message || "恢复失败" });
+      }
+    });
+    return;
+  }
   if (u.pathname === "/api/pairing") {
     /* 教师端（回环或已带 token）读取主机配对所需信息；不带 token 的局域网请求拿不到 */
     if (!authorized(req, u)) { res.writeHead(403); res.end("pairing"); return; }
@@ -655,6 +842,8 @@ function handle(req, res, u) {
       sources,
       node_times: nodeTimes,
       rivers: riverRoot.segments || [],
+      provinces,
+      provinces_bbox: provincesBBox,
       campaign,
       campaign_data: campaignData,
       map_view: mapView,
@@ -748,9 +937,10 @@ function handle(req, res, u) {
       res.end();
       return;
     }
-    const html = fs.readFileSync(P_INDEX);
+    const html = fs.readFileSync(P_INDEX, "utf8");
+    const ed = u.searchParams.get("edition") || EDITION;
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    res.end(html);
+    res.end(applyEditionAttr(html, ed));
     return;
   }
   res.writeHead(404); res.end("not found");
@@ -919,6 +1109,7 @@ server.listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
   console.log("");
   console.log("  折叠的山河 · 课堂服务");
   console.log("  ----------------------------------------");
+  console.log("  当前版本：", EDITION === "maoxuan" ? "毛选讲课版（maoxuan）" : "正常讲座版（lecture）");
   console.log("  教师控制台：", base);
   console.log("  本次配对码（仅本次运行有效）：", TOKEN);
   if (LAN) {
