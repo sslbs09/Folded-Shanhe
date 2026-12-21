@@ -253,6 +253,31 @@
   }
   html[data-edition="maoxuan"] .headerBtn:hover { background: #b03a2c; color: #fff5e8; }
 
+  html[data-edition="lecture"] [data-card="lecture"] { display: none; }
+  html[data-edition="maoxuan"] #right > [data-card="lecture"] { order: 0; }
+  .lecCard { border: 1px solid #c9b18d; border-left: 4px solid #9c3125; background: #fffaf0; padding: 10px 12px 12px; }
+  .lecCard h2 { display: flex; align-items: center; gap: 6px; }
+  .lecBadge { margin-left: auto; font-size: 10px; font-weight: 400; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; border: 1px solid #c4b095; color: #7a6a58; }
+  .lecBadge.on { background: #9c3125; border-color: #9c3125; color: #fff5e8; }
+  .lecTitle { font-family: "Noto Serif SC","SimSun",serif; font-size: 15px; font-weight: 700; color: #201a14; line-height: 1.45; margin: 2px 0 8px; }
+  .lecBookLine { font-size: 11.5px; line-height: 1.65; color: #3a3026; margin-bottom: 8px; }
+  .lecBookLine span { display: inline-block; font-size: 10px; letter-spacing: .14em; color: #9c3125; font-weight: 600; margin-right: 6px; }
+  .lecLbl { font-size: 10px; letter-spacing: .14em; color: #8b2118; font-weight: 600; margin: 6px 0 4px; }
+  .lecCard ul { margin: 0; padding-left: 16px; }
+  .lecCard ul li { font-size: 11.5px; line-height: 1.65; color: #3a3026; margin-bottom: 2px; }
+  .lecKeys { display: flex; flex-wrap: wrap; gap: 5px; }
+  .lecKeys span { font-size: 11px; padding: 2px 7px; border-radius: 2px; background: #f1e0cb; color: #8b2118; border: 1px solid #d9c3a3; }
+  .lecTip { margin-top: 8px; padding: 7px 9px; background: #f7eedf; border: 1px dashed #d2c1a7; font-size: 11.5px; line-height: 1.65; color: #4c3f32; }
+  .lecTip span { display: block; font-size: 10px; letter-spacing: .14em; color: #8b2118; font-weight: 600; margin-bottom: 2px; }
+  .lecNotesHead { display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px; font-size: 11.5px; color: #3a3026; }
+  .lecNotesHead span { font-size: 11px; color: #7a6a58; }
+  .lecNotes { margin-top: 5px; max-height: 170px; overflow: auto; display: flex; flex-direction: column; gap: 5px; }
+  .lecNote { border: 1px solid #e0d1b8; background: #fffdf8; padding: 6px 8px; border-radius: 2px; }
+  .lecNote .who { font-size: 10.5px; color: #8b2118; font-weight: 600; margin-bottom: 2px; }
+  .lecNote .who em { font-style: normal; font-weight: 400; color: #8a7660; margin-left: 5px; }
+  .lecNote .txt { font-size: 11.5px; line-height: 1.65; color: #30271f; white-space: pre-wrap; word-break: break-word; }
+  .lecNote mark { background: #f4d9a8; color: #5a1d14; padding: 0 1px; }
+  .lecEmpty { font-size: 11.5px; color: #7a6a58; padding: 6px 2px; }
   #right > [data-card="publish"] { order: 1; }
   #right > [data-card="entry"] { order: 2; }
   #right > [data-card="students"] { order: 3; }
@@ -312,6 +337,7 @@ html[data-edition="maoxuan"] .card.subtle { color: #7a6a58; }
   .copyStages button.edited::after { content: " ●"; color: #d9a35c; font-size: 9px; }
   .copyForm { flex: 1; overflow: auto; padding: 14px 18px 22px; display: flex; flex-direction: column; gap: 10px; }
   .copyField { display: flex; flex-direction: column; gap: 4px; }
+  .copyDivider { margin: 8px 0 2px; padding: 7px 9px; border-left: 3px solid #9c3125; background: rgba(156,49,37,.10); font-size: 12px; font-weight: 600; letter-spacing: .04em; color: #8b2118; }
   .copyField label { font-size: 11.5px; color: #c9a961; letter-spacing: .04em; }
   .copyField input, .copyField textarea {
     width: 100%; background: #12100d; color: #e6ddc7; border: 1px solid #453a28; border-radius: 2px;
@@ -519,6 +545,24 @@ html[data-edition="maoxuan"] .card.subtle { color: #7a6a58; }
     </div>
   </section>
   <aside id="right">
+    <div class="card lecCard" data-card="lecture">
+      <h2>七讲讲读台 <span class="lecBadge" id="lecBadge">未揭示</span></h2>
+      <div class="lecTitle" id="lecTitle">—</div>
+      <div class="lecBookLine"><span>今日读本</span><b id="lecBook">—</b></div>
+      <div class="lecLbl">讲读提纲</div>
+      <ul id="lecOutline"></ul>
+      <div class="lecLbl">批注回收关键词</div>
+      <div class="lecKeys" id="lecKeywords"></div>
+      <div class="lecTip"><span>讲读提示</span><div id="lecTip"></div></div>
+      <div class="lecNotesHead"><b>学生批注</b><span id="lecNoteCount">0 条</span></div>
+      <div class="lecNotes" id="lecNotes"><div class="lecEmpty">还没有学生提交本讲批注。</div></div>
+      <div class="btnrow" style="margin-top:8px">
+        <button class="btn primary" id="lecReveal" style="flex:1">揭示讲读要点</button>
+        <button class="btn" id="lecEdit">编辑讲读文案</button>
+      </div>
+      <div id="lecMsg" class="state" style="margin-top:5px"></div>
+    </div>
+
     <div class="card pub" data-card="publish">
       <h2>上课 · 发布</h2>
       <button class="btn primary" id="publish" style="width:100%;padding:8px">发布到学生端</button>
@@ -759,6 +803,10 @@ var EDITION = document.documentElement.getAttribute("data-edition") || "lecture"
     var sub = document.querySelector(".brand span");
     if (sub) sub.textContent = "教师讲读台 · 毛选讲课版";
     if (chip) chip.textContent = "毛选讲课版";
+    var lheads = document.querySelectorAll("#left .card h2");
+    if (lheads[0]) lheads[0].textContent = "七讲目录";
+    if (lheads[1]) lheads[1].textContent = "本讲史实对照";
+    if (lheads[2]) lheads[2].textContent = "史料与口径";
   } else if (chip) {
     chip.textContent = "正常讲座版";
   }
@@ -1893,6 +1941,7 @@ function updateUI() {
   if (!events.length) legend.textContent += "当前仅供地点与省界观察，后续渡河信息尚未开放。\n";
   legend.textContent += "\n箭头只示东西方位，不是行军轨迹。\n教学示意 · 非精确还原 · 非审图成果\n时序依据：中国军网、中央网信办";
   $("gateInfo").textContent = "已开放渡河阶段 " + events.length + " / 4";
+  updateLectureCard();
   updateStudent();
   updateCopyMeta();
   updateDebug();
@@ -1926,6 +1975,97 @@ function updateStudent() {
     "\n判断：" + (student.judgement_done ? "已完成" : "未完成") +
     " ｜ 结果：" + (student.exported ? "已导出" : "未导出");
   chip.textContent = "学生端：" + scene;
+}
+
+/* ---------------- 毛选讲课版：七讲讲读台 ---------------- */
+var lecOverview = {};
+var lecBusy = false;
+function lectureFor(nodeId) {
+  var ls = (data && data.lectures) || [];
+  for (var i = 0; i < ls.length; i++) if (ls[i].node_id === nodeId) return ls[i];
+  return null;
+}
+function escT(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, function (m) {
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m];
+  });
+}
+function markKeywords(text, kws) {
+  var safe = escT(text);
+  (kws || []).forEach(function (k) {
+    if (!k) return;
+    var ek = escT(k).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    try { safe = safe.replace(new RegExp(ek, "g"), "<mark>" + escT(k) + "</mark>"); } catch (e) {}
+  });
+  return safe;
+}
+function updateLectureCard() {
+  if (EDITION !== "maoxuan") return;
+  var n = preview ? node(preview.chapter_id) : null;
+  var l = n ? lectureFor(n.id) : null;
+  if (!l) return;
+  var rev = (preview && preview.revealed_lectures) || (serverState && serverState.revealed_lectures) || [];
+  var revealed = rev.indexOf(n.id) >= 0;
+  $("lecTitle").textContent = l.title || "—";
+  $("lecBook").textContent = (l.board && l.board.book) || l.book || "—";
+  $("lecBadge").textContent = revealed ? "已揭示" : "未揭示";
+  $("lecBadge").className = "lecBadge" + (revealed ? " on" : "");
+  var ol = $("lecOutline"); ol.innerHTML = "";
+  ((l.board && l.board.outline) || []).forEach(function (t) {
+    var li = document.createElement("li"); li.textContent = t; ol.appendChild(li);
+  });
+  var kbox = $("lecKeywords"); kbox.innerHTML = "";
+  ((l.board && l.board.keywords) || []).forEach(function (k) {
+    var sp = document.createElement("span"); sp.textContent = k; kbox.appendChild(sp);
+  });
+  $("lecTip").textContent = (l.board && l.board.tip) || "—";
+  var rb = $("lecReveal");
+  if (rb) {
+    rb.textContent = revealed ? "收回讲读要点" : "揭示讲读要点";
+    rb.disabled = !!lecBusy;
+  }
+  var ov = (lecOverview && lecOverview[n.id]) || { items: [], count: 0 };
+  var items = ov.items || [];
+  $("lecNoteCount").textContent = items.length + " 条" + (typeof ov.count === "number" && ov.count !== items.length ? "（在线 " + ov.count + "）" : "");
+  var box = $("lecNotes");
+  if (!items.length) {
+    box.innerHTML = '<div class="lecEmpty">还没有学生提交本讲批注。学生提交后会在这里出现，关键词自动标黄。</div>';
+  } else {
+    var kws = (l.board && l.board.keywords) || [];
+    box.innerHTML = items.map(function (it) {
+      var nm = it.name || "匿名同学";
+      var tag = it.kind === "judgment" ? "课堂判断" : "批注";
+      return '<div class="lecNote"><div class="who">' + escT(nm) + '<em>' + tag + '</em></div><div class="txt">' + markKeywords(it.text || "", kws) + "</div></div>";
+    }).join("");
+  }
+}
+function setLecMsg(t, ok) {
+  var el = $("lecMsg"); if (!el) return;
+  el.textContent = t || "";
+  el.style.color = ok ? "#3d6047" : (t ? "#9c3125" : "#7a6a58");
+}
+function revealLecture() {
+  if (EDITION !== "maoxuan" || !preview || lecBusy) return;
+  var n = node(preview.chapter_id); if (!n) return;
+  var rev = (preview && preview.revealed_lectures) || [];
+  var on = rev.indexOf(n.id) < 0;
+  lecBusy = true;
+  $("lecReveal").disabled = true;
+  fetch("/api/lecture/reveal", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chapter_id: n.id, revealed: on })
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.ok) throw new Error((j && j.error) || "操作失败");
+    serverState = j.state;
+    if (!localReview) preview = mapAccess(j.state);
+    setLecMsg(on ? "已向学生端揭示本讲讲读要点。" : "已收回本讲讲读要点。", on);
+    updateUI();
+  }).catch(function (e) {
+    setLecMsg("操作失败：" + (e && e.message || e), false);
+  }).finally(function () {
+    lecBusy = false;
+    updateLectureCard();
+  });
 }
 
 /* ---------------- 学生主机（Godot 桌面版本体，多台共用同一教师控制） ---------------- */
@@ -1993,15 +2133,25 @@ function refreshEntry() {
   }).then(function (j) {
     var o = j.overview || {};
     if (j.gate) gate = j.gate;
+    lecOverview = o.lectures || {};
+    updateLectureCard();
     entryUrls = o.urls || [];
     hosts = Array.isArray(o.hostList) ? o.hostList : (Array.isArray(o.hosts) ? o.hosts : []);
     renderHosts();
     $("entryUrls").textContent = entryUrls.length
       ? "同一 WiFi，学生浏览器打开：\n" + entryUrls.join("\n")
       : "未开启局域网。请用 Start-Classroom.cmd 启动。";
-    $("entryStats").textContent = "在线 " + (o.online || 0) + " ｜ 进过页面 " + (o.joined || 0) +
-      " ｜ 已提交判断 " + (o.answered || 0) + " ｜ 苟坝已提交 " + (o.gouba || 0) +
-      " ｜ Godot 主机 " + hosts.length + " 台（苟坝已揭示 " + (o.hosts_revealed || 0) + " 台）";
+    if (EDITION === "maoxuan") {
+      var noteTotal = 0;
+      var lm = o.lectures || {};
+      Object.keys(lm).forEach(function (k) { noteTotal += Number(lm[k].count || 0); });
+      $("entryStats").textContent = "在线 " + (o.online || 0) + " ｜ 进过页面 " + (o.joined || 0) +
+        " ｜ 七讲批注 " + noteTotal + " 条 ｜ 学生主机 " + hosts.length + " 台";
+    } else {
+      $("entryStats").textContent = "在线 " + (o.online || 0) + " ｜ 进过页面 " + (o.joined || 0) +
+        " ｜ 已提交判断 " + (o.answered || 0) + " ｜ 苟坝已提交 " + (o.gouba || 0) +
+        " ｜ Godot 主机 " + hosts.length + " 台（苟坝已揭示 " + (o.hosts_revealed || 0) + " 台）";
+    }
     var qr = $("entryQr");
     /* 二维码只在服务端本次启动重画成功后才提供；只在第一次出现时取图，不每 6 秒重载 */
     if (o.qr) {
@@ -2072,6 +2222,7 @@ function publish() {
 
 /* ---------------- 文案编辑（按版本覆盖保存，学生端即时同步） ---------------- */
 var copyEdited = {};
+var lectureEdited = {};
 var copyStageId = null;
 var copySaving = false;
 var COPY_FIELD_DEFS = [
@@ -2086,9 +2237,26 @@ var COPY_FIELD_DEFS = [
   { key: "later", label: "历史后来（每行一段）", tag: "textarea", rows: 5, array: true },
   { key: "next_hint", label: "下一步提示", tag: "input" }
 ];
-function copySetEdited(list) {
+var LECTURE_FIELD_DEFS = [
+  { key: "title", label: "讲题（显示在学生端正文）", tag: "input" },
+  { key: "book", label: "今日读本（篇名 + 出处）", tag: "input" },
+  { key: "book_note", label: "读本说明（原文与历史的关系）", tag: "textarea", rows: 3 },
+  { key: "excerpt", label: "原文节选（每行一段）", tag: "textarea", rows: 4, array: true },
+  { key: "questions", label: "读思题（每行一题）", tag: "textarea", rows: 4, array: true },
+  { key: "ann_prompt", label: "学生批注任务", tag: "textarea", rows: 3 },
+  { key: "ann_placeholder", label: "批注输入框提示", tag: "input" },
+  { key: "ann_min", label: "批注最少字数（4—200）", tag: "input" },
+  { key: "points", label: "讲读要点（每行一条，教师揭示后才下发）", tag: "textarea", rows: 5, array: true },
+  { key: "board_book", label: "讲读台 · 今日读本（短名）", tag: "input" },
+  { key: "board_outline", label: "讲读台 · 讲读提纲（每行一条）", tag: "textarea", rows: 3, array: true },
+  { key: "board_keywords", label: "讲读台 · 批注回收关键词（每行一个）", tag: "textarea", rows: 3, array: true },
+  { key: "board_tip", label: "讲读台 · 讲读提示", tag: "textarea", rows: 3 }
+];
+function copySetEdited(list, lecList) {
   copyEdited = {};
   (list || []).forEach(function (id) { copyEdited[id] = true; });
+  lectureEdited = {};
+  (lecList || []).forEach(function (id) { lectureEdited[id] = true; });
 }
 function copyStageNodes() {
   return (data && data.nodes ? data.nodes.slice() : []).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
@@ -2141,6 +2309,18 @@ function renderCopyStages() {
     host.appendChild(b);
   });
 }
+function lectureFlatValue(l, key) {
+  if (!l) return "";
+  if (key === "ann_prompt") return (l.annotation && l.annotation.prompt) || "";
+  if (key === "ann_placeholder") return (l.annotation && l.annotation.placeholder) || "";
+  if (key === "ann_min") return (l.annotation && l.annotation.min_len) || 12;
+  if (key === "board_book") return (l.board && l.board.book) || "";
+  if (key === "board_outline") return (l.board && l.board.outline) || [];
+  if (key === "board_keywords") return (l.board && l.board.keywords) || [];
+  if (key === "board_tip") return (l.board && l.board.tip) || "";
+  var v = l[key];
+  return v == null ? "" : v;
+}
 function buildCopyForm(n) {
   var form = $("copyForm");
   if (!form) return;
@@ -2148,7 +2328,9 @@ function buildCopyForm(n) {
   var tip = document.createElement("div");
   tip.className = "hint";
   tip.style.cssText = "font-size:11.5px;color:#8f836e;line-height:1.6";
-  tip.textContent = "修改后点“保存并生效”才会推送到学生端；切换阶段不会自动保存。列表类字段每行一条，空行会被忽略。";
+  tip.textContent = EDITION === "maoxuan"
+    ? "上：史实对照字段（背景/史料/后来）；下：本讲讲读文案（今日读本/原文/读思题/批注任务/讲读要点）。修改后点“保存并生效”才会推送到学生端；切换阶段不会自动保存。列表类字段每行一条。"
+    : "修改后点“保存并生效”才会推送到学生端；切换阶段不会自动保存。列表类字段每行一条，空行会被忽略。";
   form.appendChild(tip);
   COPY_FIELD_DEFS.forEach(function (f) {
     var wrap = document.createElement("div");
@@ -2167,6 +2349,30 @@ function buildCopyForm(n) {
     wrap.appendChild(el);
     form.appendChild(wrap);
   });
+  var lec = EDITION === "maoxuan" && n ? lectureFor(n.id) : null;
+  if (lec) {
+    var div = document.createElement("div");
+    div.className = "copyDivider";
+    div.textContent = "毛选讲课版 · 本讲讲读文案（独立于史实对照字段保存）";
+    form.appendChild(div);
+    LECTURE_FIELD_DEFS.forEach(function (f) {
+      var wrap = document.createElement("div");
+      wrap.className = "copyField";
+      var lab = document.createElement("label");
+      lab.htmlFor = "lf_" + f.key;
+      lab.textContent = f.label;
+      wrap.appendChild(lab);
+      var el = document.createElement(f.tag === "textarea" ? "textarea" : "input");
+      if (f.tag === "textarea") el.rows = f.rows || 3;
+      el.id = "lf_" + f.key;
+      el.dataset.lkey = f.key;
+      var v = lectureFlatValue(lec, f.key);
+      if (f.array) el.value = Array.isArray(v) ? v.join("\n") : (v || "");
+      else el.value = v == null ? "" : String(v);
+      wrap.appendChild(el);
+      form.appendChild(wrap);
+    });
+  }
 }
 function selectCopyStage(id) {
   var n = node(id);
@@ -2192,7 +2398,7 @@ function openCopyEditor(stageId) {
     return r.json();
   }).then(function (j) {
     if (!j || !j.ok) return;
-    copySetEdited(j.edited || []);
+    copySetEdited(j.edited || [], j.lectureEdited || []);
     renderCopyStages();
     updateCopyMeta();
   }).catch(function () { /* 离线或旧服务：仍可本地查看，保存时会报错 */ });
@@ -2216,9 +2422,26 @@ function collectCopyFields() {
   });
   return out;
 }
+function collectLectureFields() {
+  var out = {}, any = false;
+  LECTURE_FIELD_DEFS.forEach(function (f) {
+    var el = $("lf_" + f.key);
+    if (!el) return;
+    any = true;
+    if (f.key === "ann_min") {
+      out[f.key] = parseInt(el.value, 10) || 12;
+    } else if (f.array) {
+      out[f.key] = el.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    } else {
+      out[f.key] = el.value.trim();
+    }
+  });
+  return any ? out : null;
+}
 function saveCopy() {
   if (copySaving || !copyStageId) return;
   var fields = collectCopyFields();
+  var lecFields = collectLectureFields();
   if (!fields.title) {
     showCopyMsg("阶段标题不能为空。", "err");
     var t = $("cf_title"); if (t) t.focus();
@@ -2227,6 +2450,7 @@ function saveCopy() {
   copySaving = true;
   var btn = $("saveCopy");
   if (btn) { btn.disabled = true; btn.textContent = "保存中…"; }
+  var savedLecEdited = Object.keys(lectureEdited);
   fetch(api("/api/copy"), {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -2238,14 +2462,38 @@ function saveCopy() {
     if (n && j.node) {
       Object.keys(j.node).forEach(function (k) { n[k] = j.node[k]; });
     }
-    copySetEdited(j.edited || []);
+    if (!lecFields) return { j: j, lj: null };
+    return fetch(api("/api/lecture/copy"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chapter_id: copyStageId, fields: lecFields })
+    }).then(function (r) { return r.json().then(function (lj) { return { ok: r.ok, json: lj }; }); }).then(function (lres) {
+      if (!lres.ok || !lres.json || !lres.json.ok) throw new Error((lres.json && lres.json.error) || "讲读文案保存失败");
+      return { j: j, lj: lres.json };
+    });
+  }).then(function (out) {
+    var j = out.j, lj = out.lj;
+    if (lj && lj.lecture) {
+      var ls = data.lectures || [];
+      for (var i = 0; i < ls.length; i++) if (ls[i].id === lj.lecture.id) {
+        var cur = ls[i], nf = lj.lecture;
+        cur.title = nf.title; cur.short = nf.short; cur.book = nf.book; cur.book_note = nf.book_note;
+        cur.excerpt = nf.excerpt; cur.questions = nf.questions;
+        cur.annotation = { prompt: nf.ann_prompt, min_len: nf.ann_min, placeholder: nf.ann_placeholder };
+        cur.points = nf.points; cur.anchors = nf.anchors;
+        cur.board = { book: nf.board_book, outline: nf.board_outline, keywords: nf.board_keywords, tip: nf.board_tip };
+      }
+      savedLecEdited = lj.edited || [];
+    }
+    copySetEdited(j.edited || [], savedLecEdited);
     refreshChapterListLabels();
     renderCopyStages();
-    if (n) buildCopyForm(n);
+    var n2 = node(copyStageId);
+    if (n2) buildCopyForm(n2);
     updateUI();
     render();
     updateCopyMeta();
-    showCopyMsg("已保存并推送到学生端（revision " + j.revision + "）。", "ok");
+    showCopyMsg("已保存并推送到学生端（revision " + (lj ? lj.revision : j.revision) + "）" + (lj ? "，含讲读文案" : "") + "。", "ok");
   }).catch(function (e) {
     showCopyMsg("保存失败：" + (e && e.message === "copy load failed" ? "服务未连接" : (e.message || e)), "err");
   }).finally(function () {
@@ -2268,10 +2516,36 @@ function resetCopy() {
     if (n && j.node) {
       Object.keys(j.node).forEach(function (k) { n[k] = j.node[k]; });
     }
-    copySetEdited(j.edited || []);
+    if (EDITION === "maoxuan" && n && lectureFor(n.id)) {
+      return fetch(api("/api/lecture/copy/reset"), {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chapter_id: copyStageId })
+      }).then(function (r) { return r.json(); }).then(function (lj) {
+        if (!lj || !lj.ok) throw new Error((lj && lj.error) || "讲读文案恢复失败");
+        return { j: j, lj: lj };
+      });
+    }
+    return { j: j, lj: null };
+  }).then(function (out) {
+    var j = out.j, lj = out.lj;
+    if (lj) {
+      var ls = data.lectures || [];
+      for (var i = 0; i < ls.length; i++) if (ls[i].id === lj.lecture.id) {
+        var cur = ls[i], nf = lj.lecture;
+        cur.title = nf.title; cur.short = nf.short; cur.book = nf.book; cur.book_note = nf.book_note;
+        cur.excerpt = nf.excerpt; cur.questions = nf.questions;
+        cur.annotation = { prompt: nf.ann_prompt, min_len: nf.ann_min, placeholder: nf.ann_placeholder };
+        cur.points = nf.points; cur.anchors = nf.anchors;
+        cur.board = { book: nf.board_book, outline: nf.board_outline, keywords: nf.board_keywords, tip: nf.board_tip };
+      }
+      copySetEdited(j.edited || [], lj.edited || []);
+    } else {
+      copySetEdited(j.edited || [], Object.keys(lectureEdited));
+    }
     refreshChapterListLabels();
     renderCopyStages();
-    if (n) buildCopyForm(n);
+    var n2 = node(copyStageId);
+    if (n2) buildCopyForm(n2);
     updateUI();
     render();
     updateCopyMeta();
@@ -2298,7 +2572,7 @@ function bindCopyEditor() {
     if (e.key === "Escape" && modal && modal.classList.contains("open")) closeCopyEditor();
   });
   fetch(api("/api/copy"), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (j && j.ok) { copySetEdited(j.edited || []); updateCopyMeta(); renderCopyStages(); }
+    if (j && j.ok) { copySetEdited(j.edited || [], j.lectureEdited || []); updateCopyMeta(); renderCopyStages(); }
   }).catch(function () {});
 }
 
@@ -2461,6 +2735,8 @@ fetch(api("/api/data")).then(function (r) {
   updateCopyMeta();
   bindCopyEditor();
   bindGuide();
+  var lr = $("lecReveal"); if (lr) lr.addEventListener("click", revealLecture);
+  var le = $("lecEdit"); if (le) le.addEventListener("click", function () { openCopyEditor(preview && preview.chapter_id); });
   updateUI();
   render();
   connectWS();

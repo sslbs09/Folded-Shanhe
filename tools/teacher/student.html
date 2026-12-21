@@ -155,6 +155,50 @@ html[data-edition="maoxuan"] .submit{background:#9c3125;color:#fff5e8}
 html[data-edition="maoxuan"] .body h2, html[data-edition="maoxuan"] .ask .q{
   font-family:"Noto Serif SC","Songti SC","SimSun",serif;
 }
+
+/* ---------- 毛选版：七讲讲读正文 ---------- */
+.lecBook{
+  border:1px solid var(--line);border-left:4px solid var(--red);background:rgba(255,250,240,.72);
+  padding:11px 13px 12px;margin:2px 0 12px;
+}
+.lecBook .k{font-size:10px;letter-spacing:.2em;color:var(--red);margin-bottom:4px;font-weight:600}
+.lecBook .bk{font-family:"Noto Serif SC","Songti SC","SimSun",serif;font-size:14.5px;line-height:1.55;color:var(--ink);font-weight:600}
+.lecBook .bn{font-size:11.5px;line-height:1.7;color:var(--ink2);margin-top:6px}
+.lecExcerpt{
+  margin:10px 0 4px;padding:12px 14px;border-left:3px solid var(--red);background:rgba(156,49,37,.055);
+  font-family:"Noto Serif SC","Songti SC","SimSun",serif;font-size:13.5px;line-height:1.95;color:var(--ink);
+}
+.lecExcerpt p{margin:0 0 8px}
+.lecExcerpt p:last-child{margin-bottom:0}
+.lecExcerpt .src{display:block;margin-top:8px;font-family:"Noto Sans SC",sans-serif;font-size:10px;color:var(--gray);letter-spacing:.06em}
+ol.lecQs{margin:0;padding-left:20px}
+ol.lecQs li{font-size:13px;line-height:1.8;margin-bottom:6px;color:var(--ink2)}
+.lecTask{
+  margin-top:6px;border:1px solid rgba(156,49,37,.3);background:rgba(156,49,37,.045);padding:13px 13px 14px;
+}
+.lecTask .t{font-size:10px;letter-spacing:.2em;color:var(--red);font-weight:600;margin-bottom:6px}
+.lecTask .p{font-size:12.5px;line-height:1.75;color:var(--ink);margin-bottom:9px}
+.lecTask .min{font-size:10.5px;color:var(--gray);margin-top:6px}
+.lecTask textarea{min-height:82px}
+.lecDone{
+  margin-top:6px;border:1px solid rgba(61,96,71,.35);background:rgba(61,96,71,.07);padding:11px 13px;
+}
+.lecDone .t{font-size:10px;letter-spacing:.18em;color:var(--blue);font-weight:600;margin-bottom:6px}
+.lecDone .my{font-size:12.5px;line-height:1.75;color:var(--ink2);white-space:pre-wrap}
+.lecPoints{
+  margin-top:14px;border:1px solid rgba(156,49,37,.35);background:#fffaf0;padding:13px 14px 14px;
+}
+.lecPoints .t{font-size:10px;letter-spacing:.2em;color:var(--red);font-weight:600;margin-bottom:8px}
+.lecPoints ol{margin:0;padding-left:18px}
+.lecPoints li{font-size:13px;line-height:1.85;color:var(--ink);margin-bottom:8px}
+.lecPoints li:last-child{margin-bottom:0}
+.lecWait{
+  margin-top:10px;font-size:11.5px;line-height:1.7;color:var(--blue);
+}
+details.lecHist{margin-top:16px;border-top:1px dashed var(--line);padding-top:10px}
+details.lecHist summary{font-size:11px;letter-spacing:.14em;color:var(--gray);cursor:pointer;outline:none}
+details.lecHist .lead{font-size:12.5px;margin-top:8px}
+html[data-edition="maoxuan"] .sheet{background-image:linear-gradient(rgba(156,49,37,.03) 1px,transparent 1px);background-size:100% 28px}
 </style>
 </head>
 <body>
@@ -217,6 +261,9 @@ var ST=null;                // teaching state
 var CH=null;                // current node
 var revealed=false;
 var answered=false;
+var lecture=null;       // 毛选版：当前讲读对象（讲座版为 null）
+var noteSubmitted=false;
+var noteDraft=null;
 var sid=localStorage.getItem("shanhe_sid");
 if(!sid){ sid="s"+Math.random().toString(36).slice(2,10); localStorage.setItem("shanhe_sid",sid); }
 var myName=localStorage.getItem("shanhe_name")||"";
@@ -801,10 +848,14 @@ function applyPayload(p, followClass){
   /* 同一段里还没提交的判断草稿（选了哪项、写了什么）不因为教师重发状态而被清空 */
   var draft=null, ta0=$("reason");
   if(prev&&$("opts")){ if((ta0&&ta0.value.trim())||picked>=0) draft={picked:picked,text:ta0?ta0.value:""}; }
+  var nt0=$("noteText"); if(nt0&&nt0.value.trim()) noteDraft=nt0.value;
   var wantId=followClass?p.state.chapter_id:(p.focus_id||p.state.chapter_id);
   CH=(p.chapters||[]).filter(function(c){return c.id===wantId})[0]||null;
   if(!CH) return;
   revealed=!!CH.done;
+  lecture=CH.lecture||null;
+  noteSubmitted=!!CH.lecture_submitted;
+  if(noteSubmitted) noteDraft=null;
   if(prev&&prev!==CH.id){
     animateFold(1,function(){
       focusOnChapter(true);
@@ -818,10 +869,12 @@ function applyPayload(p, followClass){
     var ta1=$("reason"); if(ta1) ta1.value=draft.text;
     if(draft.picked>=0){ var o1=$("opts"); if(o1&&o1.children[draft.picked]){ picked=draft.picked; o1.children[draft.picked].classList.add("on"); } }
   }
+  if(noteDraft&&$("noteText")) $("noteText").value=noteDraft;
 }
 function renderHead(){
-  $("kicker").textContent="第"+["一","二","三","四","五","六","七"][CH.order-1]+"段";
-  $("mtitle").textContent=CH.title;
+  var ord=["一","二","三","四","五","六","七"][CH.order-1];
+  $("kicker").textContent=lecture?("第"+ord+"讲"):("第"+ord+"段");
+  $("mtitle").textContent=lecture?(lecture.short||CH.title):CH.title;
   $("mdate").textContent=CH.date_label||"";
 }
 
@@ -832,7 +885,8 @@ function renderRail(){
     var b=document.createElement("div");
     var locked=c.locked;
     b.className="chip"+(c.id===CH.id?" on":"")+(locked?" lock":"")+(c.done?" done":"");
-    b.innerHTML="<b>"+c.order+"</b>"+(locked?"待解锁":c.title);
+    var lab=locked?"待解锁":((c.lecture&&c.lecture.short)||c.title);
+    b.innerHTML="<b>"+c.order+"</b>"+esc(lab);
     if(!locked) b.onclick=function(){ if(c.id!==CH.id) gotoChapter(c.id); };
     rail.appendChild(b);
   });
@@ -849,6 +903,7 @@ function gotoChapter(id){
 function esc(s){ return String(s==null?"":s).replace(/[&<>]/g,function(m){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[m] }) }
 
 function renderBody(){
+  if(lecture){ renderLectureBody(); return; }
   var box=$("body"); var h="";
   h+='<h2 class="serif">'+esc(CH.title)+'</h2>';
   h+='<div class="meta">'+esc(CH.date_label||"")+' · 第 '+CH.order+' 段 / 共 '+D.chapters.length+' 段</div>';
@@ -897,6 +952,119 @@ function renderBody(){
   box.innerHTML=h;
   bindAsk();
 }
+
+/* ---------------- 毛选讲课版：七讲讲读正文 ---------------- */
+function renderLectureBody(){
+  var box=$("body"); var h="";
+  var lec=lecture, ord=["一","二","三","四","五","六","七"][CH.order-1];
+  h+='<h2 class="serif">'+esc(CH.title)+'</h2>';
+  h+='<div class="meta">第 '+CH.order+' 讲 / 共 '+D.chapters.length+' 讲 · 对应史实节点：'+esc(CH.stage_title||CH.title)+' · '+esc(CH.date_label||"")+'</div>';
+  h+='<div class="lecBook"><div class="k">今日读本</div><div class="bk">'+esc(lec.book||"")+'</div>';
+  if(lec.book_note) h+='<div class="bn">'+esc(lec.book_note)+'</div>';
+  h+='</div>';
+  if(lec.excerpt&&lec.excerpt.length){
+    h+='<h3 class="sec">原文节选</h3><div class="lecExcerpt">';
+    lec.excerpt.forEach(function(t){ h+='<p>'+esc(t)+'</p>'; });
+    h+='<span class="src">读本：'+esc(lec.book||"")+'（用来对照史实，不是会议现场发言稿）</span></div>';
+  }
+  if(lec.questions&&lec.questions.length){
+    h+='<h3 class="sec">读思题</h3><ol class="lecQs">';
+    lec.questions.forEach(function(t){ h+='<li>'+esc(t)+'</li>'; });
+    h+='</ol>';
+  }
+  var task=lec.annotation||{};
+  var minLen=Number(task.min_len||12);
+  h+='<h3 class="sec">批注任务</h3>';
+  if(lec.judgment){
+    /* 第4讲沿用打鼓新场“打/不打/说不准 + 两条理由”的判断提交 */
+    if(!noteSubmitted&&CH.ask){
+      h+='<div class="lecTask"><div class="t">先标材料，再下判断</div><div class="p">'+esc(task.prompt||"")+'</div>';
+      h+='<div class="ask" id="askBox" style="margin-top:0"><div class="q">'+esc(CH.ask.q)+'</div><div class="opts" id="opts">';
+      CH.ask.options.forEach(function(o,i){ h+='<div class="opt" data-i="'+i+'">'+esc(o)+'</div>'; });
+      h+='</div><textarea id="reason" placeholder="'+esc(task.placeholder||CH.ask.placeholder||"写两句理由，至少 8 个字")+'"></textarea>';
+      h+='<button class="submit" id="submitBtn">提交判断</button></div></div>';
+    }else{
+      h+='<div class="lecDone"><div class="t">我的判断已提交</div><div class="my">'+esc(lec.my_note||"老师已收到你的判断。")+'</div></div>';
+      if(!lec.revealed) h+='<div class="lecWait">先和同桌对一对：你依据的是电报、电令引述的敌情，还是会上判断？等老师揭示讲读要点。</div>';
+    }
+  }else{
+    if(!noteSubmitted){
+      h+='<div class="lecTask"><div class="t">先写下来 · 老师后揭示</div><div class="p">'+esc(task.prompt||"")+'</div>';
+      h+='<textarea id="noteText" placeholder="'+esc(task.placeholder||"写两句自己的批注……")+'"></textarea>';
+      h+='<button class="submit" id="noteBtn">提交批注</button><div class="min">至少写 '+minLen+' 个字；提交后等老师揭示讲读要点。</div></div>';
+    }else{
+      h+='<div class="lecDone"><div class="t">我的批注</div><div class="my">'+esc(lec.my_note||"")+'</div></div>';
+      if(!lec.revealed) h+='<div class="lecWait">已收到你的批注。等老师揭示讲读要点，再对照看看自己写到了哪一层。</div>';
+    }
+  }
+  if(lec.revealed&&lec.points&&lec.points.length){
+    h+='<div class="lecPoints"><div class="t">讲读要点 · 老师已揭示</div><ol>';
+    lec.points.forEach(function(t){ h+='<li>'+esc(t)+'</li>'; });
+    h+='</ol></div>';
+  }
+  /* 史实材料收在“史实对照”折叠里：讲读为主，史实随时可查 */
+  var hist='';
+  if(CH.background&&CH.background.length){
+    hist+='<h3 class="sec">背景</h3><ul class="pts">';
+    CH.background.forEach(function(t){ hist+='<li>'+esc(t)+'</li>'; });
+    hist+='</ul>';
+  }
+  if((CH.known&&CH.known.length)||(CH.unknown&&CH.unknown.length)){
+    hist+='<h3 class="sec">当时知道 / 当时不知道</h3><div class="cols">';
+    hist+='<div class="card"><div class="t">当时知道</div><ul>';
+    (CH.known||[]).forEach(function(t){ hist+='<li>'+esc(t)+'</li>'; });
+    hist+='</ul></div><div class="card"><div class="t">当时不知道</div><ul>';
+    (CH.unknown||[]).forEach(function(t){ hist+='<li>'+esc(t)+'</li>'; });
+    hist+='</ul></div></div>';
+  }
+  if(CH.observe&&CH.observe.length){
+    hist+='<h3 class="sec">看哪里</h3><ul class="pts">';
+    CH.observe.forEach(function(t){ hist+='<li>'+esc(t)+'</li>'; });
+    hist+='</ul>';
+  }
+  if(CH.source_quotes&&CH.source_quotes.length){
+    hist+='<h3 class="sec">史料原文</h3>';
+    CH.source_quotes.forEach(function(q){ hist+='<blockquote>'+esc(q.text)+'<em>'+esc(q.ref)+'</em></blockquote>'; });
+  }
+  if(lec.revealed&&revealed&&CH.later&&CH.later.length){
+    hist+='<div class="later"><div class="t">后来</div><ul class="pts">';
+    CH.later.forEach(function(t){ hist+='<li>'+esc(t)+'</li>'; });
+    hist+='</ul></div>';
+  }
+  if(hist){
+    h+='<details class="lecHist"><summary>史实对照：背景、当时知道 / 不知道、史料原文</summary>'+hist+'</details>';
+  }
+  if(lec.anchors&&lec.anchors.length){
+    h+='<div class="meta" style="margin-top:14px">史料锚点：'+esc(lec.anchors.join("、"))+'</div>';
+  }
+  box.innerHTML=h;
+  if($("noteBtn")) bindLectureNote();
+  if($("submitBtn")) bindAsk();
+}
+function bindLectureNote(){
+  var btn=$("noteBtn"); if(!btn) return;
+  btn.onclick=function(){
+    var ta=$("noteText"); var text=ta?String(ta.value||"").trim():"";
+    var minLen=Number((lecture&&lecture.annotation&&lecture.annotation.min_len)||12);
+    if(text.length<minLen){ flash("批注至少 "+minLen+" 个字，再写两句。"); return; }
+    btn.disabled=true; btn.textContent="提交中…";
+    fetch("/api/st/lecture",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({sid:sid,chapter_id:CH.id,text:text,name:myName})})
+    .then(function(r){return r.json()})
+    .then(function(p){
+      if(!p||p.ok===false||!p.chapters){
+        btn.disabled=false; btn.textContent="提交未成功，再试一次";
+        flash("提交未成功："+((p&&p.error)||"服务没有接收，请稍后再试"));
+        return;
+      }
+      noteDraft=null; noteSubmitted=true;
+      applyPayload(p,false);
+      flash("批注已提交，等老师揭示讲读要点。");
+      setTimeout(function(){ var el=document.querySelector(".lecDone"); if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); },120);
+    })
+    .catch(function(){ btn.disabled=false; btn.textContent="提交失败，再试一次"; });
+  };
+}
 var picked=-1;
 function bindAsk(){
   var opts=$("opts"); if(!opts) return;
@@ -923,7 +1091,7 @@ function bindAsk(){
         return;
       }
       answered=true; applyPayload(p,false);
-      setTimeout(function(){ var l=document.querySelector(".later"); if(l) l.scrollIntoView({behavior:"smooth",block:"center"}); },120);
+      setTimeout(function(){ var l=document.querySelector(lecture?".lecDone":".later"); if(l) l.scrollIntoView({behavior:"smooth",block:"center"}); },120);
     })
     .catch(function(){ btn.disabled=false; btn.textContent="提交失败，再试一次"; });
   };

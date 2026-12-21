@@ -75,6 +75,9 @@ const P_QR = path.join(__dirname, "student-qr.png");
 const P_QR_PY = path.join(__dirname, "make_qr.py");
 const P_GUIDE_DIR = path.join(__dirname, "guide");
 const P_TERRAIN_GLB = path.join(ROOT, "assets", "terrain", "shanhe_terrain.glb");
+const P_LECTURE = path.join(ROOT, "data", "editions", "maoxuan", "lectures.json");
+const P_LECTURE_COPY_FILE = path.join(ROOT, "data", "copy_overrides", "maoxuan_lectures.json");
+const MAOXUAN = EDITION === "maoxuan";
 
 // 数据文件路径全部是编译期常量；不接受请求参数拼路径。
 const locRoot = JSON.parse(fs.readFileSync(P_LOC, "utf8"));
@@ -180,6 +183,101 @@ function sanitizeCopyPatch(src) {
 }
 applyAllCopy();
 
+/* ---------- 毛选讲课版：七讲讲读数据（独立于讲座版；可被教师讲读文案编辑覆盖） ---------- */
+let lectureDefaults = [], lectures = [];
+try {
+  if (fs.existsSync(P_LECTURE)) {
+    const j = JSON.parse(fs.readFileSync(P_LECTURE, "utf8"));
+    lectureDefaults = Array.isArray(j.lectures) ? JSON.parse(JSON.stringify(j.lectures)) : [];
+    lectures = JSON.parse(JSON.stringify(lectureDefaults));
+  }
+} catch (e) { console.log("[teacher] 七讲数据无效，已忽略:", e.message); }
+let lectureOverrides = {};
+try {
+  if (fs.existsSync(P_LECTURE_COPY_FILE)) {
+    const j = JSON.parse(fs.readFileSync(P_LECTURE_COPY_FILE, "utf8"));
+    if (j && typeof j === "object" && !Array.isArray(j)) lectureOverrides = j;
+  }
+} catch (e) { console.log("[teacher] 讲读文案覆盖文件无效，已忽略:", e.message); }
+function lectureByNode(nodeId) {
+  for (const l of lectures) if (l.node_id === nodeId) return l;
+  return null;
+}
+function lectureFieldsOf(l) {
+  if (!l) return null;
+  return {
+    id: l.id, node_id: l.node_id, order: l.order, title: l.title, short: l.short,
+    book: l.book, book_note: l.book_note, excerpt: (l.excerpt || []).slice(),
+    questions: (l.questions || []).slice(),
+    ann_prompt: (l.annotation && l.annotation.prompt) || "",
+    ann_min: (l.annotation && l.annotation.min_len) || 12,
+    ann_placeholder: (l.annotation && l.annotation.placeholder) || "",
+    points: (l.points || []).slice(), anchors: (l.anchors || []).slice(),
+    board_book: (l.board && l.board.book) || "",
+    board_outline: ((l.board && l.board.outline) || []).slice(),
+    board_keywords: ((l.board && l.board.keywords) || []).slice(),
+    board_tip: (l.board && l.board.tip) || "",
+  };
+}
+const LECTURE_STR_FIELDS = { title: 120, short: 40, book: 160, book_note: 600, ann_prompt: 600, ann_placeholder: 200, board_book: 160, board_tip: 600 };
+const LECTURE_ARR_FIELDS = { excerpt: 8, questions: 8, points: 8, anchors: 12, board_outline: 10, board_keywords: 16 };
+function sanitizeLecturePatch(src) {
+  const patch = {};
+  if (!src || typeof src !== "object") throw new Error("没有可保存的讲读文案");
+  for (const k of Object.keys(LECTURE_STR_FIELDS)) {
+    if (!(k in src)) continue;
+    const v = String(src[k] == null ? "" : src[k]).replace(/\r\n/g, "\n").trim();
+    if (v.length > LECTURE_STR_FIELDS[k]) throw new Error("内容太长（最多 " + LECTURE_STR_FIELDS[k] + " 字）：" + k);
+    patch[k] = v;
+  }
+  if ("title" in patch && !patch.title) throw new Error("讲题不能为空");
+  for (const k of Object.keys(LECTURE_ARR_FIELDS)) {
+    if (!(k in src)) continue;
+    let arr = src[k];
+    if (typeof arr === "string") arr = arr.split(/\r?\n/);
+    if (!Array.isArray(arr)) throw new Error("字段格式不对：" + k);
+    const clean = arr.map(x => String(x == null ? "" : x).trim()).filter(Boolean);
+    if (clean.length > LECTURE_ARR_FIELDS[k]) throw new Error("条目太多（最多 " + LECTURE_ARR_FIELDS[k] + " 条）：" + k);
+    for (const s of clean) if (s.length > 1600) throw new Error("单条内容太长（最多 1600 字）：" + k);
+    patch[k] = clean;
+  }
+  if ("ann_min" in src) {
+    const n = parseInt(src.ann_min, 10);
+    if (!isFinite(n) || n < 4 || n > 200) throw new Error("批注最少字数应在 4—200 之间");
+    patch.ann_min = n;
+  }
+  if (!Object.keys(patch).length) throw new Error("没有可保存的字段");
+  return patch;
+}
+function applyLectureFields(l, patch) {
+  for (const k of Object.keys(LECTURE_STR_FIELDS)) if (k in patch) l[k] = patch[k];
+  for (const k of Object.keys(LECTURE_ARR_FIELDS)) if (k in patch) l[k] = patch[k].slice();
+  if ("ann_min" in patch) l.annotation.min_len = patch.ann_min;
+  if ("ann_prompt" in patch) l.annotation.prompt = patch.ann_prompt;
+  if ("ann_placeholder" in patch) l.annotation.placeholder = patch.ann_placeholder;
+  l.board = l.board || {};
+  if ("board_book" in patch) l.board.book = patch.board_book;
+  if ("board_outline" in patch) l.board.outline = patch.board_outline.slice();
+  if ("board_keywords" in patch) l.board.keywords = patch.board_keywords.slice();
+  if ("board_tip" in patch) l.board.tip = patch.board_tip;
+}
+function applyLectureCopy() {
+  for (const l of lectures) {
+    const base = lectureDefaults.find(x => x.id === l.id);
+    if (base) {
+      const fresh = JSON.parse(JSON.stringify(base));
+      Object.keys(fresh).forEach(k => { l[k] = fresh[k]; });
+    }
+    const ov = lectureOverrides[l.id];
+    if (ov) applyLectureFields(l, ov);
+  }
+}
+function saveLectureOverrides() {
+  fs.mkdirSync(P_COPY_DIR, { recursive: true });
+  fs.writeFileSync(P_LECTURE_COPY_FILE, JSON.stringify(lectureOverrides, null, 2) + "\n", "utf8");
+}
+applyLectureCopy();
+
 const nodeTimes = {};
 for (const n of nodes) nodeTimes[n.id] = Number(n.sandbox_time == null ? 10.0 : n.sandbox_time);
 
@@ -198,6 +296,7 @@ let state = {
   campaign_review: false,
   course_completed: false,
   layers: ["terrain"],
+  revealed_lectures: [],
   revision: 1,
 };
 
@@ -429,11 +528,25 @@ function gateInfo() {
   };
 }
 let _lastGateSig = "";
+/* 门禁/揭示状态变化后，把服务端 state 的派生字段（stage_revealed、cutoff、时间上限）同步到最新，
+ * 否则教师端预览的 mapAccess 结果会与 serverState 不一致，被误判成“未发布草稿”而不再跟随课堂发布。 */
+function syncStateDerived() {
+  let next;
+  try { next = teachingState({}); } catch (e) { return false; }
+  const a = JSON.stringify([state.stage_revealed, state.historical_cutoff, state.time_key, state.time_sort, state.layers]);
+  const b = JSON.stringify([next.stage_revealed, next.historical_cutoff, next.time_key, next.time_sort, next.layers]);
+  if (a === b) return false;
+  state = next;
+  state.revision++;
+  broadcast({ type: "state", state });
+  return true;
+}
 function broadcastGate() {
   const gate = gateInfo();
   const sig = JSON.stringify([gate.revealed_stages, gate.hosts, gate.hosts_revealed, gate.students, gate.students_gouba]);
   if (sig === _lastGateSig) return;
   _lastGateSig = sig;
+  syncStateDerived();
   broadcast({ type: "gate", gate });
 }
 function gateSummary(gate) {
@@ -518,8 +631,26 @@ function recOf(sid) { return roster.get(sid) || null; }
 function chapterDoneFor(rec, n) {
   if (!rec) return false;
   if (rec.answered && rec.answered[n.id]) return true;
+  if (rec.annotations && rec.annotations[n.id]) return true;
   if (n.order < classNode().order) return true;
   return n.id === state.chapter_id && studentRevealed(n.id);
+}
+
+function publicLecture(n, rec) {
+  const l = MAOXUAN ? lectureByNode(n.id) : null;
+  if (!l) return null;
+  const revealed = Array.isArray(state.revealed_lectures) && state.revealed_lectures.indexOf(n.id) >= 0;
+  const mine = rec && rec.annotations && rec.annotations[n.id];
+  const out = {
+    id: l.id, order: l.order, title: l.title, short: l.short,
+    book: l.book, book_note: l.book_note, excerpt: (l.excerpt || []).slice(),
+    questions: (l.questions || []).slice(), annotation: l.annotation || {},
+    anchors: (l.anchors || []).slice(),
+    judgment: !!l.judgment, revealed: revealed,
+    my_note: mine ? (mine.text || "") : "",
+  };
+  if (revealed) out.points = (l.points || []).slice();
+  return out;
 }
 
 function studentChapter(n, rec, focusId) {
@@ -531,20 +662,27 @@ function studentChapter(n, rec, focusId) {
     id: n.id, order: n.order, locked, done,
   };
   if (locked) return base;
+  const lec = MAOXUAN ? lectureByNode(n.id) : null;
   const out = Object.assign({}, base, {
-    title: n.title, date_label: n.date_label,
+    title: lec ? lec.title : n.title, date_label: n.date_label,
     location_id: n.location_id,
     mode: n.mode, summary: n.summary, background: n.background || [],
     question: n.question || "", known: n.known || [], unknown: n.unknown || [],
     observe: n.observe || [], refs: n.refs || [], next_hint: n.next_hint || "",
     source_quotes: n.source_quotes || [],
   });
+  if (lec) {
+    out.stage_title = n.title;
+    out.lecture = publicLecture(n, rec);
+    out.lecture_submitted = !!(rec && ((rec.annotations && rec.annotations[n.id]) || (rec.answered && rec.answered[n.id])));
+    out.lecture_revealed = !!(out.lecture && out.lecture.revealed);
+  }
   if (done) {
     out.later = n.later || [];
     out.later_quotes = n.later_quotes || [];
   }
   const answered = !!(rec && rec.answered && rec.answered[n.id]);
-  if (n.id === focusId && n.id === state.chapter_id && n.id === mapView.meeting_chapter && !done && !answered) {
+  if (n.id === focusId && n.id === state.chapter_id && n.id === mapView.meeting_chapter && !answered) {
     out.ask = ASK_MEETING;
   }
   return out;
@@ -561,6 +699,7 @@ function buildStudentPayload(focusId, sid) {
     .map((r) => ({ id: r.id, order: r.order, title: r.title, date_label: r.date_label, points: r.points }));
   const done = chapterDoneFor(rec, focus);
   return {
+    edition: EDITION,
     state: {
       chapter_id: state.chapter_id, revision: state.revision,
       historical_cutoff: cutoff, map_scope: state.map_scope,
@@ -587,13 +726,23 @@ function buildStudentPayload(focusId, sid) {
 
 /* announce=false：只是拉数据/翻看，登记名册但不改写“学生状态”卡，也不触发门禁变化 */
 function upsertStudent(sid, patch, announce) {
-  const rec = roster.get(sid) || { sid, name: "", answered: {}, focus_id: null, last: 0 };
+  const rec = roster.get(sid) || { sid, name: "", answered: {}, annotations: {}, focus_id: null, last: 0 };
+  if (!rec.annotations) rec.annotations = {};
   if (patch && patch.name && String(patch.name).trim()) rec.name = String(patch.name).trim().slice(0, 24);
   if (patch && patch.focus_id && chapterById(patch.focus_id)) rec.focus_id = patch.focus_id;
   if (patch && patch.answer) {
     rec.answered[patch.answer.chapter] = true;
     rec.choice = patch.answer.choice;
     rec.reason = patch.answer.reason;
+    rec.annotations[patch.answer.chapter] = {
+      text: "【判断】" + patch.answer.choice + "｜" + patch.answer.reason,
+      kind: "judgment", at: Date.now(),
+    };
+  }
+  if (patch && patch.annotation) {
+    rec.annotations[patch.annotation.chapter] = {
+      text: patch.annotation.text, kind: "note", at: Date.now(),
+    };
   }
   rec.last = Date.now();
   roster.set(sid, rec);
@@ -621,6 +770,28 @@ function studentOverview() {
     });
   }
   list.sort((a, b) => b.last - a.last);
+  const lecSummary = {};
+  if (MAOXUAN) {
+    for (const l of lectures) {
+      lecSummary[l.node_id] = {
+        id: l.id, order: l.order, title: l.title, short: l.short,
+        revealed: Array.isArray(state.revealed_lectures) && state.revealed_lectures.indexOf(l.node_id) >= 0,
+        keywords: ((l.board && l.board.keywords) || []).slice(),
+        items: [],
+      };
+    }
+    for (const rec of roster.values()) {
+      for (const cid of Object.keys(rec.annotations || {})) {
+        const s = lecSummary[cid]; if (!s) continue;
+        const a = rec.annotations[cid] || {};
+        s.items.push({ name: rec.name || "匿名同学", text: a.text || "", kind: a.kind || "note", at: a.at || 0 });
+      }
+    }
+    for (const cid of Object.keys(lecSummary)) {
+      lecSummary[cid].items.sort((a, b) => (b.at || 0) - (a.at || 0));
+      lecSummary[cid].count = lecSummary[cid].items.length;
+    }
+  }
   const gate = gateInfo();
   return {
     online: studentClients.size,
@@ -631,6 +802,7 @@ function studentOverview() {
     hosts_total: gate.hosts,
     gate_revealed: gate.gouba_revealed,
     students: list.slice(0, 80),
+    lectures: lecSummary,
     hostList: hostList(),
     urls: lanIps().map((ip) => `http://${ip}:${PORT}/s`),
     qr: qrReady && fs.existsSync(P_QR),
@@ -738,6 +910,32 @@ function handle(req, res, u) {
     });
     return;
   }
+  if (u.pathname === "/api/st/lecture" && req.method === "POST") {
+    readBody(req, (body) => {
+      try {
+        if (!MAOXUAN) throw new Error("当前不是毛选讲课版");
+        const p = parseJsonBody(body);
+        const sid = String(p.sid || "").slice(0, 40);
+        if (!sid) throw new Error("no sid");
+        const chapter = chapterById(String(p.chapter_id || ""));
+        if (!chapter) throw new Error("unknown chapter");
+        if (chapter.order > classNode().order) throw new Error("这一讲还没有发布，请等老师翻到这一讲");
+        const lec = lectureByNode(chapter.id);
+        if (!lec) throw new Error("这一阶段没有讲读任务");
+        if (lec.judgment) throw new Error("这一讲请在“课堂判断”里选择并提交理由");
+        const text = String(p.text || "").trim().slice(0, 1200);
+        const minLen = Math.max(4, Number((lec.annotation && lec.annotation.min_len) || 12));
+        if (text.length < minLen) throw new Error("批注至少 " + minLen + " 个字，再写两句。");
+        const rec = upsertStudent(sid, { name: p.name, annotation: { chapter: chapter.id, text } });
+        rec.focus_id = focusSafe(chapter.id, chapter.id);
+        broadcast({ type: "gate", gate: gateInfo() });
+        json(res, 200, buildStudentPayload(chapter.id, sid));
+      } catch (e) {
+        json(res, 400, { ok: false, error: e.message || "提交失败" });
+      }
+    });
+    return;
+  }
   if (u.pathname === "/api/st/goto" && req.method === "POST") {
     readBody(req, (body) => {
       let p = {};
@@ -761,6 +959,7 @@ function handle(req, res, u) {
       json(res, 200, {
         ok: true, edition: EDITION,
         edited: Object.keys(copyOverrides),
+        lectureEdited: Object.keys(lectureOverrides),
         stringFields: Object.keys(COPY_STRING_FIELDS), arrayFields: COPY_ARRAY_FIELDS,
       });
       return;
@@ -825,6 +1024,92 @@ function handle(req, res, u) {
     });
     return;
   }
+  if (u.pathname === "/api/lecture/reveal" && req.method === "POST") {
+    if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
+    readBody(req, (body) => {
+      try {
+        if (!MAOXUAN) throw new Error("当前不是毛选讲课版");
+        const p = parseJsonBody(body);
+        const chapter = chapterById(String(p.chapter_id || ""));
+        if (!chapter) throw new Error("unknown chapter");
+        if (!lectureByNode(chapter.id)) throw new Error("这一阶段没有讲读要点");
+        if (!Array.isArray(state.revealed_lectures)) state.revealed_lectures = [];
+        const on = p.revealed !== false;
+        state.revealed_lectures = state.revealed_lectures.filter(x => x !== chapter.id);
+        if (on) state.revealed_lectures.push(chapter.id);
+        state = teachingState({});
+        state.revision++;
+        broadcast({ type: "state", state });
+        json(res, 200, { ok: true, state, lecture: lectureFieldsOf(lectureByNode(chapter.id)) });
+      } catch (e) {
+        json(res, 400, { ok: false, error: e.message || "揭示失败" });
+      }
+    });
+    return;
+  }
+  if (u.pathname === "/api/lecture/copy") {
+    if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
+    if (req.method === "GET") {
+      json(res, 200, { ok: true, edition: EDITION, edited: Object.keys(lectureOverrides), lectures });
+      return;
+    }
+    if (req.method === "POST") {
+      readBody(req, (body) => {
+        try {
+          if (!MAOXUAN) throw new Error("当前不是毛选讲课版");
+          const p = parseJsonBody(body);
+          const chapter = chapterById(String(p.chapter_id || ""));
+          const l = chapter ? lectureByNode(chapter.id) : null;
+          if (!l) throw new Error("这一阶段没有讲读文案");
+          const patch = sanitizeLecturePatch(p.fields && typeof p.fields === "object" ? p.fields : p);
+          const ov = Object.assign({}, lectureOverrides[l.id] || {}, patch);
+          const base = lectureDefaults.find(x => x.id === l.id);
+          if (base) {
+            const baseFields = lectureFieldsOf(base);
+            for (const k of Object.keys(ov)) {
+              const same = Array.isArray(ov[k]) && Array.isArray(baseFields[k])
+                ? JSON.stringify(ov[k]) === JSON.stringify(baseFields[k])
+                : String(ov[k]) === String(baseFields[k]);
+              if (same) delete ov[k];
+            }
+          }
+          if (Object.keys(ov).length) lectureOverrides[l.id] = ov; else delete lectureOverrides[l.id];
+          saveLectureOverrides();
+          applyLectureCopy();
+          state.revision++;
+          broadcast({ type: "state", state });
+          json(res, 200, { ok: true, lecture: lectureFieldsOf(lectureByNode(chapter.id)), edited: Object.keys(lectureOverrides), revision: state.revision });
+        } catch (e) {
+          json(res, 400, { ok: false, error: e.message || "保存失败" });
+        }
+      });
+      return;
+    }
+    json(res, 405, { ok: false, error: "method not allowed" });
+    return;
+  }
+  if (u.pathname === "/api/lecture/copy/reset" && req.method === "POST") {
+    if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
+    readBody(req, (body) => {
+      try {
+        if (!MAOXUAN) throw new Error("当前不是毛选讲课版");
+        const p = parseJsonBody(body);
+        const chapter = chapterById(String(p.chapter_id || ""));
+        const l = chapter ? lectureByNode(chapter.id) : null;
+        if (!l) throw new Error("这一阶段没有讲读文案");
+        delete lectureOverrides[l.id];
+        if (Object.keys(lectureOverrides).length) saveLectureOverrides();
+        else { try { fs.unlinkSync(P_LECTURE_COPY_FILE); } catch (e) {} }
+        applyLectureCopy();
+        state.revision++;
+        broadcast({ type: "state", state });
+        json(res, 200, { ok: true, lecture: lectureFieldsOf(lectureByNode(chapter.id)), edited: Object.keys(lectureOverrides), revision: state.revision });
+      } catch (e) {
+        json(res, 400, { ok: false, error: e.message || "恢复失败" });
+      }
+    });
+    return;
+  }
   if (u.pathname === "/api/pairing") {
     /* 教师端（回环或已带 token）读取主机配对所需信息；不带 token 的局域网请求拿不到 */
     if (!authorized(req, u)) { res.writeHead(403); res.end("pairing"); return; }
@@ -839,6 +1124,7 @@ function handle(req, res, u) {
       actions: ops.actions || [],
       routes: ops.schematic_routes || [],
       nodes,
+      lectures: MAOXUAN ? lectures : [],
       sources,
       node_times: nodeTimes,
       rivers: riverRoot.segments || [],
