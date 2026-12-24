@@ -488,6 +488,39 @@ html[data-edition="maoxuan"] .card.subtle { color: #7a6a58; }
     .guideSplit { grid-template-columns: 1fr; }
     .guideMiniBox { max-width: 258px; }
   }
+  /* 人性化扩展：关键词筛选、批注大字投屏、课堂入口大屏投屏 */
+  .lecKeys span { cursor: pointer; transition: background .15s, border-color .15s, color .15s; user-select: none; }
+  .lecKeys span.on { background: #8b2118; color: #fffaf0; border-color: #8b2118; }
+  .lecNote { cursor: pointer; transition: border-color .15s, background .15s; }
+  .lecNote:hover { border-color: #9c3125; background: #fffdf6; }
+  .lecNote .who .zoomTip { margin-left: 6px; font-size: 10px; opacity: .55; font-style: normal; }
+  .lecNote:hover .who .zoomTip { opacity: 1; color: #9c3125; }
+  #entryQrCanvas { width: 100%; max-width: 210px; height: auto; display: none; margin: 8px auto 0; background: #fff; border: 1px solid #3a2f20; padding: 6px; border-radius: 3px; image-rendering: pixelated; }
+  .uxModal {
+    position: fixed; inset: 0; z-index: 65; display: none;
+    background: rgba(10, 11, 13, .82); align-items: center; justify-content: center; padding: 24px;
+  }
+  .uxModal.open { display: flex; }
+  .uxCard {
+    width: min(860px, 94vw); max-height: 90vh; overflow: auto;
+    background: #fbf5e8; color: #201a14; border: 2px solid #9c3125; border-radius: 6px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.55); padding: 26px 32px 24px;
+  }
+  .uxHead { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #d5c5ab; padding-bottom: 12px; margin-bottom: 18px; }
+  .uxHead h3 { margin: 0; font-size: 20px; color: #8b2118; font-weight: 600; }
+  .uxHead .meta { font-size: 13px; color: #6e5f4d; }
+  .uxHead .spacer { flex: 1; }
+  .uxCard .btn { background: #f3ead8; color: #241c15; border-color: #c4b095; }
+  .uxCard .btn:hover { background: #e9d9bd; }
+  .uxCard .btn.primary { background: #9c3125; color: #fffaf0; border-color: #8b2118; }
+  .projBody { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 8px 0; }
+  #projQrCanvas { width: 300px; height: 300px; background: #fff; border: 2px solid #d2c1a7; padding: 10px; border-radius: 6px; image-rendering: pixelated; }
+  .projUrl { font-size: clamp(22px, 3vw, 38px); font-weight: 700; color: #1a1510; letter-spacing: .02em; word-break: break-all; user-select: all; background: #f3ead8; border: 1px dashed #b9a484; padding: 12px 20px; border-radius: 4px; width: 100%; }
+  .projStats { font-size: 15px; color: #5b4b3a; }
+  .spotText { font-size: clamp(22px, 2.5vw, 30px); line-height: 1.85; color: #1b1611; white-space: pre-wrap; padding: 14px 18px; background: #fffdf7; border: 1px solid #dcccb0; border-radius: 4px; }
+  .spotText mark { background: #fde68a; color: #7c2d12; padding: 0 3px; border-radius: 2px; }
+  .spotFoot { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .spotFoot .spacer { flex: 1; }
 </style>
 </head>
 <body>
@@ -574,9 +607,11 @@ html[data-edition="maoxuan"] .card.subtle { color: #7a6a58; }
       <h2>课堂入口<small>学生浏览器</small></h2>
       <div class="state" id="entryUrls">正在读取本机地址…</div>
       <img id="entryQr" alt="学生端二维码" style="width:100%;margin-top:8px;border:1px solid #3a2f20;display:none">
+      <canvas id="entryQrCanvas" width="210" height="210" aria-label="学生端扫码二维码"></canvas>
       <div class="btnrow" style="margin-top:8px">
         <button class="btn" id="copyEntry">复制网址</button>
         <button class="btn" id="openEntry">本机试看</button>
+        <button class="btn primary" id="projectEntry">放大投屏</button>
       </div>
       <div class="state" id="entryStats" style="margin-top:6px"></div>
     </div>
@@ -789,6 +824,40 @@ html[data-edition="maoxuan"] .card.subtle { color: #7a6a58; }
   </div>
 </div>
 <div id="guideLightbox" aria-hidden="true"><img alt="图解放大预览"></div>
+
+<div id="entryProjectModal" class="uxModal" aria-hidden="true">
+  <div class="uxCard" role="dialog" aria-modal="true" aria-label="课堂入口放大投屏">
+    <div class="uxHead">
+      <h3>学生扫码进入课堂</h3>
+      <span class="meta" id="projEdMeta">同一 Wi-Fi 浏览器直接访问</span>
+      <span class="spacer"></span>
+      <button class="btn" id="closeProjectEntry">关闭（Esc）</button>
+    </div>
+    <div class="projBody">
+      <canvas id="projQrCanvas" width="300" height="300" aria-label="大屏二维码"></canvas>
+      <div class="projUrl" id="projUrlText">—</div>
+      <div class="projStats" id="projStatsText"></div>
+    </div>
+  </div>
+</div>
+
+<div id="noteSpotlightModal" class="uxModal" aria-hidden="true">
+  <div class="uxCard" role="dialog" aria-modal="true" aria-label="学生批注放大朗读">
+    <div class="uxHead">
+      <h3 id="spotWho">学生批注</h3>
+      <span class="meta" id="spotMeta"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="closeSpotlight">关闭（Esc）</button>
+    </div>
+    <div class="spotText" id="spotText"></div>
+    <div class="spotFoot">
+      <button class="btn" id="spotPrev">← 上一条</button>
+      <button class="btn" id="spotNext">下一条 →</button>
+      <span class="spacer"></span>
+      <span class="meta" id="spotIdx"></span>
+    </div>
+  </div>
+</div>
 <script>
 /* ============================================================
  * 《折叠的山河》教师战役地图 V19 — E方向品质升级
@@ -2039,6 +2108,10 @@ function updateStudent() {
 /* ---------------- 毛选讲课版：七讲讲读台 ---------------- */
 var lecOverview = {};
 var lecBusy = false;
+var lecKwFilter = "";
+var spotItems = [];
+var spotIndex = 0;
+var spotKws = [];
 function lectureFor(nodeId) {
   var ls = (data && data.lectures) || [];
   for (var i = 0; i < ls.length; i++) if (ls[i].node_id === nodeId) return ls[i];
@@ -2058,6 +2131,27 @@ function markKeywords(text, kws) {
   });
   return safe;
 }
+function openNoteSpotlight(idx) {
+  if (!spotItems.length) return;
+  spotIndex = Math.max(0, Math.min(spotItems.length - 1, idx));
+  var it = spotItems[spotIndex];
+  var modal = $("noteSpotlightModal");
+  if (!modal) return;
+  $("spotWho").textContent = (it.name || "匿名同学") + " · " + (it.kind === "judgment" ? "课堂判断" : "学生批注");
+  $("spotMeta").textContent = $("lecTitle") ? $("lecTitle").textContent : "";
+  $("spotText").innerHTML = markKeywords(it.text || "", spotKws);
+  $("spotIdx").textContent = "第 " + (spotIndex + 1) + " / " + spotItems.length + " 条";
+  $("spotPrev").disabled = spotIndex <= 0;
+  $("spotNext").disabled = spotIndex >= spotItems.length - 1;
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+}
+function closeNoteSpotlight() {
+  var modal = $("noteSpotlightModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
 function updateLectureCard() {
   if (EDITION !== "maoxuan") return;
   var n = preview ? node(preview.chapter_id) : null;
@@ -2073,9 +2167,16 @@ function updateLectureCard() {
   ((l.board && l.board.outline) || []).forEach(function (t) {
     var li = document.createElement("li"); li.textContent = t; ol.appendChild(li);
   });
+  var kws = (l.board && l.board.keywords) || [];
+  if (lecKwFilter && kws.indexOf(lecKwFilter) < 0) lecKwFilter = "";
   var kbox = $("lecKeywords"); kbox.innerHTML = "";
-  ((l.board && l.board.keywords) || []).forEach(function (k) {
-    var sp = document.createElement("span"); sp.textContent = k; kbox.appendChild(sp);
+  kws.forEach(function (k) {
+    var sp = document.createElement("span");
+    sp.textContent = k;
+    sp.title = "点击按「" + k + "」筛选学生批注";
+    if (lecKwFilter === k) sp.className = "on";
+    sp.onclick = function () { lecKwFilter = (lecKwFilter === k) ? "" : k; updateLectureCard(); };
+    kbox.appendChild(sp);
   });
   $("lecTip").textContent = (l.board && l.board.tip) || "—";
   var rb = $("lecReveal");
@@ -2084,18 +2185,27 @@ function updateLectureCard() {
     rb.disabled = !!lecBusy;
   }
   var ov = (lecOverview && lecOverview[n.id]) || { items: [], count: 0 };
-  var items = ov.items || [];
-  $("lecNoteCount").textContent = items.length + " 条" + (typeof ov.count === "number" && ov.count !== items.length ? "（在线 " + ov.count + "）" : "");
+  var allItems = ov.items || [];
+  var items = lecKwFilter ? allItems.filter(function (it) { return String(it.text || "").indexOf(lecKwFilter) >= 0; }) : allItems;
+  spotItems = items;
+  spotKws = kws;
+  $("lecNoteCount").textContent = lecKwFilter
+    ? ("筛出 " + items.length + " / " + allItems.length + " 条（" + lecKwFilter + "）")
+    : (allItems.length + " 条");
   var box = $("lecNotes");
   if (!items.length) {
-    box.innerHTML = '<div class="lecEmpty">还没有学生提交本讲批注。学生提交后会在这里出现，关键词自动标黄。</div>';
+    box.innerHTML = lecKwFilter
+      ? '<div class="lecEmpty">暂无包含「' + escT(lecKwFilter) + '」的批注，再次点击关键词可恢复全部。</div>'
+      : '<div class="lecEmpty">还没有学生提交本讲批注。学生提交后会在这里出现，关键词自动标黄。</div>';
   } else {
-    var kws = (l.board && l.board.keywords) || [];
-    box.innerHTML = items.map(function (it) {
+    box.innerHTML = items.map(function (it, idx) {
       var nm = it.name || "匿名同学";
       var tag = it.kind === "judgment" ? "课堂判断" : "批注";
-      return '<div class="lecNote"><div class="who">' + escT(nm) + '<em>' + tag + '</em></div><div class="txt">' + markKeywords(it.text || "", kws) + "</div></div>";
+      return '<div class="lecNote" data-nidx="' + idx + '" title="点击放大投屏朗读"><div class="who">' + escT(nm) + '<em>' + tag + '</em><span class="zoomTip">放大</span></div><div class="txt">' + markKeywords(it.text || "", kws) + "</div></div>";
     }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".lecNote"), function (el) {
+      el.onclick = function () { openNoteSpotlight(parseInt(el.dataset.nidx, 10) || 0); };
+    });
   }
 }
 function setLecMsg(t, ok) {
@@ -2186,8 +2296,178 @@ function updateDebug() {
   $("debugText").textContent = JSON.stringify({ preview: preview, server: serverState, bbox: preview ? bboxFor(preview) : null }, null, 1);
 }
 
+/* ---------------- 纯前端 ISO/IEC 18004 二维码（ECC-M, V1–V6，免 Python qrcode 依赖） ---------------- */
+function makeQrMatrix(text) {
+  var bytes = [];
+  if (typeof TextEncoder !== "undefined") {
+    bytes = Array.from(new TextEncoder().encode(String(text || "")));
+  } else {
+    var s = unescape(encodeURIComponent(String(text || "")));
+    for (var i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i));
+  }
+  var SPECS = [
+    [1, 21, 16, 10, 1, []],
+    [2, 25, 28, 16, 1, [6, 18]],
+    [3, 29, 44, 26, 1, [6, 22]],
+    [4, 33, 64, 18, 2, [6, 26]],
+    [5, 37, 86, 24, 2, [6, 30]],
+    [6, 41, 108, 16, 4, [6, 34]]
+  ];
+  var spec = null;
+  for (var si = 0; si < SPECS.length; si++) { if (bytes.length + 2 <= SPECS[si][2]) { spec = SPECS[si]; break; } }
+  if (!spec) return null;
+  var ver = spec[0], N = spec[1], dataCap = spec[2], ecLen = spec[3], nBlk = spec[4], align = spec[5];
+  var bits = [];
+  function pushBits(val, len) { for (var b = len - 1; b >= 0; b--) bits.push((val >> b) & 1); }
+  pushBits(4, 4); pushBits(bytes.length, 8);
+  for (var bi = 0; bi < bytes.length; bi++) pushBits(bytes[bi], 8);
+  pushBits(0, Math.min(4, dataCap * 8 - bits.length));
+  while (bits.length % 8 !== 0) bits.push(0);
+  var dataCW = [];
+  for (var di = 0; di < bits.length; di += 8) { var v = 0; for (var k = 0; k < 8; k++) v = (v << 1) | bits[di + k]; dataCW.push(v); }
+  var padBytes = [0xEC, 0x11], pi = 0;
+  while (dataCW.length < dataCap) { dataCW.push(padBytes[pi & 1]); pi++; }
+  var gfExp = new Array(512), gfLog = new Array(256), x = 1;
+  for (var e = 0; e < 255; e++) { gfExp[e] = x; gfLog[x] = e; x <<= 1; if (x & 0x100) x ^= 0x11D; }
+  for (var e2 = 255; e2 < 512; e2++) gfExp[e2] = gfExp[e2 - 255];
+  function gfMul(a, b) { return (a === 0 || b === 0) ? 0 : gfExp[gfLog[a] + gfLog[b]]; }
+  function rsEncode(data, deg) {
+    var g = [1];
+    for (var i = 0; i < deg; i++) {
+      var next = new Array(g.length + 1).fill(0), f = gfExp[i];
+      for (var j = 0; j < g.length; j++) { next[j] ^= g[j]; next[j + 1] ^= gfMul(g[j], f); }
+      g = next;
+    }
+    var rem = data.slice();
+    for (var z = 0; z < deg; z++) rem.push(0);
+    for (var j2 = 0; j2 < data.length; j2++) {
+      var coef = rem[j2];
+      if (coef !== 0) for (var k2 = 0; k2 < g.length; k2++) rem[j2 + k2] ^= gfMul(g[k2], coef);
+    }
+    return rem.slice(data.length);
+  }
+  var blkLen = dataCap / nBlk, dB = [], eB = [];
+  for (var bl = 0; bl < nBlk; bl++) { var sl = dataCW.slice(bl * blkLen, (bl + 1) * blkLen); dB.push(sl); eB.push(rsEncode(sl, ecLen)); }
+  var allCW = [];
+  for (var c1 = 0; c1 < blkLen; c1++) for (var b1 = 0; b1 < nBlk; b1++) allCW.push(dB[b1][c1]);
+  for (var c2 = 0; c2 < ecLen; c2++) for (var b2 = 0; b2 < nBlk; b2++) allCW.push(eB[b2][c2]);
+  var mat = [], fn = [];
+  for (var r = 0; r < N; r++) { mat.push(new Array(N).fill(0)); fn.push(new Array(N).fill(false)); }
+  function setFn(r, c, dark) { if (r >= 0 && r < N && c >= 0 && c < N) { mat[r][c] = dark ? 1 : 0; fn[r][c] = true; } }
+  function finder(r0, c0) {
+    for (var dr = -1; dr <= 7; dr++) for (var dc = -1; dc <= 7; dc++) {
+      var in7 = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+      setFn(r0 + dr, c0 + dc, in7 && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)));
+    }
+  }
+  finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+  for (var t = 8; t < N - 8; t++) { setFn(6, t, (t & 1) === 0); setFn(t, 6, (t & 1) === 0); }
+  for (var ai = 0; ai < align.length; ai++) for (var aj = 0; aj < align.length; aj++) {
+    if (fn[align[ai]][align[aj]]) continue;
+    for (var dr = -2; dr <= 2; dr++) for (var dc = -2; dc <= 2; dc++) setFn(align[ai] + dr, align[aj] + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+  }
+  for (var fi = 0; fi <= 8; fi++) if (fi !== 6) { setFn(8, fi, false); setFn(fi, 8, false); }
+  for (var fj = N - 8; fj < N; fj++) { setFn(8, fj, false); setFn(fj, 8, false); }
+  setFn(4 * ver + 9, 8, true);
+  var bitIdx = 0, totalBits = allCW.length * 8, up = true;
+  for (var col = N - 1; col > 0; col -= 2) {
+    if (col === 6) col--;
+    for (var step = 0; step < N; step++) {
+      var rr = up ? (N - 1 - step) : step;
+      for (var dx = 0; dx < 2; dx++) {
+        var cc = col - dx; if (fn[rr][cc]) continue;
+        mat[rr][cc] = bitIdx < totalBits ? ((allCW[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) : 0;
+        if (bitIdx < totalBits) bitIdx++;
+      }
+    }
+    up = !up;
+  }
+  function maskCond(m, r, c) {
+    switch (m) {
+      case 0: return ((r + c) & 1) === 0; case 1: return (r & 1) === 0; case 2: return (c % 3) === 0;
+      case 3: return ((r + c) % 3) === 0; case 4: return (((r >> 1) + Math.floor(c / 3)) & 1) === 0;
+      case 5: return ((r * c) % 2 + (r * c) % 3) === 0; case 6: return (((r * c) % 2 + (r * c) % 3) & 1) === 0;
+      case 7: return (((r + c) % 2 + (r * c) % 3) & 1) === 0;
+    }
+    return false;
+  }
+  function applyFmt(grid, m) {
+    var rem = m << 10;
+    for (var b = 14; b >= 10; b--) if ((rem >> b) & 1) rem ^= (0x537 << (b - 10));
+    var fb = ((m << 10) | rem) ^ 0x5412;
+    var c1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    var c2 = [[N-1,8],[N-2,8],[N-3,8],[N-4,8],[N-5,8],[N-6,8],[N-7,8],[8,N-8],[8,N-7],[8,N-6],[8,N-5],[8,N-4],[8,N-3],[8,N-2],[8,N-1]];
+    for (var i = 0; i < 15; i++) { var bt = (fb >> (14 - i)) & 1; grid[c1[i][0]][c1[i][1]] = bt; grid[c2[i][0]][c2[i][1]] = bt; }
+  }
+  function pen(grid) {
+    var sc = 0, dark = 0, r, c;
+    for (r = 0; r < N; r++) { var run = 1; for (c = 1; c < N; c++) { if (grid[r][c] === grid[r][c-1]) { run++; if (run === 5) sc += 3; else if (run > 5) sc += 1; } else run = 1; } }
+    for (c = 0; c < N; c++) { var run2 = 1; for (r = 1; r < N; r++) { if (grid[r][c] === grid[r-1][c]) { run2++; if (run2 === 5) sc += 3; else if (run2 > 5) sc += 1; } else run2 = 1; } }
+    for (r = 0; r < N - 1; r++) for (c = 0; c < N - 1; c++) { var v = grid[r][c]; if (v === grid[r][c+1] && v === grid[r+1][c] && v === grid[r+1][c+1]) sc += 3; }
+    for (r = 0; r < N; r++) for (c = 0; c < N; c++) if (grid[r][c]) dark++;
+    return sc + Math.floor(Math.abs(dark * 100 / (N * N) - 50) / 5) * 10;
+  }
+  var best = null, bestP = 1e9;
+  for (var m = 0; m < 8; m++) {
+    var g = [];
+    for (var r2 = 0; r2 < N; r2++) {
+      var row = new Array(N);
+      for (var c2 = 0; c2 < N; c2++) row[c2] = fn[r2][c2] ? mat[r2][c2] : (mat[r2][c2] ^ (maskCond(m, r2, c2) ? 1 : 0));
+      g.push(row);
+    }
+    applyFmt(g, m);
+    var p = pen(g);
+    if (p < bestP) { bestP = p; best = g; }
+  }
+  return { size: N, modules: best };
+}
+function drawQrOnCanvas(canvas, text) {
+  if (!canvas || !text) return false;
+  var qr = makeQrMatrix(text);
+  if (!qr) return false;
+  var qctx = canvas.getContext("2d");
+  var quiet = 4, total = qr.size + quiet * 2;
+  var cell = Math.max(2, Math.floor(canvas.width / total));
+  var px = cell * total;
+  canvas.width = px; canvas.height = px;
+  qctx.fillStyle = "#ffffff";
+  qctx.fillRect(0, 0, px, px);
+  qctx.fillStyle = "#141414";
+  for (var r = 0; r < qr.size; r++) {
+    for (var c = 0; c < qr.size; c++) {
+      if (qr.modules[r][c]) qctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+    }
+  }
+  return true;
+}
+function primaryStudentUrl() {
+  var u = entryUrls[0] || (location.origin + "/s");
+  if (PREVIEW_EDITION && u.indexOf("edition=") < 0) u += (u.indexOf("?") >= 0 ? "&" : "?") + "edition=" + encodeURIComponent(PREVIEW_EDITION);
+  return u;
+}
+function openProjectEntry() {
+  var modal = $("entryProjectModal");
+  if (!modal) return;
+  var u = primaryStudentUrl();
+  $("projEdMeta").textContent = (EDITION === "maoxuan" ? "毛选讲课版" : "正常讲座版") + " · 同一 Wi-Fi 扫码或输入下方网址";
+  $("projUrlText").textContent = u;
+  $("projStatsText").textContent = $("entryStats") ? $("entryStats").textContent : "";
+  var pc = $("projQrCanvas");
+  pc.width = 300; pc.height = 300;
+  drawQrOnCanvas(pc, u);
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+}
+function closeProjectEntry() {
+  var modal = $("entryProjectModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
+
 /* ---------------- 课堂入口（学生浏览器） ---------------- */
 var qrShown = false;
+var qrCanvasText = "";
 function refreshEntry() {
   fetch(api("/api/student"), { cache: "no-store" }).then(function (r) {
     if (r.status === 403) throw new Error("pairing");
@@ -2202,7 +2482,7 @@ function refreshEntry() {
     renderHosts();
     $("entryUrls").textContent = entryUrls.length
       ? "同一 WiFi，学生浏览器打开：\n" + entryUrls.join("\n")
-      : "未开启局域网。请用 Start-Classroom.cmd 启动。";
+      : "未开启局域网（本机可用 " + location.origin + "/s）。课堂使用请用 --lan 或双击启动脚本。";
     if (EDITION === "maoxuan") {
       var noteTotal = 0;
       var lm = o.lectures || {};
@@ -2215,26 +2495,53 @@ function refreshEntry() {
         " ｜ Godot 主机 " + hosts.length + " 台（苟坝已揭示 " + (o.hosts_revealed || 0) + " 台）";
     }
     var qr = $("entryQr");
-    /* 二维码只在服务端本次启动重画成功后才提供；只在第一次出现时取图，不每 6 秒重载 */
+    var qcv = $("entryQrCanvas");
+    /* 优先用服务端重画的二维码；若教师机没装 Python qrcode，改用纯前端 Canvas 实时生成，不依赖任何外部库 */
     if (o.qr) {
       if (!qrShown) { qr.src = "/student-qr.png?t=" + Date.now(); qrShown = true; }
       qr.style.display = "block";
+      if (qcv) qcv.style.display = "none";
     } else {
       qr.style.display = "none"; qrShown = false;
+      var targetUrl = primaryStudentUrl();
+      if (qcv && targetUrl) {
+        if (qrCanvasText !== targetUrl) {
+          qcv.width = 210; qcv.height = 210;
+          if (drawQrOnCanvas(qcv, targetUrl)) { qrCanvasText = targetUrl; qcv.style.display = "block"; }
+        }
+      }
+    }
+    if ($("entryProjectModal") && $("entryProjectModal").classList.contains("open")) {
+      $("projStatsText").textContent = $("entryStats").textContent;
     }
   }).catch(function (e) {
     $("entryUrls").textContent = e && e.message === "pairing" ? pairingText() : "读取失败：服务未启动。";
   });
 }
 $("copyEntry").onclick = function () {
-  var text = entryUrls.join("\n");
+  var text = entryUrls.join("\n") || primaryStudentUrl();
   if (!text) { this.textContent = "没有可复制的网址"; var self0 = this; setTimeout(function () { self0.textContent = "复制网址"; }, 1600); return; }
   copyText(text, this, "复制网址");
 };
 $("openEntry").onclick = function () {
-  var u = entryUrls[0] || (location.origin + "/s");
-  window.open(u, "_blank");
+  window.open(primaryStudentUrl(), "_blank");
 };
+$("projectEntry").onclick = openProjectEntry;
+$("closeProjectEntry").onclick = closeProjectEntry;
+$("entryProjectModal").addEventListener("click", function (e) { if (e.target === this) closeProjectEntry(); });
+$("closeSpotlight").onclick = closeNoteSpotlight;
+$("spotPrev").onclick = function () { openNoteSpotlight(spotIndex - 1); };
+$("spotNext").onclick = function () { openNoteSpotlight(spotIndex + 1); };
+$("noteSpotlightModal").addEventListener("click", function (e) { if (e.target === this) closeNoteSpotlight(); });
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") {
+    if ($("entryProjectModal").classList.contains("open")) closeProjectEntry();
+    if ($("noteSpotlightModal").classList.contains("open")) closeNoteSpotlight();
+  } else if ($("noteSpotlightModal").classList.contains("open")) {
+    if (e.key === "ArrowLeft") openNoteSpotlight(spotIndex - 1);
+    else if (e.key === "ArrowRight") openNoteSpotlight(spotIndex + 1);
+  }
+});
 refreshEntry();
 setInterval(refreshEntry, 6000);
 
@@ -2273,6 +2580,7 @@ function publish() {
       updateUI();
       render();
     } else {
+      if (j.gate) { gate = j.gate; updateStudent(); }
       ps.textContent = "发布失败：" + (j.error || "未知");
       ps.className = "dirty";
     }
@@ -2287,6 +2595,7 @@ var copyEdited = {};
 var lectureEdited = {};
 var copyStageId = null;
 var copySaving = false;
+var copyFormDirty = false;
 var COPY_FIELD_DEFS = [
   { key: "title", label: "阶段标题", tag: "input" },
   { key: "date_label", label: "日期", tag: "input" },
@@ -2383,6 +2692,7 @@ function renderCopyStages() {
     b.title = edited ? "此阶段文案已修改" : "点击编辑此阶段";
     b.addEventListener("click", function () {
       if (n.id === copyStageId) return;
+      if (copyFormDirty && !window.confirm("当前阶段有未保存的文案修改，确定切换并放弃吗？")) return;
       selectCopyStage(n.id);
     });
     host.appendChild(b);
@@ -2403,6 +2713,7 @@ function lectureFlatValue(l, key) {
 function buildCopyForm(n) {
   var form = $("copyForm");
   if (!form) return;
+  copyFormDirty = false;
   form.innerHTML = "";
   var tip = document.createElement("div");
   tip.className = "hint";
@@ -2492,9 +2803,11 @@ function openCopyEditor(stageId) {
     updateCopyMeta();
   }).catch(function () { /* 离线或旧服务：仍可本地查看，保存时会报错 */ });
 }
-function closeCopyEditor() {
+function closeCopyEditor(force) {
   var modal = $("copyModal");
   if (!modal) return;
+  if (!force && copyFormDirty && !window.confirm("当前阶段有未保存的文案修改，确定关闭并放弃吗？")) return;
+  copyFormDirty = false;
   modal.classList.remove("open");
   modal.setAttribute("aria-hidden", "true");
 }
@@ -2650,15 +2963,20 @@ function bindCopyEditor() {
   if (top) top.addEventListener("click", function () { openCopyEditor(); });
   if (card) card.addEventListener("click", function () { openCopyEditor(); });
   var close = $("closeCopy");
-  if (close) close.addEventListener("click", closeCopyEditor);
+  if (close) close.addEventListener("click", function () { closeCopyEditor(false); });
   var modal = $("copyModal");
-  if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) closeCopyEditor(); });
+  if (modal) modal.addEventListener("click", function (e) { if (e.target === modal) closeCopyEditor(false); });
+  var form = $("copyForm");
+  if (form) {
+    form.addEventListener("input", function () { copyFormDirty = true; });
+    form.addEventListener("change", function () { copyFormDirty = true; });
+  }
   var save = $("saveCopy");
   if (save) save.addEventListener("click", saveCopy);
   var reset = $("resetCopy");
   if (reset) reset.addEventListener("click", resetCopy);
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && modal && modal.classList.contains("open")) closeCopyEditor();
+    if (e.key === "Escape" && modal && modal.classList.contains("open")) closeCopyEditor(false);
   });
   fetch(api("/api/copy"), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (j && j.ok) { copySetEdited(j.edited || [], j.lectureEdited || []); updateCopyMeta(); renderCopyStages(); }

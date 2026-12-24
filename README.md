@@ -24,6 +24,10 @@ node tools/teacher/server.js --edition maoxuan --port 8800 --lan
 # 统一入口批处理（自动区分本机 Godot 工程与发布包，支持 --edition / --port / --lan / --server）
 Start-Host.cmd --server --edition lecture --port 8799 --lan
 Start-Host.cmd --server --edition maoxuan --port 8800 --lan
+
+# 零命令行一键双击入口（自动生成当次随机配对码并打开带码教师端浏览器）
+启动-正常讲座版.cmd
+启动-毛选讲课版.cmd
 ```
 
 - 教师端：`http://127.0.0.1:8799/`（讲座版）或 `http://127.0.0.1:8800/`（毛选版）；也支持 `?edition=lecture` / `?edition=maoxuan` 预览参数，数据、主题、文案修改与恢复严格按版本隔离。

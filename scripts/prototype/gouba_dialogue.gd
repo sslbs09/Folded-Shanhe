@@ -150,6 +150,7 @@ var _judge_btn: Button
 var _judge_open_btn: Button
 var reveal_btn: Button
 var ct_reveal_btn: Button
+var judgment_checklist: Label
 
 var _demo := false
 var _demo_frame := 0
@@ -563,15 +564,20 @@ func _build_ui() -> void:
 		b.custom_minimum_size = Vector2(112, 34)
 		b.add_theme_font_size_override("font_size", 13)
 		var key := str(pair[1])
-		b.pressed.connect(func() -> void: pending_stance = key)
+		b.pressed.connect(func() -> void:
+			pending_stance = key
+			_refresh_judgment_checklist())
 		jh.add_child(b)
 		stance_buttons[key] = b
 	judgment_edit = TextEdit.new()
 	judgment_edit.custom_minimum_size = Vector2(0, 58)
 	judgment_edit.placeholder_text = "理由至少两条，要写到时间和援军（可引用 GX 编号）"
 	judgment_edit.add_theme_font_size_override("font_size", 13)
+	judgment_edit.text_changed.connect(_refresh_judgment_checklist)
 	ct_reason = judgment_edit
 	jv.add_child(judgment_edit)
+	judgment_checklist = _label("自查：○ 选立场 ｜ ○ 两条理由 ｜ ○ 写到时间 ｜ ○ 写到援军 ｜ 已写 0/8 字", 11, C_MUTED, true)
+	jv.add_child(judgment_checklist)
 	missing_edit = TextEdit.new()
 	missing_edit.custom_minimum_size = Vector2(0, 34)
 	missing_edit.placeholder_text = "还缺什么信息？（如：滇军到达时间、川军动向、敌军兵力）"
@@ -1209,6 +1215,7 @@ func _update_judgment_visibility(b: Dictionary) -> void:
 	else:
 		judgment_title.text = "你此刻的判断（允许随后续信息修正）"
 		judgment_status.text = ""
+	_refresh_judgment_checklist()
 
 func _last_judgment_for(bid: String) -> Dictionary:
 	for i in range(judgments.size() - 1, -1, -1):
@@ -1575,6 +1582,44 @@ func _set_pending_stance(s: String) -> void:
 	pending_stance = s
 	for k in stance_buttons:
 		(stance_buttons[k] as Button).button_pressed = str(k) == s
+	_refresh_judgment_checklist()
+
+func _refresh_judgment_checklist() -> void:
+	if judgment_checklist == null or judgment_edit == null:
+		return
+	var t := judgment_edit.text.strip_edges()
+	var has_stance := _normalize_stance(pending_stance) != ""
+	var only := RegEx.new()
+	only.compile(_STANCE_ONLY_RE)
+	var body := t
+	for w in ["我觉得", "我认为", "我主张", "我判断", "赞成进攻", "反对进攻", "支持进攻",
+			"能打", "不能打", "可以打", "应该打", "要打", "不打", "打鼓新场", "新场"]:
+		body = body.replace(w, "")
+	var seps := "，,。；;！!？?\n①②③④"
+	var pts := 0
+	var seg := ""
+	for ch in body:
+		if seps.find(ch) >= 0:
+			if seg.strip_edges().length() >= 4:
+				pts += 1
+			seg = ""
+		else:
+			seg += ch
+	if seg.strip_edges().length() >= 4:
+		pts += 1
+	var has_pts := t.length() >= 8 and only.search(t) == null and pts >= 2
+	var time_re := RegEx.new()
+	time_re.compile(_TIME_RE)
+	var has_time := time_re.search(t) != null
+	var aid_re := RegEx.new()
+	aid_re.compile(_AID_RE)
+	var has_aid := aid_re.search(t) != null
+	var all_ok := has_stance and has_pts and has_time and has_aid
+	judgment_checklist.text = "自查：%s 选立场 ｜ %s 两条理由 ｜ %s 写到时间 ｜ %s 写到援军 ｜ 已写 %d/8 字" % [
+		"✓" if has_stance else "○", "✓" if has_pts else "○",
+		"✓" if has_time else "○", "✓" if has_aid else "○", t.length()]
+	judgment_checklist.add_theme_color_override("font_color",
+		Color(0.56, 0.84, 0.56) if all_ok else C_MUTED)
 
 func _show_later() -> void:
 	var snap := _snapshot_by_id(current_snapshot_id)

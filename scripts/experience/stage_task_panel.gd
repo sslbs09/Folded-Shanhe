@@ -34,6 +34,8 @@ var _status: Label
 var _submit: Button
 var _reveal: Button
 var _meet: Button
+var _export_btn: Button
+var _reason_count: Label
 var _later_box: VBoxContainer
 var _scroll: ScrollContainer
 var _extra: ScrollContainer
@@ -195,7 +197,14 @@ func _build() -> void:
 	_reason_row = VBoxContainer.new()
 	_reason_row.add_theme_constant_override("separation", 3)
 	v.add_child(_reason_row)
-	_reason_row.add_child(UITheme.body_label("你的判断和理由（至少 12 字；可写“据 S02”）", 13, UITheme.INK))
+	var rh := HBoxContainer.new()
+	rh.add_theme_constant_override("separation", 8)
+	_reason_row.add_child(rh)
+	var rl := UITheme.body_label("你的判断和理由（至少 12 字；可写“据 S02”）", 13, UITheme.INK)
+	rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rh.add_child(rl)
+	_reason_count = UITheme.body_label("已写 0/12 字", 12, UITheme.INK_SOFT)
+	rh.add_child(_reason_count)
 	_reason = TextEdit.new()
 	_reason.custom_minimum_size = Vector2(0, 52)
 	_reason.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
@@ -203,6 +212,7 @@ func _build() -> void:
 	_reason.placeholder_text = ""
 	if Fonts.get_font() != null:
 		_reason.add_theme_font_override("font", Fonts.get_font())
+	_reason.text_changed.connect(_refresh_reason_count)
 	_reason_row.add_child(_reason)
 
 	_status = UITheme.body_label("", 13, UITheme.INK_SOFT, true)
@@ -229,6 +239,10 @@ func _build() -> void:
 	_meet = UITheme.button("进入苟坝会议", func() -> void: meeting_requested.emit(current_id), Color(0.55, 0.30, 0.20))
 	_meet.custom_minimum_size = Vector2(130, 30)
 	row2.add_child(_meet)
+	_export_btn = UITheme.button("✓ 导出学习记录", _on_quick_export, UITheme.OK)
+	_export_btn.custom_minimum_size = Vector2(136, 30)
+	_export_btn.visible = false
+	row2.add_child(_export_btn)
 
 	# P5：展开后才显示——步骤清单 / 史料勾选 / 历史后来（面板只留做什么+写答案+状态）
 	_extra = ScrollContainer.new()
@@ -360,9 +374,24 @@ func _render(n: Dictionary) -> void:
 	_reason_row.visible = not is_meeting
 	_submit.visible = not is_meeting
 	_meet.visible = is_meeting
+	_refresh_reason_count()
 	_update_steps(n)
 	_update_buttons(n)
 	_relayout_deferred()
+
+func _refresh_reason_count() -> void:
+	if _reason_count == null or _reason == null:
+		return
+	var n := _reason.text.strip_edges().length()
+	_reason_count.text = "已写 %d/%d 字%s" % [n, MIN_REASON, " ✓" if n >= MIN_REASON else ""]
+	_reason_count.add_theme_color_override("font_color", UITheme.OK if n >= MIN_REASON else UITheme.INK_SOFT)
+
+func _on_quick_export() -> void:
+	var path := LearningRecord.export_learning_result()
+	if path == "":
+		_set_status("导出失败：请检查磁盘写入权限。", UITheme.DANGER)
+		return
+	_set_status("学习记录已导出：%s" % path, UITheme.OK)
 
 
 func _build_evidence(n: Dictionary) -> void:
@@ -603,6 +632,8 @@ func _update_buttons(n: Dictionary) -> void:
 	_reveal.disabled = not answered or revealed
 	_reveal.text = "已揭示" if revealed else "揭示历史后来"
 	_later_box.visible = revealed
+	if _export_btn != null:
+		_export_btn.visible = revealed and int(n.get("order", 0)) >= nodes.size()
 
 
 # ---------------------------------------------------------------- 动作
@@ -690,7 +721,7 @@ func _on_reveal() -> void:
 	_update_buttons(n)
 	_scroll_to_later()
 	if int(n.get("order", 0)) >= nodes.size():
-		_set_status("已揭示历史后来。按 Esc 收起，可继续观察，或按 Tab 回顾课程。", UITheme.OK)
+		_set_status("已揭示历史后来，全部阶段已完成！可直接点「✓ 导出学习记录」保存本次记录。", UITheme.OK)
 	else:
 		_set_status("已揭示历史后来。按 Esc 收起，可继续在空间中观察或进入下一阶段。", UITheme.OK)
 

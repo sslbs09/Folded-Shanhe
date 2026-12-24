@@ -582,18 +582,21 @@ function gateInfo() {
   const hosts = hostList();
   let hostsReported = 0;
   let hostsRevealed = 0;
+  const pendingHosts = [];
   for (const h of hosts) {
     const s = h.status;
-    if (!s) continue;
-    hostsReported++;
     let hit = false;
-    if (Array.isArray(s.revealed_stages)) {
-      for (const c of s.revealed_stages) revealed.add(String(c));
-      if (s.revealed_stages.includes(meeting)) hit = true;
+    if (s) {
+      hostsReported++;
+      if (Array.isArray(s.revealed_stages)) {
+        for (const c of s.revealed_stages) revealed.add(String(c));
+        if (s.revealed_stages.includes(meeting)) hit = true;
+      }
+      if (s.course_stage && s.stage_revealed === true) revealed.add(String(s.course_stage));
+      if (s.gouba_revealed === true) { revealed.add(meeting); hit = true; }
     }
-    if (s.course_stage && s.stage_revealed === true) revealed.add(String(s.course_stage));
-    if (s.gouba_revealed === true) { revealed.add(meeting); hit = true; }
     if (hit) hostsRevealed++;
+    else pendingHosts.push(h.name || h.ip || "未命名主机");
   }
   let studentsAnswered = 0;
   let studentsGouba = 0;
@@ -617,6 +620,7 @@ function gateInfo() {
     hosts: hosts.length,
     hosts_reported: hostsReported,
     hosts_revealed: hostsRevealed,
+    pending_hosts: pendingHosts,
     students: roster.size,
     students_answered: studentsAnswered,
     students_gouba: studentsGouba,
@@ -646,7 +650,14 @@ function broadcastGate() {
 }
 function gateSummary(gate) {
   const parts = [];
-  if (gate.hosts) parts.push("Godot 主机已揭示 " + gate.hosts_revealed + "/" + gate.hosts + " 台");
+  if (gate.hosts) {
+    let htxt = "Godot 主机已揭示 " + gate.hosts_revealed + "/" + gate.hosts + " 台";
+    if (Array.isArray(gate.pending_hosts) && gate.pending_hosts.length) {
+      const shown = gate.pending_hosts.slice(0, 6).join("、") + (gate.pending_hosts.length > 6 ? " 等" : "");
+      htxt += "；待揭示主机：" + shown;
+    }
+    parts.push(htxt);
+  }
   if (gate.students) parts.push("浏览器学生已提交 " + gate.students_gouba + "/" + gate.students + " 人");
   return parts.length ? "（" + parts.join("，") + "）" : "（还没有学生端回传）";
 }
@@ -1294,7 +1305,7 @@ function handle(req, res, u) {
         broadcast({ type: "state", state });
         json(res, 200, { ok: true, state, gate: gateInfo() });
       } catch (e) {
-        json(res, e.status || 400, { ok: false, error: e.message });
+        json(res, e.status || 400, { ok: false, error: e.message, gate: gateInfo() });
       }
     });
     return;

@@ -357,7 +357,7 @@ func _make_demo_hint() -> void:
 	title.add_theme_color_override("font_color", Color(0.86, 0.72, 0.45))
 	v.add_child(title)
 	var keys := Label.new()
-	keys.text = "鼠标 转头 ｜ 准星对准变金后 左键 / 空格 点击 ｜ Tab / K 收起·打开课程板 ｜ Q / E 转 30° ｜ W / S 前后 ｜ Esc 退出 VR"
+	keys.text = "鼠标 转头 ｜ 准星对准变金后 左键 / 空格 点击 ｜ Tab / K 收起·打开课程板 ｜ R 回正视角 ｜ Q / E 转 30° ｜ W / S 前后 ｜ Esc 退出 VR"
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	keys.add_theme_font_override("font", body)
 	keys.add_theme_font_size_override("font_size", 13)
@@ -590,6 +590,30 @@ func _demo_click() -> void:
 		print("[VRWHOLE] board press")
 
 
+## R 键一键回正视角：板/图开着时正对讲台面板，板收起且桌 B 展开时正对桌 B 山河，方便台上 2 分钟演示稳屏。
+func _demo_recenter() -> void:
+	if _demo_cam == null:
+		return
+	var board_vis := (_demo_board != null and bool(_demo_board.get("visible"))) or (_demo_map_panel() != null)
+	if board_vis:
+		_demo_pos = DEMO_EYE_POS
+		_demo_aim_at(DEMO_BOARD_POS)
+		print("[VRWHOLE] recenter -> board")
+		return
+	var st: Variant = _demo_room.get("current_state") if _demo_room != null else null
+	if st is Dictionary and str((st as Dictionary).get("map_mode", "")) == "terrain_3d":
+		var study_n: Node = _demo_room.get("study")
+		var room_n: Node = study_n.get("room") if study_n != null else null
+		var anchor: Variant = room_n.get("terrain_anchor") if room_n != null else null
+		if anchor != null and anchor is Node3D:
+			_demo_pos = Vector3(DEMO_EYE_POS.x + 1.0, DEMO_EYE_POS.y, DEMO_EYE_POS.z - 0.4)
+			_demo_aim_at((anchor as Node3D).global_position + Vector3(0, 0.18, 0))
+			print("[VRWHOLE] recenter -> table_b")
+			return
+	_demo_pos = DEMO_EYE_POS
+	_demo_aim_at(DEMO_BOARD_POS)
+	print("[VRWHOLE] recenter -> default")
+
 func _demo_exit() -> void:
 	_demo_on = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -653,4 +677,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif kk == KEY_TAB or kk == KEY_K:
 			_demo_toggle_board()
+			get_viewport().set_input_as_handled()
+		elif kk == KEY_R:
+			_demo_recenter()
 			get_viewport().set_input_as_handled()

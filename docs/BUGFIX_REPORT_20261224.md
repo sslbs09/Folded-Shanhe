@@ -319,4 +319,29 @@ $ node --check tools/teacher/server.js
 | **已修 P0** | 双版本页面与文案运行质量 | 消除 `/favicon.ico` 404、`#footInfo` 双点号、内部 ID（`N1_zunyi`/`N4`/`B1..B9`）与禁用词 `同桌`，全工程统一“揭示历史后来”；Playwright 两版 + 预览页 JS 报错 0、HTTP 4xx/5xx 0、违规词 0，Godot `--prototest` 24/24 PASS、`history_guard` 30/30 PASS |
 | **已修 P1** | PPT 8 张任务页时长与仓库文档口径 | `四渡赤水-课堂重做版.pptx` P6/P11/P14/P19/P22/P24/P27/P31 全部改为 `2 分钟` 与 `系统操作 2:00`（`PPTX_VERIFY_PASS`）；同步 `README.md`、`docs/Spatial-Atlas.md`、`docs/启动与构建方法.md`、`docs/RELEASE_NOTES.md` |
 | **未复现 / 未修（环境所限）** | 1. 物理 OpenXR 头显双眼立体渲染与手柄射线<br>2. 真多机 WiFi 教室 75 秒真实心跳断线与 30+ 终端并发压测<br>3. 带桌面窗口的 GUI 实机像素截图复核（`--vrdemotest` / 桌 A / 桌 B / 学生 3D 白模肉眼核对）<br>4. 教师机实机生成二维码 PNG（本机未装 `qrcode` Python 包） | 1. 本机无物理 OpenXR 头显，仅通过 `--xrboardcheck` 与 `--hubroute=vr` 无头回退验证逻辑<br>2. 本机单机验证了 75 秒超时配置与本地 LAN 403/多连接并发，未在真实教室 WiFi 实机压测<br>3. 遵守“禁止虚拟桌面/接管屏幕”规则，未弹 GUI 窗口截屏，仅验证着色器/网格/布局与无头逻辑<br>4. 已实测缺 `qrcode` 时正确删除旧图并返回 404 + 中文提示，未在已装 `qrcode` 环境生成真实 PNG |
-| **剩余风险与人工待测（交主助手打包阶段）** | 1. PPT 改动 8 页需重新导出画面并与讲座成片同步<br>2. `tools/export_windows.ps1` 打包脚本尚未补全双版本新增文件列表<br>3. 发布包 `RELEASE_INFO.json` 的 `source_head` 与 `使用说明.md` 需按本分支最新 commit 重新打包<br>4. 真实浏览器鼠标手点 1 遍两版桌面窗口视觉抽查（地图防压盖、白模观感、VR 演示准星）<br>5. 公开参赛/上线前地图审图状态仍为 `unapproved`（保留原有诚实边界） | 1. 需重渲染页面：P6、P11、P14、P19、P22、P24、P27、P31（未动 `.mp4`）<br>2. 打包脚本需补齐 `Start-Host.cmd`、`tools/teacher/student.html`、`anniversary.html`、`make_qr.py`、`tools/teacher/guide/*`、`data/prototype/provinces_plan.json`、`data/editions/lecture/timeline_nodes.json`、`data/editions/maoxuan/lectures.json`、`assets/terrain/shanhe_terrain.glb`<br>3. 正式出包时由主助手执行导出与 `RELEASE_INFO.json` 写入<br>4. 建议出包后在真实桌面窗口抽查桌 A/桌 B/网页 3D 白模与 VR 演示视野<br>5. 保持 `map_review.status = "unapproved"` 合规声明 |
+| **剩余风险与人工待测（交主助手打包阶段）** | 1. PPT 改动 8 页需重新导出画面并与讲座成片同步<br>2. `tools/export_windows.ps1` 打包脚本尚未补全双版本新增文件列表<br>3. 发布包 `RELEASE_INFO.json` 的 `source_head` 与 `使用说明.md` 需按本分支最新 commit 重新打包<br>4. 真实浏览器鼠标手点 1 遍两版桌面窗口视觉抽查（地图防压盖、白模观感、VR 演示准星）<br>5. 公开参赛/上线前地图审图状态仍为 `unapproved`（保留原有诚实边界） | 1. 需重渲染页面：P6、P11、P14、P19、P22、P24、P27、P31（未动 `.mp4`）<br>2. 打包脚本需补齐 `Start-Host.cmd`、`启动-正常讲座版.cmd`、`启动-毛选讲课版.cmd`、`tools/teacher/student.html`、`anniversary.html`、`make_qr.py`、`tools/teacher/guide/*`、`data/prototype/provinces_plan.json`、`data/editions/lecture/timeline_nodes.json`、`data/editions/maoxuan/lectures.json`、`assets/terrain/shanhe_terrain.glb`<br>3. 正式出包时由主助手执行导出与 `RELEASE_INFO.json` 写入<br>4. 建议出包后在真实桌面窗口抽查桌 A/桌 B/网页 3D 白模与 VR 演示视野<br>5. 保持 `map_review.status = "unapproved"` 合规声明 |
+
+---
+
+## 五、追加人性化体验优化（9 项低风险课堂易用性增强）
+
+在完成上述 P0/P1 修复（`4ae8b09`）基础上，按“不动已验收视觉与底层协议、提升现场讲课与学生作答顺畅度”原则，补做并实测通过以下 9 项优化：
+
+1. **纯前端 ISO/IEC 18004 二维码 + 课堂入口大屏投屏**（`tools/teacher/index.html`）：内置 ECC-M（V1–V6）纯 JS 二维码绘制（已通过 GF(256) RS 伴随式=0、BCH 格式校验=0 数学验证），教师机未装 Python `qrcode` 也能直接出码；新增「放大投屏」按钮弹窗展示 300px 二维码与超大字号学生网址（`Esc` 关闭）。
+2. **学生提交前实时字数与苟坝四要素提示灯**（`tools/teacher/student.html`、`scripts/prototype/gouba_dialogue.gd`、`scripts/experience/stage_task_panel.gd`）：网页端与 Godot 端实时显示字数计数与 `选立场 / 两条理由 / 写到时间 / 写到援军` 四项绿灯，提交前即可自查。
+3. **学生选填姓名/小组 + 毛选批注放大投屏与关键词筛选**（`tools/teacher/student.html`、`tools/teacher/index.html`）：学生输入框上方新增选填姓名/小组（`localStorage` 本机记住）；教师端讲读台关键词支持点击筛选，点击任意批注弹出大字居中朗读卡（支持 `←/→` 翻条、`Esc` 关闭）。
+4. **文案编辑器未保存修改离开提醒**（`tools/teacher/index.html`）：追踪表单编辑状态，有未保存改动时关闭弹窗或切换阶段弹出二次确认，防止误触丢稿。
+5. **双版本零命令行一键双击脚本**（新增 `启动-正常讲座版.cmd`、`启动-毛选讲课版.cmd`，CRLF 编码）：双击自动生成当次随机配对码、开启 `--lan` 服务并在 2 秒后自动打开带码教师端浏览器（支持 `--port` 与 `--dry-run`）。
+6. **学生端柔和跟随提示条**（`tools/teacher/student.html`）：学生回看旧阶段或正在输入草稿时，教师推进到下一阶段不再强行打断，改为顶部弹出「老师已推进到『…』· 点击同步」条；停留在当前段且无草稿时仍自动跟随。
+7. **409 门禁直接点名待揭示主机**（`tools/teacher/server.js`、`tools/teacher/index.html`）：`gateInfo()` 新增 `pending_hosts` 并在 409 错误与教师端发布栏直接显示未揭示主机名（如 `待揭示主机：PC-A、PC-B`）。
+8. **VR 演示视野 `R` 键一键回正**（`scripts/xr/xr_room_fallback.gd`）：无头显演示模式按 `R` 可一键回正到讲台课程板或展开中的桌 B 山河，顶部提示条同步说明。
+9. **7/7 完成态高亮导出 + 打开记录目录快捷按钮**（`scripts/experience/course_panel.gd`、`scripts/experience/stage_task_panel.gd`）：全部阶段完成后高亮「✓ 导出学习记录（7/7）」，任务卡末阶段揭示后直接给出快捷导出按钮，导出成功后提供「打开目录」按钮（无头模式自动跳过）。
+
+**追加项实测结果**：
+- `启动-正常讲座版.cmd --dry-run` / `启动-毛选讲课版.cmd --dry-run`：均退出码 `0`
+- `node --check tools/teacher/server.js`：退出码 `0`
+- `teacher_server_test.js`：**32 / 32 PASS，0 失败**
+- `verify_server_extended.js`（含 409 `pending_hosts` 校验）：**34 / 34 PASS，0 失败**
+- `verify_playwright.py`（双版本 + 全部前端 UX 交互）：**23 / 23 PASS，0 失败，JS 报错 0，HTTP 错误 0**
+- Godot 4.7.2 无头回归（`--autotest`、`--coursecheck`、`--spacecheck`、`--prototest`、`--hubroute=vr`）：**5 / 5 PASS，`exit=0, errs=0`**
+

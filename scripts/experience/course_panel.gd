@@ -42,6 +42,8 @@ var _next_btn: Button
 var _map_btn: Button
 var _terrain_btn: Button
 var _meeting_btn: Button
+var _export_btn: Button
+var _open_dir_btn: Button
 var _status: Label
 var _question_label: Label
 var _suppress_select := false
@@ -297,9 +299,13 @@ func _build() -> void:
 	_meeting_btn = UITheme.button("进入苟坝会议", func() -> void: _request_meeting(), Color(0.55, 0.30, 0.20))
 	_meeting_btn.custom_minimum_size = Vector2(136, 36)
 	act.add_child(_meeting_btn)
-	var exp_btn := UITheme.button("导出学习记录", _on_export, UITheme.ACCENT)
-	exp_btn.custom_minimum_size = Vector2(132, 36)
-	act.add_child(exp_btn)
+	_export_btn = UITheme.button("导出学习记录", _on_export, UITheme.ACCENT)
+	_export_btn.custom_minimum_size = Vector2(146, 36)
+	act.add_child(_export_btn)
+	_open_dir_btn = UITheme.button("打开目录", _on_open_record_dir, UITheme.INK_SOFT)
+	_open_dir_btn.custom_minimum_size = Vector2(88, 36)
+	_open_dir_btn.visible = false
+	act.add_child(_open_dir_btn)
 	var close_btn := UITheme.button("关闭", close, UITheme.INK_SOFT)
 	close_btn.custom_minimum_size = Vector2(76, 36)
 	act.add_child(close_btn)
@@ -388,6 +394,23 @@ func _rebuild_stage_list() -> void:
 		b.disabled = is_locked
 		b.pressed.connect(func() -> void: _select(sid))
 		_stage_box.add_child(b)
+	_update_export_highlight()
+
+
+func _update_export_highlight() -> void:
+	if _export_btn == null or nodes.is_empty():
+		return
+	var done_all := 0
+	for n in nodes:
+		var sid := str((n as Dictionary).get("id", ""))
+		if answered.has(sid) and revealed.has(sid):
+			done_all += 1
+	if done_all >= nodes.size():
+		_export_btn.text = "✓ 导出学习记录（%d/%d）" % [done_all, nodes.size()]
+		_export_btn.add_theme_color_override("font_color", UITheme.OK)
+	else:
+		_export_btn.text = "导出学习记录"
+		_export_btn.add_theme_color_override("font_color", UITheme.ACCENT)
 
 
 func _select(sid: String) -> void:
@@ -586,7 +609,9 @@ func _check_course_complete() -> void:
 			done += 1
 	if done == nodes.size():
 		LearningRecord.log_event("course_completed", {"stages": nodes.size()})
-		_status.text = "课程主线已完成。按 Esc 关闭面板，点“结束并导出学习记录”。"
+		_status.text = "全部 %d 个阶段已完成！请点下方「✓ 导出学习记录」保存本次记录。" % nodes.size()
+		_status.add_theme_color_override("font_color", UITheme.OK)
+	_update_export_highlight()
 
 
 func _cites(text: String) -> Array:
@@ -624,6 +649,15 @@ func _on_export() -> void:
 		return
 	_status.text = "学习记录已导出：%s" % path
 	_status.add_theme_color_override("font_color", UITheme.OK)
+	if _open_dir_btn != null:
+		_open_dir_btn.visible = true
+
+
+func _on_open_record_dir() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var dir_path := ProjectSettings.globalize_path(LearningRecord.get_record_dir())
+	OS.shell_open(dir_path)
 
 func _request_map(mode: String) -> void:
 	map_requested.emit(current_id, mode)

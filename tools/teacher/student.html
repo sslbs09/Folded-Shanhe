@@ -199,6 +199,34 @@ details.lecHist{margin-top:16px;border-top:1px dashed var(--line);padding-top:10
 details.lecHist summary{font-size:11px;letter-spacing:.14em;color:var(--gray);cursor:pointer;outline:none}
 details.lecHist .lead{font-size:12.5px;margin-top:8px}
 html[data-edition="maoxuan"] .sheet{background-image:linear-gradient(rgba(156,49,37,.03) 1px,transparent 1px);background-size:100% 28px}
+/* 人性化扩展：柔和跟随条、选填姓名/小组、实时字数与要素自查灯 */
+.followBar{
+  display:none;align-items:center;gap:8px;padding:8px 14px;
+  background:#fff4d6;border-bottom:1px solid #d9b262;color:#6c4209;font-size:12px;
+}
+.followBar.show{display:flex}
+.followBar span{flex:1;line-height:1.45}
+.followBar button{
+  flex:0 0 auto;border:1px solid #9c3125;background:#9c3125;color:#fffaf0;
+  border-radius:3px;padding:4px 10px;font-size:11.5px;cursor:pointer;
+}
+.stuNameRow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.stuNameRow label{font-size:11px;color:var(--gray);white-space:nowrap}
+.stuNameRow input{
+  flex:1;min-width:0;border:1px solid var(--line);background:var(--paper2);color:var(--ink);
+  border-radius:3px;padding:5px 8px;font-size:12px;font-family:inherit;outline:none;
+}
+.stuNameRow input:focus{border-color:var(--red)}
+.liveHint{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px;font-size:11px}
+.liveHint .pill{
+  padding:2px 7px;border-radius:10px;border:1px solid rgba(138,129,114,.38);
+  color:var(--gray);background:rgba(255,255,255,.55);transition:all .15s;
+}
+.liveHint .pill.ok{
+  border-color:rgba(46,125,75,.5);color:#1e6b3a;background:rgba(46,125,75,.11);font-weight:600;
+}
+.liveHint .cnt{margin-left:auto;color:var(--gray);font-variant-numeric:tabular-nums}
+.liveHint .cnt.ok{color:#1e6b3a;font-weight:600}
 </style>
 </head>
 <body>
@@ -231,6 +259,7 @@ html[data-edition="maoxuan"] .sheet{background-image:linear-gradient(rgba(156,49
 
   <section class="sheet">
     <div class="rail" id="rail"></div>
+    <div class="followBar" id="followBar"><span id="followTxt">老师已推进到新阶段</span><button type="button" id="followBtn">点击同步</button></div>
     <div class="body" id="body"></div>
     <footer class="note">
       地形：真实 DEM（AWS Terrain Tiles / Copernicus DEM·SRTM 混合源，z10）象牙白模三维网格，垂直夸大 ×8（教学展示级，非真实坡度）；
@@ -966,8 +995,10 @@ function drawFlat(tms){
 }
 
 /* ---------------- 数据 ---------------- */
-function fetchData(){
-  return fetch(stApi("/api/st/data?sid="+encodeURIComponent(sid)),{cache:"no-store"}).then(function(r){return r.json()});
+function fetchData(keepId){
+  var u="/api/st/data?sid="+encodeURIComponent(sid);
+  if(keepId) u+="&chapter="+encodeURIComponent(keepId);
+  return fetch(stApi(u),{cache:"no-store"}).then(function(r){return r.json()});
 }
 function applyPayload(p, followClass){
   D=p; ST=p.state; revealed=!!p.revealed;
@@ -992,12 +1023,79 @@ function applyPayload(p, followClass){
   }else{
     focusOnChapter(true);
   }
-  renderHead(); renderRail(); renderBody();
+  renderHead(); renderRail(); updateFollowBar(); renderBody();
   if(draft){
-    var ta1=$("reason"); if(ta1) ta1.value=draft.text;
+    var ta1=$("reason"); if(ta1){ ta1.value=draft.text; }
     if(draft.picked>=0){ var o1=$("opts"); if(o1&&o1.children[draft.picked]){ picked=draft.picked; o1.children[draft.picked].classList.add("on"); } }
+    if(typeof refreshAskChecklist==="function") refreshAskChecklist();
   }
-  if(noteDraft&&$("noteText")) $("noteText").value=noteDraft;
+  if(noteDraft&&$("noteText")){
+    $("noteText").value=noteDraft;
+    if(typeof refreshNoteCount==="function") refreshNoteCount();
+  }
+}
+function updateFollowBar(){
+  var bar=$("followBar"); if(!bar||!D||!ST||!CH) return;
+  if(CH.id===ST.chapter_id){ bar.classList.remove("show"); return; }
+  var target=nodeById(ST.chapter_id);
+  if(!target||target.locked){ bar.classList.remove("show"); return; }
+  var label=(target.lecture&&target.lecture.short)?("第"+target.order+"讲 · "+target.lecture.short):target.title;
+  $("followTxt").textContent="老师已推进到「"+label+"」";
+  $("followBtn").onclick=function(){ gotoChapter(ST.chapter_id); };
+  bar.classList.add("show");
+}
+function nameInputHtml(){
+  return '<div class="stuNameRow"><label for="stuName">姓名/小组（选填）</label><input id="stuName" maxlength="24" placeholder="如：第3组 · 张同学（本机记住）" value="'+esc(myName)+'"></div>';
+}
+function bindNameInput(){
+  var inp=$("stuName"); if(!inp) return;
+  inp.oninput=function(){
+    myName=String(inp.value||"").trim().slice(0,24);
+    try{ localStorage.setItem("shanhe_name",myName); }catch(_){}
+  };
+}
+function judgeCheckStatus(text, hasChoice){
+  var t=String(text||"").trim();
+  var onlyRe=/^(我)?(觉得|认为|主张|判断)?(能打|不能打|可以打|不可以打|应该打|不应该打|要打|不打|赞成|反对|支持)?(进攻)?(打鼓新场|新场)?[。！!，,、\s]*$/;
+  var body=t;
+  ["我觉得","我认为","我主张","我判断","赞成进攻","反对进攻","支持进攻","能打","不能打","可以打","应该打","要打","不打","打鼓新场","新场"].forEach(function(w){ body=body.split(w).join(""); });
+  var pts=body.split(/[，,。；;！!？?\n①②③④]/).filter(function(s){ return s.trim().length>=4; }).length;
+  var hasTime=/十二|12\s*[日号]|\d{1,2}\s*[日号]|凌晨|深夜|当夜|当晚|次日|第二天|一早|天亮|白天|时间|赶到|先到|才到|来不及|路程|行程|集中/.test(t);
+  var hasAid=/援军|增援|支援|跟进|鲁旅|安龚|两旅|孙渡|吴奇伟|周浑元|川军|滇军|中央军|合围|侧击|会合|各路|周围/.test(t);
+  return {
+    chars:t.length,
+    choice:!!hasChoice,
+    points:t.length>=8&&!onlyRe.test(t)&&pts>=2,
+    time:hasTime,
+    aid:hasAid
+  };
+}
+function askChecklistHtml(){
+  return '<div class="liveHint" id="askHints">' +
+    '<span class="pill" data-chk="choice">○ 选立场</span>' +
+    '<span class="pill" data-chk="points">○ 两条理由</span>' +
+    '<span class="pill" data-chk="time">○ 写到时间</span>' +
+    '<span class="pill" data-chk="aid">○ 写到援军</span>' +
+    '<span class="cnt" id="askCnt">已写 0/8 字</span></div>';
+}
+function refreshAskChecklist(){
+  var box=$("askHints"), ta=$("reason"); if(!box||!ta) return;
+  var st=judgeCheckStatus(ta.value, picked>=0);
+  var map={choice:"选立场",points:"两条理由",time:"写到时间",aid:"写到援军"};
+  Object.keys(map).forEach(function(k){
+    var el=box.querySelector('[data-chk="'+k+'"]'); if(!el) return;
+    el.classList.toggle("ok", st[k]);
+    el.textContent=(st[k]?"✓ ":"○ ")+map[k];
+  });
+  var cnt=$("askCnt");
+  if(cnt){ cnt.textContent="已写 "+st.chars+"/8 字"; cnt.classList.toggle("ok", st.chars>=8); }
+}
+function refreshNoteCount(){
+  var ta=$("noteText"), cnt=$("noteCnt"); if(!ta||!cnt) return;
+  var minLen=Number((lecture&&lecture.annotation&&lecture.annotation.min_len)||12);
+  var n=String(ta.value||"").trim().length;
+  cnt.textContent="已写 "+n+" / "+minLen+" 字"+(n>=minLen?" ✓":"");
+  cnt.classList.toggle("ok", n>=minLen);
 }
 function renderHead(){
   var ord=["一","二","三","四","五","六","七"][CH.order-1];
@@ -1063,9 +1161,11 @@ function renderBody(){
   }
   if(CH.ask&&!answered){
     h+='<h3 class="sec">轮到你判断</h3><div class="ask" id="askBox">';
+    h+=nameInputHtml();
     h+='<div class="q">'+esc(CH.ask.q)+'</div><div class="opts" id="opts">';
     CH.ask.options.forEach(function(o,i){ h+='<div class="opt" data-i="'+i+'">'+esc(o)+'</div>'; });
     h+='</div><textarea id="reason" placeholder="'+esc(CH.ask.placeholder||"写两句理由，至少 8 个字")+'"></textarea>';
+    h+=askChecklistHtml();
     h+='<button class="submit" id="submitBtn">提交判断</button></div>';
   }
   if(revealed&&CH.later&&CH.later.length){
@@ -1107,9 +1207,10 @@ function renderLectureBody(){
     /* 第4讲沿用打鼓新场“打/不打/说不准 + 两条理由”的判断提交 */
     if(!noteSubmitted&&CH.ask){
       h+='<div class="lecTask"><div class="t">先标材料，再下判断</div><div class="p">'+esc(task.prompt||"")+'</div>';
-      h+='<div class="ask" id="askBox" style="margin-top:0"><div class="q">'+esc(CH.ask.q)+'</div><div class="opts" id="opts">';
+      h+='<div class="ask" id="askBox" style="margin-top:0">'+nameInputHtml()+'<div class="q">'+esc(CH.ask.q)+'</div><div class="opts" id="opts">';
       CH.ask.options.forEach(function(o,i){ h+='<div class="opt" data-i="'+i+'">'+esc(o)+'</div>'; });
       h+='</div><textarea id="reason" placeholder="'+esc(task.placeholder||CH.ask.placeholder||"写两句理由，至少 8 个字")+'"></textarea>';
+      h+=askChecklistHtml();
       h+='<button class="submit" id="submitBtn">提交判断</button></div></div>';
     }else{
       h+='<div class="lecDone"><div class="t">我的判断已提交</div><div class="my">'+esc(lec.my_note||"老师已收到你的判断。")+'</div></div>';
@@ -1118,7 +1219,9 @@ function renderLectureBody(){
   }else{
     if(!noteSubmitted){
       h+='<div class="lecTask"><div class="t">先写下来 · 老师后揭示</div><div class="p">'+esc(task.prompt||"")+'</div>';
+      h+=nameInputHtml();
       h+='<textarea id="noteText" placeholder="'+esc(task.placeholder||"写两句自己的批注……")+'"></textarea>';
+      h+='<div class="liveHint"><span class="cnt" id="noteCnt">已写 0 / '+minLen+' 字</span></div>';
       h+='<button class="submit" id="noteBtn">提交批注</button><div class="min">至少写 '+minLen+' 个字；提交后等老师揭示讲读要点。</div></div>';
     }else{
       h+='<div class="lecDone"><div class="t">我的批注</div><div class="my">'+esc(lec.my_note||"")+'</div></div>';
@@ -1166,11 +1269,13 @@ function renderLectureBody(){
     h+='<div class="meta" style="margin-top:14px">史料锚点：'+esc(lec.anchors.join("、"))+'</div>';
   }
   box.innerHTML=h;
+  bindNameInput();
   if($("noteBtn")) bindLectureNote();
   if($("submitBtn")) bindAsk();
 }
 function bindLectureNote(){
-  var btn=$("noteBtn"); if(!btn) return;
+  var btn=$("noteBtn"), ta=$("noteText"); if(!btn) return;
+  if(ta){ ta.oninput=refreshNoteCount; refreshNoteCount(); }
   btn.onclick=function(){
     var ta=$("noteText"); var text=ta?String(ta.value||"").trim():"";
     var minLen=Number((lecture&&lecture.annotation&&lecture.annotation.min_len)||12);
@@ -1195,14 +1300,18 @@ function bindLectureNote(){
 }
 var picked=-1;
 function bindAsk(){
+  bindNameInput();
   var opts=$("opts"); if(!opts) return;
   picked=-1;
   Array.prototype.forEach.call(opts.children,function(el){
     el.onclick=function(){
       Array.prototype.forEach.call(opts.children,function(x){x.classList.remove("on")});
       el.classList.add("on"); picked=parseInt(el.dataset.i,10);
+      refreshAskChecklist();
     };
   });
+  var taR=$("reason");
+  if(taR){ taR.oninput=refreshAskChecklist; refreshAskChecklist(); }
   var btn=$("submitBtn");
   btn.onclick=function(){
     var reason=($("reason").value||"").trim();
@@ -1241,10 +1350,13 @@ function connect(){
   ws.onmessage=function(e){
     var m=JSON.parse(e.data);
     if(m.type==="state"){
-      /* 只在教师换段时跟着走；教师重发同一段（切二维/三维等）只刷新内容，不把回看前几段的学生拉回 */
+      /* 教师换段时：若学生正停在当前段且无未提交草稿则自动跟进；若在回看旧段或正在打字草稿则不强跳，弹出顶部柔和跟随条 */
       var classChanged=!ST||m.state.chapter_id!==ST.chapter_id;
+      var viewingOld=CH&&ST&&CH.id!==ST.chapter_id;
+      var hasUnsentDraft=(($("noteText")&&$("noteText").value.trim().length>0)||($("reason")&&$("reason").value.trim().length>0));
+      var autoFollow=classChanged&&!viewingOld&&!hasUnsentDraft;
       if(!ST||m.state.revision!==ST.revision||classChanged){
-        fetchData().then(function(p){ applyPayload(p,classChanged); });
+        fetchData(autoFollow?"":(CH?CH.id:"")).then(function(p){ applyPayload(p,autoFollow); });
       }
     }
     if(m.type==="student"){ /* 忽略他人状态，避免抢答泄露 */ }
