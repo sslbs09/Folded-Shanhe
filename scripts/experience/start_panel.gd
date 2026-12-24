@@ -55,13 +55,14 @@ func _build() -> void:
 	v.add_theme_constant_override("separation", 12)
 	margin.add_child(v)
 
-	var kick := UITheme.section_label("档 案 室 · 第 一 单 元", 12, UITheme.INK_SOFT)
+	var is_mx := UITheme.is_maoxuan()
+	var kick := UITheme.section_label("朱 批 书 斋 · 毛 选 讲 读" if is_mx else "档 案 室 · 正 常 讲 座 版", 12, UITheme.INK_SOFT)
 	kick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(kick)
 	var t := UITheme.title_label("折叠的山河", 46, UITheme.INK)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var sub := UITheme.body_label("中央红军长征 · 四渡赤水", 20, UITheme.ACCENT)
+	var sub := UITheme.body_label("毛选讲课版 · 七讲原文讲读与四渡赤水史实对照" if is_mx else "正常讲座版 · 中央红军长征 · 四渡赤水", 20, UITheme.ACCENT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var line := HSeparator.new()
@@ -69,13 +70,18 @@ func _build() -> void:
 	v.add_child(line)
 
 	var role := UITheme.body_label(
+		"本版围绕七讲经典原文节选展开：先读《毛选》文本与读思题，再对照四渡赤水地图与史料写下批注或判断，最后对照讲读要点与历史后来。" if is_mx else (
 		"你是当代历史资料研究者。任务不是重演历史人物，而是用档案、年表与地图，"
-		+ "分清“计划与行动、记载与示意”，并在关键决策处写下自己的判断与理由。",
+		+ "分清“计划与行动、记载与示意”，并在关键决策处写下自己的判断与理由。"),
 		17, UITheme.INK, true)
 	role.custom_minimum_size = Vector2(820, 0)
 	v.add_child(role)
 
 	var steps := [
+		["1", "读原文与读思题", "按 K（或走到桌 A）打开本讲讲读卡，阅读今日读本节选、读思题与对照史料。"],
+		["2", "在桌 B 展开山河", "按 M 把二维省界图展开为三维白模地形；走近桌 B，点击指定地点对照形势。"],
+		["3", "写批注、揭示要点", "在第四讲进入苟坝会议作判断；提交批注或回答后，揭示本讲要点与历史后来。"],
+	] if is_mx else [
 		["1", "在桌 A 读图", "走到桌 A 的“阶段任务卡”，按 E（或 K）读本阶段史料与问题。"],
 		["2", "在桌 B 展开山河", "按 M 把二维纸图展开为三维地形；走近桌 B，点击指定地点观察河谷与道路。"],
 		["3", "走进历史现场", "在苟坝会议读不同立场的史料。写下你的依据，再对照会后的记载。"],
@@ -118,7 +124,7 @@ func _build() -> void:
 	_restart_btn = UITheme.button("重新开始（清除本次进度）", _on_restart, UITheme.INK_SOFT)
 	_restart_btn.custom_minimum_size = Vector2(246, 48)
 	btns.add_child(_restart_btn)
-	_fresh_btn = UITheme.button("开始学习", _on_restart, UITheme.ACCENT)
+	_fresh_btn = UITheme.button("进入讲读室" if is_mx else "开始学习", _on_restart, UITheme.ACCENT)
 	_fresh_btn.custom_minimum_size = Vector2(220, 48)
 	btns.add_child(_fresh_btn)
 	var atlas_button := UITheme.button("自由查阅 · 四渡全图", func() -> void: atlas_requested.emit(), Color(0.32, 0.40, 0.36))

@@ -69,7 +69,7 @@ var _xr_meeting_saved_origin := Transform3D.IDENTITY
 var _xr_meeting_origin_saved := false
 
 func _ready() -> void:
-	get_window().title = "折叠的山河 · 四渡赤水历史研究室"
+	get_window().title = Edition.window_title(Edition.room_brand_suffix())
 	process_priority = 1000
 	var nav := get_node_or_null("/root/AppNav")
 	if nav != null and bool(nav.get("vr_requested")):
@@ -124,9 +124,14 @@ func _ready() -> void:
 	_audio_setup()
 	var hud0 = study.get("hud")
 	if hud0 != null:
-		hud0.call("set_course_mode",
-			"WASD 移动 · 鼠标环视 ｜ E/左键 交互 ｜ K 阶段任务 ｜ Tab 课程目录 ｜ M 展开/折回山河 ｜ Esc 释放鼠标")
-		hud0.call("set_objective", "按 Tab 打开课程主线，从第一阶段开始")
+		if Edition.is_maoxuan():
+			hud0.call("set_course_mode",
+				"WASD 移动 · 鼠标环视 ｜ E/左键 交互 ｜ K 本讲讲读卡 ｜ Tab 七讲目录 ｜ M 展开/折回山河 ｜ Esc 释放鼠标")
+			hud0.call("set_objective", "按 Tab 打开七讲目录，从第一讲开始")
+		else:
+			hud0.call("set_course_mode",
+				"WASD 移动 · 鼠标环视 ｜ E/左键 交互 ｜ K 阶段任务 ｜ Tab 课程目录 ｜ M 展开/折回山河 ｜ Esc 释放鼠标")
+			hud0.call("set_objective", "按 Tab 打开课程主线，从第一阶段开始")
 	TeachingSession.state_changed.connect(_on_state)
 	TeachingSession.connection_changed.connect(_on_conn)
 	if not TeachingSession.state.is_empty():
@@ -280,7 +285,10 @@ func _node_by_id(sid: String) -> Dictionary:
 	return {}
 
 func _load_nodes() -> void:
-	var f := FileAccess.open(NODES_JSON, FileAccess.READ)
+	var path := Edition.nodes_path()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null and path != NODES_JSON:
+		f = FileAccess.open(NODES_JSON, FileAccess.READ)
 	if f == null:
 		return
 	var v: Variant = JSON.parse_string(f.get_as_text())
@@ -678,7 +686,11 @@ func _toggle_xr_board() -> void:
 	if bool(xr_board.get("visible")):
 		xr_board.call("close")
 	else:
-		xr_board.call("set_current", str(course_panel.get("current_id")))
+		var prev_sid := str(xr_board.get("current_id"))
+		if prev_sid == "" and course_panel != null:
+			prev_sid = str(course_panel.get("current_id"))
+		if prev_sid != "":
+			xr_board.call("set_current", prev_sid)
 		xr_board.call("open")
 
 func _on_xr_map(sid: String, mode: String) -> void:
@@ -728,11 +740,21 @@ func _on_xr_menu() -> void:
 	_toggle_xr_board()
 
 func _visual_test_mode() -> bool:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--teacher-") or a.begins_with("--shot-dir") or a.begins_with("--startshot") or a in ["--xr-auto", "--visit-gouba"] or a.begins_with("--art=") or a.begins_with("--walkshot="):
+	var args := OS.get_cmdline_user_args()
+	var i := 0
+	while i < args.size():
+		var a := str(args[i])
+		if a == "--edition" or a == "--host-name":
+			i += 2
+			continue
+		if a.begins_with("--teacher-") or a.begins_with("--edition=") or a.begins_with("--host-name=") \
+				or a.begins_with("--shot-dir") or a.begins_with("--startshot") \
+				or a in ["--xr-auto", "--visit-gouba"] or a.begins_with("--art=") or a.begins_with("--walkshot="):
+			i += 1
 			continue
 		if a.begins_with("--"):
 			return true
+		i += 1
 	return false
 
 func _on_started(resumed: bool) -> void:
@@ -1061,7 +1083,7 @@ func _build_ui() -> void:
 	_style_label(banner, 12, UITheme.hud_text_color())
 	v.add_child(banner)
 	note_label = Label.new()
-	note_label.text = "步骤：到桌 A 打开阶段任务卡，读史料、写判断，再揭示历史后来"
+	note_label.text = "步骤：按 K 打开本讲讲读卡，对照原著与史料作答，再揭示历史后来" if Edition.is_maoxuan() else "步骤：到桌 A 打开阶段任务卡，读史料、写判断，再揭示历史后来"
 	note_label.custom_minimum_size = Vector2(250, 0)
 	note_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	_style_label(note_label, 11, UITheme.hud_muted_color())
@@ -1081,9 +1103,9 @@ func _build_ui() -> void:
 	v.add_child(map_button)
 	var desk_button := UITheme.hud_button("展开 / 折回桌 B（M）", _toggle_desk, false)
 	v.add_child(desk_button)
-	task_btn = UITheme.hud_button("阶段任务卡（K）", _toggle_stage_task, true)
+	task_btn = UITheme.hud_button("本讲讲读卡（K）" if Edition.is_maoxuan() else "阶段任务卡（K）", _toggle_stage_task, true)
 	v.add_child(task_btn)
-	course_btn = UITheme.hud_button("课程目录（Tab）", _toggle_course, false)
+	course_btn = UITheme.hud_button("七讲目录（Tab）" if Edition.is_maoxuan() else "课程目录（Tab）", _toggle_course, false)
 	v.add_child(course_btn)
 	var back_btn := UITheme.hud_button("返回作品入口", _return_to_entrance, false)
 	back_btn.add_theme_font_size_override("font_size", 12)
@@ -1293,12 +1315,17 @@ func _on_meeting_node(nid: String) -> void:
 func _on_meeting_judgment(rec: Dictionary) -> void:
 	if course != null:
 		course_panel.call("mark_meeting_judgment", str(rec.get("text", "")))
+	LearningRecord.log_stage_step("N4_gouba", "answer")
 	_update_objective_safe()
+	_report_status(true)
 
 func _on_meeting_reveal() -> void:
 	if course != null:
 		course_panel.call("mark_meeting_reveal")
+	LearningRecord.log_stage_step("N4_gouba", "reveal")
+	_on_course_reveal("N4_gouba")
 	_update_objective_safe()
+	_report_status(true)
 
 func _update_objective_safe() -> void:
 	if course_panel != null:
@@ -1577,8 +1604,17 @@ func _on_learning_event(entry: Dictionary) -> void:
 		if str(p.get("place", "")) == str(task.get("target_place", "")):
 			_log_stage_step("place")
 	elif t in ["stage_workspace_answer", "course_stage_revealed", "gouba_judgment", "gouba_reveal"]:
-		if t == "course_stage_revealed" and not meeting_active:
+		if t == "gouba_judgment":
+			LearningRecord.log_stage_step("N4_gouba", "answer")
+			_report_status(true)
+		elif t == "gouba_reveal":
+			LearningRecord.log_stage_step("N4_gouba", "reveal")
+			if not meeting_active:
+				_on_course_reveal("N4_gouba")
+			_report_status(true)
+		elif t == "course_stage_revealed" and not meeting_active:
 			_on_course_reveal(str(entry.get("payload", {}).get("stage", "")))
+			_report_status(true)
 		_update_objective()
 		if stage_task != null and bool(stage_task.get("visible")):
 			stage_task.call("refresh_steps")
@@ -1717,15 +1753,25 @@ func _update_objective() -> void:
 		if note_label != null:
 			note_label.text = "会议中：Esc 返回研究室；判断与史料保留"
 	else:
-		hud0.call("set_objective", "第%d阶段 %s（%s）｜ 下一步：%s" % [
-			int(node.get("order", 0)), str(node.get("title", "")),
-			str(node.get("date_label", "")), next_txt])
-		if note_label != null:
-			var note_txt := "下一步：%s\n步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % [next_txt, done]
-			note_label.text = note_txt
+		var disp_title := GeoData.display_title(sid)
+		if Edition.is_maoxuan():
+			hud0.call("set_objective", "%s（%s）｜ 下一步：%s" % [
+				disp_title, str(node.get("date_label", "")), next_txt])
+			if note_label != null:
+				note_label.text = "下一步：%s\n步骤 %d/5 ｜ K 本讲讲读卡 · Tab 七讲目录" % [next_txt, done]
+		else:
+			hud0.call("set_objective", "第%d阶段 %s（%s）｜ 下一步：%s" % [
+				int(node.get("order", 0)), str(node.get("title", "")),
+				str(node.get("date_label", "")), next_txt])
+			if note_label != null:
+				var note_txt := "下一步：%s\n步骤 %d/5 ｜ K 阶段任务卡 · Tab 课程目录" % [next_txt, done]
+				note_label.text = note_txt
 	if banner != null and not meeting_active:
-		banner.text = "阶段 %d/%d ｜ %s ｜ %s" % [int(node.get("order", 0)), course_nodes.size(),
-			str(node.get("title", "")), str(node.get("date_label", ""))]
+		if Edition.is_maoxuan():
+			banner.text = "%s ｜ %s" % [GeoData.display_title(sid), str(node.get("date_label", ""))]
+		else:
+			banner.text = "阶段 %d/%d ｜ %s ｜ %s" % [int(node.get("order", 0)), course_nodes.size(),
+				str(node.get("title", "")), str(node.get("date_label", ""))]
 
 # ---------------------------------------------------------------- 学生状态回传
 
@@ -2067,7 +2113,10 @@ func _run_coursecheck() -> void:
 func _run_historycheck() -> void:
 	var checks := {}
 	var fails: Array = []
-	var f := FileAccess.open(NODES_JSON, FileAccess.READ)
+	var hpath := Edition.nodes_path()
+	var f := FileAccess.open(hpath, FileAccess.READ)
+	if f == null and hpath != NODES_JSON:
+		f = FileAccess.open(NODES_JSON, FileAccess.READ)
 	var doc: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
 	var by := {}
 	if doc is Dictionary:

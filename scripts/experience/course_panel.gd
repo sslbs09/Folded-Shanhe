@@ -114,9 +114,14 @@ func is_answered(id: String) -> bool:
 
 
 func mark_meeting_judgment(text: String) -> void:
-	# 会议内提交的判断，直接计入 N4 的阶段回答
+	# 会议内提交的判断，直接计入 N4 的阶段回答并同步落入 LearningRecord（防止仅改界面未入导出）
 	answered["N4_gouba"] = text
 	visited["N4_gouba"] = true
+	if LearningRecord.stage_answer("N4_gouba").is_empty():
+		LearningRecord.log_event("gouba_judgment", {
+			"text": text, "chars": text.length(), "refs_cited": _cites(text),
+			"stance": "recorded", "beat": "B5", "source": "course_panel_sync"})
+	LearningRecord.log_stage_step("N4_gouba", "answer")
 	if visible:
 		_rebuild_stage_list()
 		_select(current_id)
@@ -124,6 +129,9 @@ func mark_meeting_judgment(text: String) -> void:
 
 func mark_meeting_reveal() -> void:
 	revealed["N4_gouba"] = true
+	if not LearningRecord.stage_revealed("N4_gouba"):
+		LearningRecord.log_event("gouba_reveal", {"beat": "B9", "source": "course_panel_sync"})
+	LearningRecord.log_stage_step("N4_gouba", "reveal")
 	if visible:
 		_rebuild_stage_list()
 		_select(current_id)
@@ -193,7 +201,7 @@ func _build() -> void:
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 6)
 	left.add_child(lv)
-	var lt := UITheme.title_label("课程主线", 24, UITheme.INK)
+	var lt := UITheme.title_label("七讲目录" if Edition.is_maoxuan() else "课程主线", 24, UITheme.INK)
 	lv.add_child(lt)
 	_progress_label = UITheme.body_label("", 14, UITheme.INK_SOFT)
 	lv.add_child(_progress_label)
@@ -205,7 +213,7 @@ func _build() -> void:
 	var grow := Control.new()
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lv.add_child(grow)
-	_hint = UITheme.body_label("Tab 打开 / 关闭课程\nEsc 关闭", 13, UITheme.INK_SOFT, true)
+	_hint = UITheme.body_label("Tab 打开 / 关闭七讲目录\nEsc 关闭" if Edition.is_maoxuan() else "Tab 打开 / 关闭课程\nEsc 关闭", 13, UITheme.INK_SOFT, true)
 	lv.add_child(_hint)
 
 	# 右栏
@@ -321,7 +329,7 @@ func _rebuild_stage_list() -> void:
 	for c in _stage_box.get_children():
 		c.queue_free()
 	var total := nodes.size()
-	_progress_label.text = "已完成 %d / %d 个阶段" % [completed_count(), total]
+	_progress_label.text = ("已完成 %d / %d 讲" if Edition.is_maoxuan() else "已完成 %d / %d 个阶段") % [completed_count(), total]
 	for node in nodes:
 		var n := node as Dictionary
 		var sid := str(n.get("id", ""))
@@ -338,8 +346,12 @@ func _rebuild_stage_list() -> void:
 			col = Color(0.55, 0.50, 0.42)
 		var is_locked := not unlocked(n)
 		var b := Button.new()
-		b.text = "  %s  %d  %s" % [mark, int(n.get("order", 0)),
-			str(SHORT.get(sid, n.get("title", "")))]
+		var lec := GeoData.lecture(sid) if Edition.is_maoxuan() else {}
+		if not lec.is_empty():
+			b.text = "  %s  第%d讲 · %s" % [mark, int(lec.get("order", n.get("order", 0))), str(lec.get("short", SHORT.get(sid, n.get("title", ""))))]
+		else:
+			b.text = "  %s  %d  %s" % [mark, int(n.get("order", 0)),
+				str(SHORT.get(sid, n.get("title", "")))]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 42)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -390,12 +402,24 @@ func _select(sid: String) -> void:
 	current_id = sid
 	visited[sid] = true
 	LearningRecord.log_event("course_stage_visited", {"stage": sid})
-	_title_label.text = "%d. %s" % [int(node.get("order", 0)), str(node.get("title", ""))]
-	_meta_label.text = "%s ｜ 地点：%s ｜ %s" % [
-		str(node.get("date_label", "")), _place_name(str(node.get("location_id", ""))),
-		_sandbox_note(node)]
+	var lec := GeoData.lecture(sid) if Edition.is_maoxuan() else {}
+	if not lec.is_empty():
+		_title_label.text = str(lec.get("title", "%d. %s" % [int(node.get("order", 0)), str(node.get("title", ""))]))
+		var work := str(lec.get("work", ""))
+		_meta_label.text = "今日读本：%s ｜ %s ｜ 地点：%s" % [
+			work if work != "" else str(node.get("title", "")),
+			str(node.get("date_label", "")), _place_name(str(node.get("location_id", "")))]
+		var tq := str(lec.get("think_question", ""))
+		var ann: Dictionary = lec.get("annotation", {}) as Dictionary
+		var ap := str(ann.get("prompt", ""))
+		_question_label.text = "读思题：" + (tq if tq != "" else ap)
+	else:
+		_title_label.text = "%d. %s" % [int(node.get("order", 0)), str(node.get("title", ""))]
+		_meta_label.text = "%s ｜ 地点：%s ｜ %s" % [
+			str(node.get("date_label", "")), _place_name(str(node.get("location_id", ""))),
+			_sandbox_note(node)]
+		_question_label.text = "本阶段问题：" + str(node.get("answer_prompt", node.get("question", "")))
 	_body.text = _body_text(node)
-	_question_label.text = "本阶段问题：" + str(node.get("answer_prompt", node.get("question", "")))
 	_answer.text = str(answered.get(sid, ""))
 	var is_answered := answered.has(sid)
 	var is_revealed := revealed.has(sid)
@@ -425,6 +449,48 @@ func _index_of(sid: String) -> int:
 
 
 func _body_text(n: Dictionary) -> String:
+	var sid := str(n.get("id", ""))
+	var lec := GeoData.lecture(sid) if Edition.is_maoxuan() else {}
+	if not lec.is_empty():
+		var m := ""
+		var work := str(lec.get("work", ""))
+		var wnote := str(lec.get("work_note", ""))
+		var wdate := str(lec.get("work_date", ""))
+		m += "[b]今日读本[/b]\n%s%s\n" % [work, ("（%s）" % wdate) if wdate != "" else ""]
+		if wnote != "":
+			m += "[color=#6b6152]%s[/color]\n" % wnote
+		var exs: Array = lec.get("excerpts", [])
+		if not exs.is_empty():
+			m += "\n[b]原文节选[/b]\n"
+			for raw in exs:
+				var ex := raw as Dictionary
+				m += "“%s”\n[color=#6b6152]—— %s[/color]\n" % [str(ex.get("text", "")), str(ex.get("source", ""))]
+		var ann: Dictionary = lec.get("annotation", {}) as Dictionary
+		if str(ann.get("prompt", "")) != "":
+			m += "\n[b]学生批注任务[/b]\n%s\n" % str(ann.get("prompt", ""))
+		m += "\n[b]讲读要点[/b]\n"
+		if revealed.has(sid):
+			for pt in lec.get("points", []):
+				m += "· " + str(pt) + "\n"
+		else:
+			m += "[color=#6b6152]请先提交本讲批注/回答，再揭示讲读要点与历史后来。[/color]\n"
+		m += "\n[b]对应战例史实[/b]\n"
+		for p in n.get("background", []):
+			m += str(p) + "\n"
+		m += "\n[b]可查阅史料[/b]\n"
+		for q in n.get("source_quotes", []):
+			var d := q as Dictionary
+			m += "[%s] “%s”\n" % [str(d.get("ref", "")), str(d.get("text", ""))]
+		m += "\n[b]历史后来[/b]\n"
+		if revealed.has(sid):
+			for x in n.get("later", []):
+				m += "· " + str(x) + "\n"
+			for q in n.get("later_quotes", []):
+				var dq := q as Dictionary
+				m += "[%s] “%s”\n" % [str(dq.get("ref", "")), str(dq.get("text", ""))]
+		else:
+			m += "[color=#6b6152]完成本讲作答后可揭示历史后来。[/color]\n"
+		return m
 	var out := ""
 	out += "[b]背景[/b]\n"
 	for p in n.get("background", []):

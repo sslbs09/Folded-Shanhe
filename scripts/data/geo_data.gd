@@ -26,6 +26,8 @@ var locations: Array = []
 var location_by_id: Dictionary = {}
 var nodes: Array = []
 var node_by_id: Dictionary = {}
+var lectures: Array = []
+var lecture_by_node: Dictionary = {}
 var actions: Array = []
 var routes: Array = []
 var rivers: Array = []
@@ -81,13 +83,29 @@ func _load_all() -> void:
 		l["lon"] = float(l.get("longitude", 0.0))
 		l["lat"] = float(l.get("latitude", 0.0))
 		location_by_id[str(l.get("location_id", ""))] = l
-	var node_root := _read_json(NODES_PATH)
+	var ed := get_node_or_null("/root/Edition")
+	var nodes_file := str(ed.call("nodes_path")) if (ed != null and ed.has_method("nodes_path")) else NODES_PATH
+	var node_root := _read_json(nodes_file)
+	if node_root.is_empty() and nodes_file != NODES_PATH:
+		node_root = _read_json(NODES_PATH)
 	nodes = node_root.get("nodes", []) as Array
 	for i in nodes.size():
 		var n: Dictionary = nodes[i]
 		n["time_sort"] = float(n.get("sandbox_time", 10.0))
 		n["focus"] = str(n.get("location_id", ""))
 		node_by_id[str(n.get("id", ""))] = n
+	lectures.clear()
+	lecture_by_node.clear()
+	if ed != null and ed.has_method("load_lectures"):
+		var lecs: Variant = ed.call("load_lectures")
+		if lecs is Array:
+			lectures = (lecs as Array).duplicate(true)
+			for item in lectures:
+				if item is Dictionary:
+					var ld := item as Dictionary
+					var nid := str(ld.get("node_id", ""))
+					if nid != "":
+						lecture_by_node[nid] = ld
 	var ops := _read_json(OPS_PATH)
 	actions = ops.get("actions", []) as Array
 	routes = ops.get("schematic_routes", []) as Array
@@ -103,8 +121,17 @@ func _load_all() -> void:
 	var manifest := _read_json(RELIEF_MANIFEST)
 	relief_layers = manifest.get("layers", []) as Array
 	_loaded = true
-	print("[GEO] 载入 %d 地点 / %d 章节 / %d 行动 / %d 示意路线 / %d 河道段" % [
-		locations.size(), nodes.size(), actions.size(), routes.size(), rivers.size()])
+	print("[GEO] 载入 %d 地点 / %d 章节 / %d 讲读 / %d 行动 / %d 示意路线 / %d 河道段" % [
+		locations.size(), nodes.size(), lectures.size(), actions.size(), routes.size(), rivers.size()])
+
+func lecture(nid: String) -> Dictionary:
+	return lecture_by_node.get(nid, {}) as Dictionary
+
+func display_title(nid: String) -> String:
+	var lec := lecture(nid)
+	if not lec.is_empty():
+		return "第%d讲 · %s" % [int(lec.get("order", 0)), str(lec.get("short", lec.get("title", node_title(nid))))]
+	return node_title(nid)
 
 # ---------------------------------------------------------------- 查询
 

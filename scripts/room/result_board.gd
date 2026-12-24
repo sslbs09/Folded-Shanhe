@@ -90,7 +90,7 @@ func render_content(root: Control) -> void:
 			"course_stage_answered": brief = "回答阶段 %s（%d 字）" % [str(p.get("stage", "")), int(p.get("chars", 0))]
 			"course_stage_revealed": brief = "揭示阶段 " + str(p.get("stage", ""))
 			"gouba_judgment": brief = "提交苟坝判断（%s）" % str(p.get("stance", ""))
-			"gouba_reveal": brief = "揭示 3/11 之后"
+			"gouba_reveal": brief = "揭示历史后来"
 			"map_unfold_completed": brief = "山河展开完成"
 			"terrain_manipulated": brief = "旋转/缩放地形"
 			"v17_teacher_state": brief = "教师发布：" + str(p.get("chapter", ""))

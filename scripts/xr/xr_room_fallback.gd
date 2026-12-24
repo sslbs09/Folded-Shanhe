@@ -364,7 +364,7 @@ func _make_demo_hint() -> void:
 	keys.add_theme_color_override("font_color", Color(0.78, 0.74, 0.64))
 	v.add_child(keys)
 	var note := Label.new()
-	note.text = "课程板按钮：上一阶段 / 下一阶段 ｜ 桌 A 看地图（空间地图面板，可放大缩小）｜ 展开桌 B 山河（在右前方，转头看）｜ N4 可进苟坝会议；接入 OpenXR 头显 / 运行时后同一入口自动切换为双眼立体 VR"
+	note.text = "课程板按钮：上一阶段 / 下一阶段 ｜ 桌 A 看地图（空间地图面板，可放大缩小）｜ 展开桌 B 山河（在右前方，转头看）｜ 苟坝会议阶段可进会址；接入 OpenXR 头显 / 运行时后同一入口自动切换为双眼立体 VR"
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_override("font", body)
 	note.add_theme_font_size_override("font_size", 11)

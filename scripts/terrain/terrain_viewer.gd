@@ -864,7 +864,7 @@ func _emit_ribbon(st: SurfaceTool, pts: Array, half: float) -> int:
 		_tri_mil(st, q0, q3, q2)
 	return 1
 
-## 桌 B 军事图层：与教师同一 time_sort/图层；贴地绘制，不新造路线
+## 桌 B 军事图层：所有章节常显全部四渡路线（不按阶段隐藏），与桌 A 及网页一致；按当前视野裁剪贴地绘制
 func _rebuild_military() -> void:
 	if military_root == null or field == null:
 		return
@@ -873,49 +873,18 @@ func _rebuild_military() -> void:
 		c.queue_free()
 	var t := float(_current_state.get("time_sort", 10.8))
 	var layers: Array = _current_state.get("layers", DEFAULT_LAYERS) as Array
-	var chapter := str(_current_state.get("chapter_id", ""))
-	var campaign_segments: Array = []
-	# 三维是局部事件视野：N2/N3 的 90–110 km 桌面放不下完整 C1/C2，硬画只会
-	# 留下“到太平渡/扎西就断掉”的短线，反而像在渡口渡河。路线统一看二维 G 图；
-	# 三维只在 N6/N7 显示完整事件视野内的主纵队线。
-	if chapter in ["N6_sandu", "N7_sidu"]:
-		campaign_segments = GeoData.campaign_route_segments(_current_state)
-	if not layers.has("red_ops"):
-		campaign_segments = []
-	# 非复盘阶段只保留当前最新一条主纵队路线；N7 复盘保留全部。
-	if chapter != "N7_sidu" and not campaign_segments.is_empty():
-		var max_order := 0
-		for raw in campaign_segments:
-			max_order = maxi(max_order, int((raw as Dictionary).get("order", 0)))
-		var kept: Array = []
-		for raw in campaign_segments:
-			if int((raw as Dictionary).get("order", 0)) == max_order:
-				kept.append(raw)
-		campaign_segments = kept
-	if not campaign_segments.is_empty():
-		for raw in campaign_segments:
-			var seg: Dictionary = raw
-			_mil_route(seg, "red")
-	else:
-		var routes_now: Array = GeoData.routes_at(t)
-		# 非复盘阶段只画“当前最新”的红/蓝示意线，避免 3/10 的旧箭头一直压到
-		# 3/15 鲁班场战斗画面上，造成方向误读；N7 复盘保留全部阶段。
-		if chapter != "N7_sidu":
-			var latest: Dictionary = {}
-			for r in routes_now:
-				var d: Dictionary = r
-				var side := str(d.get("side", "red"))
-				if not latest.has(side) or float(d.get("time_sort", 0.0)) > float((latest[side] as Dictionary).get("time_sort", 0.0)):
-					latest[side] = d
-			routes_now = latest.values()
-		for r in routes_now:
-			var d: Dictionary = r
-			var side := str(d.get("side", "red"))
-			if side == "red" and not layers.has("red_ops"):
-				continue
-			if side == "kmt" and not layers.has("kmt_ops"):
-				continue
-			_mil_route(d, side)
+	# 所有章节常显全部红军四渡路线（C1–C4 所有分段），按当前视野裁剪后沿 DEM 贴地绘制
+	for raw in GeoData.campaign_routes:
+		var ev: Dictionary = raw
+		for sraw in ev.get("segments", []):
+			var seg: Dictionary = sraw
+			_mil_route_clipped(seg.get("points", []) as Array, "red")
+	# 敌军示意线（KMT）常显，与桌 A / 网页一致
+	for r in GeoData.routes:
+		var d: Dictionary = r
+		if str(d.get("side", "")) != "kmt":
+			continue
+		_mil_route_clipped(d.get("points", []) as Array, "kmt")
 	for a in GeoData.actions_at(t):
 		var d: Dictionary = a
 		var side := str(d.get("side", "red"))
@@ -936,7 +905,48 @@ func _rebuild_military() -> void:
 			var b: Dictionary = bs
 			if str(b.get("location", "")) != "lubanchang":
 				continue
-			_mil_battle(str(b.get("label", "交战")), campaign_segments.is_empty())
+			_mil_battle(str(b.get("label", "交战")), false)
+
+func _mil_route_clipped(pts: Array, side: String) -> void:
+	if pts.size() < 2:
+		return
+	var runs: Array = _clip_polyline(pts, bbox)
+	if runs.is_empty():
+		return
+	var lift := 0.014 if side == "red" else 0.012
+	var half := 0.012 if side == "red" else 0.0085
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var emitted := 0
+	for run in runs:
+		var world: PackedVector3Array = _drape_polyline(run as Array, lift)
+		if world.size() < 2:
+			continue
+		if side == "kmt":
+			emitted += _append_dashed_ribbon(st, world, half, 0.036, 0.024)
+		else:
+			emitted += _emit_ribbon(st, Array(world), half)
+		# 末端箭头
+		var tip: Vector3 = world[world.size() - 1]
+		var prev: Vector3 = world[world.size() - 2]
+		var adir := Vector3(tip.x - prev.x, 0, tip.z - prev.z)
+		if adir.length() > 0.001:
+			adir = adir.normalized()
+			var aperp := Vector3(adir.z, 0, -adir.x) * (half * 1.65)
+			_tri_mil(st, tip + adir * (half * 2.4), tip - adir * (half * 0.3) + aperp, tip - adir * (half * 0.3) - aperp)
+	if emitted <= 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.76, 0.17, 0.13) if side == "red" else Color(0.18, 0.36, 0.62)
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color
+	mat.emission_energy_multiplier = 0.50
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	military_root.add_child(mi)
 
 func _mil_route(r: Dictionary, side: String) -> void:
 	var pts: Array = r.get("points", [])

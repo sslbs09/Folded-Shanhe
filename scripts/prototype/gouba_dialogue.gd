@@ -586,7 +586,7 @@ func _build_ui() -> void:
 	judgment_status = _label("", 11, C_MUTED, true)
 	judgment_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jb.add_child(judgment_status)
-	reveal_btn = _small_button("看后来的记载", _show_later)
+	reveal_btn = _small_button("揭示历史后来", _reveal)
 	reveal_btn.custom_minimum_size = Vector2(128, 30)
 	reveal_btn.visible = false
 	ct_reveal_btn = reveal_btn
@@ -1161,7 +1161,7 @@ func _refresh_beat_hint() -> void:
 	var b := beats[current_beat] as Dictionary
 	if _is_judgment_beat(b):
 		if not _last_judgment_for(str(b.get("id", ""))).is_empty():
-			beat_next_hint.text = "判断已记录。点「下一段 →」继续；也可先看后来的记载。"
+			beat_next_hint.text = "判断已记录。点「下一段 →」继续；也可点「揭示历史后来」。"
 		else:
 			beat_next_hint.text = "这一段要你判断：选立场，写至少两条理由（要提到时间和援军），点「记录判断」；然后点「下一段 →」继续。"
 	else:
@@ -1441,10 +1441,10 @@ func _beats_for_viewpoint(vid: String) -> Array:
 	var out: Array = []
 	if vid == "":
 		return out
-	for b in beats:
-		var beat := b as Dictionary
+	for i in beats.size():
+		var beat := beats[i] as Dictionary
 		if vid in (beat.get("who", []) as Array):
-			out.append("%s %s" % [str(beat.get("id", "")), str(beat.get("title", ""))])
+			out.append("第 %d 段 %s" % [i + 1, str(beat.get("title", ""))])
 	return out
 
 func _close_overlay() -> void:
@@ -1580,7 +1580,7 @@ func _show_later() -> void:
 	var snap := _snapshot_by_id(current_snapshot_id)
 	if snap.is_empty():
 		return
-	var txt := "[b][font_size=20]后来的记载[/font_size][/b]\n"
+	var txt := "[b][font_size=20]历史后来[/font_size][/b]\n"
 	txt += "[color=#b9a77f]%s ｜ %s[/color]\n\n" % [str(snap.get("title", "")), str(snap.get("time_label", ""))]
 	var later: Array = snap.get("later", [])
 	if later.is_empty():
@@ -1590,7 +1590,7 @@ func _show_later() -> void:
 			txt += "· %s [color=#8f8468]（%s）[/color]\n" % [
 				str((x as Dictionary).get("text", "")), str((x as Dictionary).get("ref", ""))]
 	txt += "\n[color=#8f8468]%s[/color]" % str(snap.get("perspective_note", ""))
-	_open_overlay("后来的记载", txt, "later")
+	_open_overlay("历史后来", txt, "later")
 
 func _submit_judgment() -> void:
 	var text := judgment_edit.text.strip_edges()

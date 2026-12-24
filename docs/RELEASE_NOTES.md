@@ -1,5 +1,7 @@
 # 折叠的山河 · 发布候选 2026-12-08-r9
 
+> 历史归档记录（2026-12-08）。当前双版本入口（`Start-Host.cmd`、`--edition lecture|maoxuan`、`server.js`、白底省界图与白模地形）请以根目录 `README.md` 及 `docs/BUGFIX_REPORT_20261224.md` 为准。
+
 ## 基线
 
 - 分支：`feat/spatial-history-atlas`

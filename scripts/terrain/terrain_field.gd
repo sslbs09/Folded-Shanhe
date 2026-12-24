@@ -302,27 +302,35 @@ func build_water_mesh() -> ArrayMesh:
 	for seg in rivers:
 		var d: Dictionary = seg
 		var pts: Array = d.get("pts", [])
-		var world: Array[Vector3] = []
+		var runs: Array = []
+		var cur: Array[Vector3] = []
 		for p in pts:
 			if p is Array and (p as Array).size() >= 2:
 				var arr: Array = p
 				var lon := float(arr[0])
 				var lat := float(arr[1])
 				if contains_lonlat(lon, lat):
-					world.append(draped_for_lonlat(lon, lat, 0.012))
-		for k in range(world.size() - 1):
-			var a: Vector3 = world[k]
-			var b: Vector3 = world[k + 1]
-			if a.distance_to(b) < 0.0005:
-				continue
-			var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
-			var perp := Vector3(dir.z, 0, -dir.x) * half
-			var q0 := a - perp
-			var q1 := a + perp
-			var q2 := b - perp
-			var q3 := b + perp
-			_tri(st, q0, up, Vector2.ZERO, Color.WHITE, q1, up, Vector2.ZERO, Color.WHITE, q3, up, Vector2.ZERO, Color.WHITE)
-			_tri(st, q0, up, Vector2.ZERO, Color.WHITE, q3, up, Vector2.ZERO, Color.WHITE, q2, up, Vector2.ZERO, Color.WHITE)
+					cur.append(draped_for_lonlat(lon, lat, 0.012))
+				elif not cur.is_empty():
+					if cur.size() >= 2:
+						runs.append(cur)
+					cur = []
+		if cur.size() >= 2:
+			runs.append(cur)
+		for world in runs:
+			for k in range(world.size() - 1):
+				var a: Vector3 = world[k]
+				var b: Vector3 = world[k + 1]
+				if a.distance_to(b) < 0.0005:
+					continue
+				var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+				var perp := Vector3(dir.z, 0, -dir.x) * half
+				var q0 := a - perp
+				var q1 := a + perp
+				var q2 := b - perp
+				var q3 := b + perp
+				_tri(st, q0, up, Vector2.ZERO, Color.WHITE, q1, up, Vector2.ZERO, Color.WHITE, q3, up, Vector2.ZERO, Color.WHITE)
+				_tri(st, q0, up, Vector2.ZERO, Color.WHITE, q3, up, Vector2.ZERO, Color.WHITE, q2, up, Vector2.ZERO, Color.WHITE)
 	return st.commit()
 
 func vertical_exaggeration() -> float:

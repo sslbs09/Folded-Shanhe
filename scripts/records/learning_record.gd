@@ -249,7 +249,8 @@ func export_learning_result() -> String:
 		"module": "《%s》%s" % [str(meta.get("work_title", "")), str(meta.get("module_title", ""))],
 		# 课堂七阶段的进度摘要放在最前面：教师不必翻到文件末尾才知道学生走到了哪一步
 		"course_summary": {
-			"course": "四渡赤水 · 七阶段课堂主线",
+			"edition": Edition.id(),
+			"course": "毛选讲课版 · 七讲主线" if Edition.is_maoxuan() else "四渡赤水 · 七阶段课堂主线",
 			"answered": int(cw.get("answered_count", 0)),
 			"revealed": int(cw.get("revealed_count", 0)),
 			"completed_stages": int(cw.get("completed_stages", 0)),
@@ -447,9 +448,12 @@ func build_course_walkthrough() -> Dictionary:
 		"field_note": "课程主线为 7 阶段；回答只记录原文与引用编号，系统不判定观点对错，供教师复核。source：任务卡=阶段任务卡（K），course_panel=课程目录（Tab），meeting=苟坝会议。",
 	}
 
-## 课程阶段顺序（与 timeline_nodes.json 一致；读取失败时用内置顺序）
+## 课程阶段顺序（与当前版本 timeline_nodes.json 一致；读取失败时用内置顺序）
 func course_order() -> Array:
-	var f := FileAccess.open("res://data/experience/timeline_nodes.json", FileAccess.READ)
+	var path := Edition.nodes_path()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null and path != "res://data/experience/timeline_nodes.json":
+		f = FileAccess.open("res://data/experience/timeline_nodes.json", FileAccess.READ)
 	if f != null:
 		var v: Variant = JSON.parse_string(f.get_as_text())
 		f.close()

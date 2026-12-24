@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>折叠的山河 · 教师战役地图</title>
+<link rel="icon" href="data:,">
+<title>折叠的山河 · 教师战役地图（正常讲座版）</title>
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -491,7 +492,7 @@ html[data-edition="maoxuan"] .card.subtle { color: #7a6a58; }
 </head>
 <body>
 <header>
-  <div class="brand">折叠的山河<span>教师战役地图 · 1935</span></div>
+  <div class="brand">折叠的山河<span>教师战役地图 · 正常讲座版</span></div>
   <div class="chip editionChip" id="editionChip">正常讲座版</div>
   <div class="chip" id="modeChip">教学态势 · 遵义会议</div>
   <div class="chip" id="scopeChip">视野：<b>事件</b></div>
@@ -795,20 +796,26 @@ html[data-edition="maoxuan"] .card.subtle { color: #7a6a58; }
  * 发布仅发送课程状态；截止、揭示与会议门禁由 server.js 再校验。
  * ============================================================ */
 var TOKEN = new URLSearchParams(location.search).get("token") || "";
+var PREVIEW_EDITION = (function () {
+  var raw = String(new URLSearchParams(location.search).get("edition") || "").trim().toLowerCase();
+  return (raw === "lecture" || raw === "maoxuan") ? raw : "";
+})();
 var EDITION = document.documentElement.getAttribute("data-edition") || "lecture";
 (function () {
   var chip = document.getElementById("editionChip");
+  var sub = document.querySelector(".brand span");
   if (EDITION === "maoxuan") {
     document.title = "折叠的山河 · 教师讲读台（毛选讲课版）";
-    var sub = document.querySelector(".brand span");
     if (sub) sub.textContent = "教师讲读台 · 毛选讲课版";
     if (chip) chip.textContent = "毛选讲课版";
     var lheads = document.querySelectorAll("#left .card h2");
     if (lheads[0]) lheads[0].textContent = "七讲目录";
     if (lheads[1]) lheads[1].textContent = "本讲史实对照";
     if (lheads[2]) lheads[2].textContent = "史料与口径";
-  } else if (chip) {
-    chip.textContent = "正常讲座版";
+  } else {
+    document.title = "折叠的山河 · 教师战役地图（正常讲座版）";
+    if (sub) sub.textContent = "教师战役地图 · 正常讲座版";
+    if (chip) chip.textContent = "正常讲座版";
   }
 })();
 var canvas = document.getElementById("map");
@@ -819,8 +826,9 @@ var preview = null;
 var student = null;
 var localReview = false;
 var teachingDraft = null;
+var userDraftDirty = false;
 var ws = null;
-var reliefImages = { global: null, zg: null };
+var wsConnectedOnce = false;
 var view = { clon: 106.1, clat: 27.6, ppd: 300 };
 var autoFit = true;
 var dragging = null;
@@ -829,6 +837,7 @@ var mouse = { x: -1, y: -1 };
 var loupeOn = false;
 var labelBoxes = [];
 var pendingLabels = [];
+var MEETING_HOUSES = { zunyi_site: "遵义会议", gouba: "苟坝会议", zhaxi: "扎西会议" };
 
 /* ---------- 配色（历史档案 · 课堂投影可读） ---------- */
 var COL = {
@@ -847,7 +856,8 @@ function sameState(a, b) {
   if (!a || !b) return false;
   var keys = ["chapter_id", "time_key", "time_sort", "focus_location", "map_scope", "map_mode", "scene_mode", "historical_cutoff", "stage_revealed"];
   for (var i = 0; i < keys.length; i++) if (String(a[keys[i]]) !== String(b[keys[i]])) return false;
-  return JSON.stringify(a.layers || []) === JSON.stringify(b.layers || []);
+  if (JSON.stringify(a.layers || []) !== JSON.stringify(b.layers || [])) return false;
+  return JSON.stringify(a.revealed_lectures || []) === JSON.stringify(b.revealed_lectures || []);
 }
 function isDirty() { return preview && serverState && !sameState(preview, serverState); }
 function nodeTime(id) { var t = data && data.node_times ? data.node_times[id] : null; return t == null ? 10.0 : Number(t); }
@@ -867,8 +877,12 @@ function studentRevealed(chapter) {
     (student.course_stage === chapter && student.stage_revealed === true) ||
     (chapter === data.map_view.meeting_chapter && student.gouba_revealed === true));
 }
-/* 教师接口受配对保护：本机回环免配对；从局域网打开控制台时带上地址栏里的配对码 */
-function api(u) { return u + (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(TOKEN || ""); }
+/* 教师接口受配对保护：本机回环免配对；从局域网打开控制台时带上地址栏里的配对码；?edition= 预览参数一并透传 */
+function api(u) {
+  var out = u + (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(TOKEN || "");
+  if (PREVIEW_EDITION) out += "&edition=" + encodeURIComponent(PREVIEW_EDITION);
+  return out;
+}
 function pairingText() { return "配对码缺失或已更新：请用服务窗口里打印的完整地址（带 ?token=…）重新打开教师控制台。"; }
 /* 复制到剪贴板：局域网 http 下 navigator.clipboard 不存在，退到 execCommand；成功失败都如实提示 */
 function copyText(text, btn, label) {
@@ -1052,17 +1066,14 @@ function render() {
   vg = currentView();
   bbox = displayBBox(bboxFor(preview), vg.w, vg.h);
   labelBoxes = []; pendingLabels = [];
-  /* 保留区：标题横幅与副标题、左上工具条、右上提示、指北针、概览小窗、比例尺——地名一律避让 */
+  /* 保留区：标题横幅与副标题、左上工具条、右上提示、指北针、概览小窗、左下角图例与比例尺——地名一律避让 */
   (function () {
-    var tn = node(preview.chapter_id) ? node(preview.chapter_id).title : "";
-    ctx.font = "700 16px 'Noto Serif SC','SimSun',serif";
-    var tw = ctx.measureText(tn).width;
-    labelBoxes.push({ x: vg.w / 2 - 250, y: 6, w: 500, h: 62 });
+    labelBoxes.push({ x: vg.w / 2 - 250, y: 6, w: 500, h: 66 });
     labelBoxes.push({ x: 6, y: 6, w: 330, h: 52 });
-    labelBoxes.push({ x: vg.w - 252, y: 6, w: 246, h: 34 });
-    labelBoxes.push({ x: vg.w - 64, y: 0, w: 64, h: 56 });
-    labelBoxes.push({ x: vg.w - 196, y: vg.h - 190, w: 196, h: 188 });
-    labelBoxes.push({ x: 6, y: vg.h - 62, w: 190, h: 58 });
+    labelBoxes.push({ x: vg.w - 266, y: 6, w: 260, h: 40 });
+    labelBoxes.push({ x: vg.w - 64, y: 42, w: 60, h: 56 });
+    labelBoxes.push({ x: vg.w - 200, y: vg.h - 202, w: 200, h: 200 });
+    labelBoxes.push({ x: 6, y: vg.h - 168, w: 214, h: 164 });
   })();
   drawScene(vg, bbox, null);
   /* 放大镜局部视窗 */
@@ -1085,8 +1096,7 @@ function render() {
     ctx.fillText("放大局部 ×2.8", mouse.x - 40, mouse.y + R + 16);
     ctx.restore();
   }
-  $("footInfo").textContent = "视野 " + Math.round(spanFor(preview.chapter_id)) + " km · " +
-    " · 底图为简易示意地图（今省界示意，非精确还原）";
+  $("footInfo").textContent = "视野 " + Math.round(spanFor(preview.chapter_id)) + " km · 底图为简易示意地图（今省界示意，非精确还原）";
   updateDebug();
 }
 
@@ -1103,7 +1113,7 @@ function drawScene(vg, bbox, clip) {
     drawBattles(vg, bbox, clip);
   }
   drawCampaign(vg, bbox, clip);
-  drawProvinceLabels(vg, bbox);
+  drawProvinceLabels(vg, bbox, clip);
   drawLocations(vg, bbox, clip);
   if (clip) { pendingLabels = []; } else { flushLabels(); }
   if (!clip) {
@@ -1139,96 +1149,36 @@ function drawProvinces(vg, bbox, clip) {
   }
   ctx.restore();
 }
-function drawProvinceLabels(vg, bbox) {
+function drawProvinceLabels(vg, bbox, clip) {
   if (!layerOn("terrain")) return;
   var ps = (data && data.provinces) || [];
   if (!ps.length) return;
   ctx.save();
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.font = "700 26px 'Noto Serif SC','Songti SC','SimSun',serif";
+  ctx.font = "700 24px 'Noto Serif SC','Songti SC','SimSun',serif";
   for (var i = 0; i < ps.length; i++) {
     var p = ps[i];
     var at = PROV_LABEL_OVERRIDE[p.name] || p.label_at;
     if (!at || at.length < 2) continue;
     if (at[0] < bbox[0] || at[0] > bbox[2] || at[1] < bbox[1] || at[1] > bbox[3]) continue;
     var q = projectV(vg, Number(at[0]), Number(at[1]));
-    if (q.x < -40 || q.x > vg.w + 40 || q.y < -40 || q.y > vg.h + 40) continue;
-    ctx.fillStyle = "rgba(126,104,74,0.30)";
-    ctx.fillText(String(p.name || "").split("").join(" "), q.x, q.y);
+    if (q.x < 40 || q.x > vg.w - 40 || q.y < 76 || q.y > vg.h - 46) continue;
+    var txt = String(p.name || "").split("").join(" ");
+    var tw = ctx.measureText(txt).width;
+    var box = { x: q.x - tw / 2 - 4, y: q.y - 14, w: tw + 8, h: 28 };
+    if (!clip) {
+      var clash = false;
+      for (var k = 0; k < labelBoxes.length; k++) {
+        var b = labelBoxes[k];
+        if (box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y) { clash = true; break; }
+      }
+      if (clash) continue;
+      labelBoxes.push(box);
+    }
+    ctx.fillStyle = "rgba(126,104,74,0.34)";
+    ctx.fillText(txt, q.x, q.y);
   }
   ctx.restore();
-}
-
-/* 地形晕渲：多方向光照 + 暖色纸感着色（同一 DEM，不新增数据）
-   覆盖策略：全域 z10 粗底图铺满整个视野，z12 局部块只在自身范围内叠加细节。
-   即“相关区域详细、其他区域大概”，不会因为某一层 bbox 不足而露出空白纸面。 */
-function reliefLayerById(id) {
-  var layers = (data && data.relief && data.relief.layers) || [];
-  for (var i = 0; i < layers.length; i++) if (layers[i].id === id) return layers[i];
-  return null;
-}
-function reliefIntersects(lb, b) {
-  return !(lb[2] <= b[0] || lb[0] >= b[2] || lb[3] <= b[1] || lb[1] >= b[3]);
-}
-function detailReliefLayer(bbox) {
-  var layers = (data && data.relief && data.relief.layers) || [];
-  var best = null;
-  for (var i = 0; i < layers.length; i++) {
-    var l = layers[i];
-    if (!l || !l.bbox) continue;
-    if (!reliefIntersects(l.bbox, bbox)) continue;
-    if (!best || Number(l.zoom || 0) > Number(best.zoom || 0)) best = l;
-  }
-  return best || reliefLayerById("global") || layers[0] || null;
-}
-/* 只画 bbox 与图层范围的交集：避免“裁剪源图 + 整视野目的框”造成的拉伸 */
-function drawReliefLayer(vg, bbox, layer, clip, isBase) {
-  if (!layer) return;
-  var img = reliefImages[layer.id];
-  if (!img) return;
-  var lb = layer.bbox;
-  var a0 = Math.max(bbox[0], lb[0]), a1 = Math.min(bbox[2], lb[2]);
-  var b0 = Math.max(bbox[1], lb[1]), b1 = Math.min(bbox[3], lb[3]);
-  if (a1 <= a0 || b1 <= b0) return;
-  var u0 = (a0 - lb[0]) / (lb[2] - lb[0]);
-  var u1 = (a1 - lb[0]) / (lb[2] - lb[0]);
-  var v0 = (lb[3] - b1) / (lb[3] - lb[1]);
-  var v1 = (lb[3] - b0) / (lb[3] - lb[1]);
-  var p0 = projectV(vg, a0, b1);
-  var p1 = projectV(vg, a1, b0);
-  var dw = p1.x - p0.x, dh = p1.y - p0.y;
-  if (dw <= 0.5 || dh <= 0.5) return;
-  ctx.save();
-  if (clip) { ctx.beginPath(); ctx.arc(clip.x, clip.y, clip.r, 0, Math.PI * 2); ctx.clip(); }
-  /* 白模底图：直接读白模晕渲，轻提对比，保留山形层次；不再叠暖棕纸感罩层 */
-  ctx.filter = isBase ? "contrast(1.14) saturate(0.92) brightness(1.0)" : "contrast(1.16) saturate(0.95) brightness(0.985)";
-  ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, p0.x, p0.y, dw, dh);
-  if (!isBase && dw * dh < 2400000) {
-    /* 反向补光（南东向低透明），形成山体体积感；大视野时省略以省 GPU */
-    ctx.save();
-    ctx.beginPath(); ctx.rect(p0.x, p0.y, dw, dh); ctx.clip();
-    ctx.globalAlpha = 0.10;
-    ctx.filter = "contrast(1.10) brightness(1.02)";
-    ctx.translate(p0.x + dw, p0.y);
-    ctx.scale(-1, 1);
-    ctx.drawImage(img, u0 * img.width, v0 * img.height, (u1 - u0) * img.width, (v1 - v0) * img.height, 0, 0, dw, dh);
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
-  ctx.filter = "none";
-  ctx.restore();
-}
-function drawRelief(vg, bbox, clip) {
-  if (!layerOn("terrain")) return;
-  var detail = detailReliefLayer(bbox);
-  if (!detail) return;
-  var base = reliefLayerById("global");
-  if (base && detail.id !== "global") {
-    drawReliefLayer(vg, bbox, base, clip, true);
-    drawReliefLayer(vg, bbox, detail, clip, false);
-  } else {
-    drawReliefLayer(vg, bbox, detail, clip, detail.id === "global");
-  }
 }
 
 function drawGraticule(vg, bbox) {
@@ -1456,41 +1406,95 @@ function drawStar(x, y, r, col) {
   ctx.restore();
 }
 
-/* 四渡事件（全局态势编号圈） */
-function drawCampaign(vg, bbox, clip) {
-  var es = visibleCampaign();
-  es.forEach(function(e) {
-    (e.crossings || []).forEach(function(id) {
-      var l = loc(id);
-      if (!l || !inBBox(l, bbox)) return;
-      var anchor = projectV(vg, l.longitude, l.latitude);
-      var dx = e.order === 4 ? 24 : -24, dy = e.order === 4 ? 24 : -24;
-      var p = {x:anchor.x + dx,y:anchor.y + dy};
-      ctx.save(); ctx.strokeStyle = COL.red; ctx.lineWidth = 1.5;
-      ctx.beginPath();ctx.moveTo(anchor.x,anchor.y);ctx.lineTo(p.x,p.y);ctx.stroke();
-      ctx.fillStyle = "#f5eedc";
-      ctx.beginPath(); ctx.arc(p.x,p.y,12,0,Math.PI*2);ctx.fill();ctx.stroke();
-      ctx.fillStyle = COL.redDark;ctx.font="700 15px 'SimSun',serif";
-      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(e.order),p.x,p.y+0.5);ctx.restore();
-      if (!clip) labelBoxes.push({x:p.x-14,y:p.y-14,w:28,h:28});
-    });
-  });
+/* 简笔会议小房子（与 Godot 桌 A 同一符号：纸描边 + 红三角屋顶 + 墙 + 门） */
+function drawHouse(x, y, s) {
+  var sc = s || 1.0;
+  var w = 15 * sc, wh = 7 * sc, rh = 8 * sc;
+  var top = y - (wh + rh) * 0.5;
+  var xl = x - w * 0.5, xr = x + w * 0.5, wt = top + rh, wb = wt + wh;
+  ctx.save();
+  ctx.fillStyle = "rgba(252,250,244,0.96)";
+  ctx.beginPath();
+  ctx.moveTo(x, top - 2.5 * sc); ctx.lineTo(xr + 3 * sc, wt + 1); ctx.lineTo(xl - 3 * sc, wt + 1);
+  ctx.closePath(); ctx.fill();
+  ctx.fillRect(xl - 2 * sc, wt, w + 4 * sc, wh + 2 * sc);
+  ctx.fillStyle = COL.redDark;
+  ctx.beginPath();
+  ctx.moveTo(x, top); ctx.lineTo(xr + 1.5 * sc, wt); ctx.lineTo(xl - 1.5 * sc, wt);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#fcfaf4";
+  ctx.fillRect(xl, wt, w, wh);
+  ctx.strokeStyle = COL.redDark; ctx.lineWidth = 1.6 * sc;
+  ctx.strokeRect(xl, wt, w, wh);
+  var dw = w * 0.3, dh = wh * 0.65;
+  ctx.fillStyle = COL.redDark;
+  ctx.fillRect(x - dw * 0.5, wb - dh, dw, dh);
+  ctx.restore();
 }
 
-/* 地名分级渲染：T1 区域重镇 / T2 渡口城镇 / T3 推定小点；按视野缩放出现 */
+function campaignSegments(e) {
+  if (e && Array.isArray(e.segments) && e.segments.length) {
+    return e.segments.map(function (s) { return (s && Array.isArray(s.points)) ? s.points : []; }).filter(function (a) { return a.length >= 2; });
+  }
+  if (e && Array.isArray(e.points) && e.points.length >= 2) return [e.points];
+  return [];
+}
+
+/* 四渡主纵队路线（所有章节常显全部 C1–C4 路线，不按阶段隐藏；C2 含双段） */
+function drawCampaign(vg, bbox, clip) {
+  var es = (data && data.campaign) || [];
+  if (!es.length) return;
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  es.forEach(function (e) {
+    var segs = campaignSegments(e);
+    var lastA = null, lastB = null;
+    for (var si = 0; si < segs.length; si++) {
+      var pts = segs[si];
+      ctx.beginPath();
+      var started = false;
+      for (var k = 0; k < pts.length; k++) {
+        var p = projectV(vg, Number(pts[k][0]), Number(pts[k][1]));
+        if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
+        lastA = lastB; lastB = p;
+      }
+      if (!started) continue;
+      ctx.strokeStyle = "rgba(252,250,244,0.92)"; ctx.lineWidth = 6.2; ctx.stroke();
+      ctx.strokeStyle = COL.red; ctx.lineWidth = 3.2; ctx.stroke();
+    }
+    if (lastA && lastB) militaryArrowHead(lastB, lastB.x - lastA.x, lastB.y - lastA.y, COL.red, 7);
+    var cid = e.primary_crossing || (e.crossings || [])[0];
+    var l = loc(cid);
+    if (!l || !inBBox(l, bbox)) return;
+    var anchor = projectV(vg, l.longitude, l.latitude);
+    var offsets = { 1: [-24, -22], 2: [-24, -18], 3: [24, 18], 4: [24, 24] };
+    var off = offsets[e.order] || [-22, -22];
+    var p2 = { x: anchor.x + off[0], y: anchor.y + off[1] };
+    ctx.strokeStyle = COL.red; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(anchor.x, anchor.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    ctx.fillStyle = "#fcfaf4";
+    ctx.beginPath(); ctx.arc(p2.x, p2.y, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.redDark; ctx.font = "700 13px 'SimSun',serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(e.order), p2.x, p2.y + 0.5);
+    if (!clip) labelBoxes.push({ x: p2.x - 13, y: p2.y - 13, w: 26, h: 26 });
+  });
+  ctx.restore();
+}
+
+/* 地名分级渲染：T1 区域重镇 / T2 渡口城镇 / T3 推定小点；会议地点画小房子图标 */
 function drawLocations(vg, bbox, clip) {
   var ls = data.locations || [];
-  var spanKm = (bbox[2] - bbox[0]) * 111.320 * Math.cos((bbox[1] + bbox[3]) / 2 * Math.PI / 180);
   for (var i = 0; i < ls.length; i++) {
     var l = ls[i];
     if (l.longitude < bbox[0] - 0.05 || l.longitude > bbox[2] + 0.05 || l.latitude < bbox[1] - 0.05 || l.latitude > bbox[3] + 0.05) continue;
     var t = tierOf(l);
-    /* 缩放层级：全局看 T1；事件级看 T1+T2；推近后看 T3 */
-
     var p = projectV(vg, l.longitude, l.latitude);
     var est = isEst(l);
-    /* 点位标记：推定地点用空心菱形 + 误差圈 */
-    if (est) {
+    var houseName = MEETING_HOUSES[l.location_id];
+    if (houseName) {
+      drawHouse(p.x, p.y, 0.95);
+      if (!clip) labelBoxes.push({ x: p.x - 11, y: p.y - 12, w: 22, h: 22 });
+    } else if (est) {
       ctx.save();
       ctx.strokeStyle = COL.inkSoft; ctx.lineWidth = 1.2;
       ctx.setLineDash([2, 2]);
@@ -1501,13 +1505,11 @@ function drawLocations(vg, bbox, clip) {
       ctx.fillStyle = COL.ink;
       ctx.beginPath(); ctx.arc(p.x, p.y, t === 1 ? 3.4 : 2.6, 0, Math.PI * 2); ctx.fill();
     }
-    /* 字号/字重/颜色分级 */
-    var name = l.historical_name + (est ? "（推定）" : "");
-    /* 核心地点标签避开焦点旗环与苟坝会议小房子 */
+    var name = houseName || (l.historical_name + (est ? "（推定）" : ""));
     var isFocus = preview.focus_location === l.location_id;
-    var offX = isFocus ? 22 : (l.location_id === "gouba" ? 12 : (t === 1 ? 8 : (t === 2 ? 7 : 6)));
-    var offY = l.location_id === "gouba" ? 16 : (t === 1 ? 4 : (t === 2 ? 3 : 2));
-    if (t === 1) { haloLabel(p.x + offX, p.y + offY, name, COL.ink, 15, 1, false, "700"); }
+    var offX = isFocus ? 22 : (houseName ? 14 : (t === 1 ? 8 : (t === 2 ? 7 : 6)));
+    var offY = houseName ? 6 : (t === 1 ? 4 : (t === 2 ? 3 : 2));
+    if (houseName || t === 1) { haloLabel(p.x + offX, p.y + offY, name, COL.ink, 14, 1, false, "700"); }
     else if (t === 2) { haloLabel(p.x + offX, p.y + offY, name, COL.ink, 12, 2, false, "600"); }
     else { haloLabel(p.x + offX, p.y + offY, name, COL.inkSoft, 10, 5, false, "400 italic"); }
   }
@@ -1588,6 +1590,36 @@ function drawOverlays(vg, bbox) {
     ctx.fillText("● 预览未发布 — 学生端仍显示上一次发布状态", 14, vg.h - 22);
   }
 
+  /* 左下角紧凑图例（已提前在 labelBoxes 避让，位于比例尺上方） */
+  (function () {
+    var lx = 14, ly = vg.h - 156, lw = 198, lh = 92;
+    ctx.save();
+    ctx.fillStyle = "rgba(252,250,244,0.93)";
+    ctx.strokeStyle = "rgba(118,92,58,0.45)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(lx, ly, lw, lh);
+    ctx.strokeRect(lx, ly, lw, lh);
+    ctx.font = "11px 'Noto Serif SC','SimSun',serif";
+    ctx.textBaseline = "middle";
+    var rx = lx + 10, ry = ly + 16;
+    ctx.strokeStyle = COL.red; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + 26, ry); ctx.stroke();
+    ctx.fillStyle = COL.ink; ctx.fillText("红军路线（一渡—四渡）", rx + 34, ry);
+    ry += 20;
+    ctx.strokeStyle = COL.river; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + 26, ry); ctx.stroke();
+    ctx.fillStyle = COL.ink; ctx.fillText("赤水河干流（802 点）", rx + 34, ry);
+    ry += 20;
+    drawHouse(rx + 13, ry, 0.65);
+    ctx.fillStyle = COL.ink; ctx.fillText("会议地点（小房子）", rx + 34, ry);
+    ry += 20;
+    ctx.strokeStyle = "rgba(132,112,84,0.75)"; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + 26, ry); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = COL.ink; ctx.fillText("省界（今省界示意）", rx + 34, ry);
+    ctx.restore();
+  })();
+
   /* 比例尺 */
   var spanKm = (bbox[2] - bbox[0]) * 111.320 * Math.cos((bbox[1] + bbox[3]) / 2 * Math.PI / 180);
   var km = spanKm < 40 ? 10 : spanKm < 90 ? 20 : spanKm < 160 ? 50 : 100;
@@ -1601,11 +1633,11 @@ function drawOverlays(vg, bbox) {
   ctx.fillStyle = "#3a2f20"; ctx.font = "10px 'Noto Serif SC','SimSun',serif"; ctx.textBaseline = "alphabetic";
   ctx.fillText(km + " km", sx + px + 6, sy + 4);
 
-  /* 指北针 */
-  ctx.fillStyle = "rgba(40,32,22,0.8)";
+  /* 指北针（置于右上提示条下方，绝不压盖） */
+  ctx.fillStyle = "rgba(40,32,22,0.85)";
   ctx.font = "700 12px 'Noto Serif SC','SimSun',serif"; ctx.textAlign = "center";
-  ctx.fillText("N", vg.w - 28, 24);
-  ctx.beginPath(); ctx.moveTo(vg.w - 24, 30); ctx.lineTo(vg.w - 28, 48); ctx.lineTo(vg.w - 20, 48); ctx.closePath(); ctx.fill();
+  ctx.fillText("N", vg.w - 28, 60);
+  ctx.beginPath(); ctx.moveTo(vg.w - 28, 64); ctx.lineTo(vg.w - 33, 82); ctx.lineTo(vg.w - 23, 82); ctx.closePath(); ctx.fill();
   ctx.textAlign = "left";
 
   /* 学生端位置标记：蓝牌置于点上方，避免与地名标签重叠 */
@@ -1669,9 +1701,20 @@ function drawOverview(vg, bbox) {
     }
     ctx.restore();
   }
-  /* 四渡编号 */
-  visibleCampaign().forEach(function (e) {
-    var l = loc((e.crossings || [])[0]);
+  /* 四渡路线与编号（概览小窗常显全部四渡） */
+  ((data && data.campaign) || []).forEach(function (e) {
+    var segs = campaignSegments(e);
+    ctx.strokeStyle = "rgba(178,58,46,0.75)"; ctx.lineWidth = 1.2;
+    for (var si = 0; si < segs.length; si++) {
+      var pts = segs[si];
+      ctx.beginPath();
+      for (var pk = 0; pk < pts.length; pk++) {
+        var q = ovProj(Number(pts[pk][0]), Number(pts[pk][1]));
+        if (pk === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+      }
+      ctx.stroke();
+    }
+    var l = loc(e.primary_crossing || (e.crossings || [])[0]);
     if (!l) return;
     var p = ovProj(l.longitude, l.latitude);
     ctx.fillStyle = "rgba(245,238,220,0.95)";
@@ -1730,12 +1773,20 @@ function putLabel(p) {
 }
 
 /* ---------------- 控件 ---------------- */
+function chapterButtonLabel(n) {
+  if (EDITION === "maoxuan") {
+    var lec = lectureFor(n.id);
+    if (lec) return "第" + lec.order + "讲 · " + (lec.short || lec.title || n.title);
+  }
+  return n.order + ". " + n.title;
+}
+
 function buildControls() {
   var ch = $("chapterList");
   ch.innerHTML = "";
   (data.nodes || []).forEach(function (n) {
     var b = document.createElement("button");
-    b.textContent = n.order + ". " + n.title;
+    b.textContent = chapterButtonLabel(n);
     var date = document.createElement("em"); date.textContent = n.date_label; b.appendChild(date);
     b.dataset.id = n.id;
     b.onclick = function () {
@@ -1868,16 +1919,24 @@ function setPreview(patch) {
   if (!preview) return;
   for (var k in patch) preview[k] = patch[k];
   preview = mapAccess(preview);
+  userDraftDirty = !localReview && isDirty();
   updateUI();
 }
 
 function updateUI() {
   if (!preview) return;
   var n = node(preview.chapter_id);
-  $("evTitle").textContent = n ? n.title : "—";
-  $("evMeta").textContent = n ? (n.date_label + " ｜ " + (n.mode === "meeting" ? "完整会议" : "历史主线") + (n.show_military === false ? " ｜ 地点定位（不显示3月态势）" : "")) : "—";
+  var lec = EDITION === "maoxuan" && n ? lectureFor(n.id) : null;
+  $("evTitle").textContent = lec ? lec.title : (n ? n.title : "—");
+  $("evMeta").textContent = n ? (lec ? ("史实节点：" + n.title + " ｜ " + n.date_label) : (n.date_label + " ｜ " + (n.mode === "meeting" ? "完整会议" : "历史主线") + (n.show_military === false ? " ｜ 地点定位（不显示3月态势）" : ""))) : "—";
   $("evSummary").textContent = n ? ((n.background || [])[0] || n.summary || "") : "";
-  $("evQuestion").textContent = n && n.question ? ("本阶段问题：" + n.question) : "";
+  if (EDITION === "maoxuan") {
+    $("evQuestion").style.display = "none";
+    $("evQuestion").textContent = "";
+  } else {
+    $("evQuestion").style.display = "";
+    $("evQuestion").textContent = n && n.question ? ("本阶段问题：" + n.question) : "";
+  }
   $("evUnknown").textContent = n && n.unknown && n.unknown.length ? ("尚未知：" + n.unknown.join("；")) : "";
   $("evObserve").textContent = n && n.observe && n.observe.length ? ("沙盘观察：" + n.observe.join("；")) : "";
   $("evLater").textContent = (localReview || studentRevealed(preview.chapter_id)) && n && n.later && n.later.length ? ("历史后来：" + n.later.join("；")) : "";
@@ -1969,7 +2028,7 @@ function updateStudent() {
   var tasks = student.tasks || {};
   var snd = node(student.chapter_id);
   el.textContent = "场景：" + scene + " ｜ " + (student.map_mode === "terrain_3d" ? "桌 B 三维" : "桌 A 二维") +
-    "\n章节：" + (snd ? snd.title + "（" + student.chapter_id + "）" : (student.chapter_id || "—")) + "\n历史时点：" + (student.historical_cutoff || student.teaching_date || student.time_key || "—") +
+    "\n章节：" + (snd ? snd.title : "—") + "\n历史时点：" + (student.historical_cutoff || student.teaching_date || student.time_key || "—") +
     "\n课程：" + (student.course_done || 0) + "/" + (student.course_total || 7) +
     "\n苟坝已揭示：" + (studentRevealed(data.map_view.meeting_chapter) ? "是" : "否") + (gate ? "（主机 " + (gate.hosts_revealed || 0) + "/" + (gate.hosts || 0) + " 台，浏览器学生 " + (gate.students_gouba || 0) + "/" + (gate.students || 0) + " 人）" : "") +
     "\n判断：" + (student.judgement_done ? "已完成" : "未完成") +
@@ -2051,13 +2110,16 @@ function revealLecture() {
   var on = rev.indexOf(n.id) < 0;
   lecBusy = true;
   $("lecReveal").disabled = true;
-  fetch("/api/lecture/reveal", {
+  fetch(api("/api/lecture/reveal"), {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ chapter_id: n.id, revealed: on })
-  }).then(function (r) { return r.json(); }).then(function (j) {
+  }).then(function (r) {
+    if (r.status === 403) throw new Error("配对码缺失或已更新");
+    return r.json();
+  }).then(function (j) {
     if (!j || !j.ok) throw new Error((j && j.error) || "操作失败");
     serverState = j.state;
-    if (!localReview) preview = mapAccess(j.state);
+    if (!localReview) { preview = mapAccess(j.state); userDraftDirty = false; }
     setLecMsg(on ? "已向学生端揭示本讲讲读要点。" : "已收回本讲讲读要点。", on);
     updateUI();
   }).catch(function (e) {
@@ -2082,7 +2144,7 @@ function hostStatusText(st) {
   }
   var scene = st.scene === "meeting" ? "苟坝会议" : "研究室";
   var nd = node(st.chapter_id);
-  return scene + " · " + (nd ? nd.title + "（" + st.chapter_id + "）" : (st.chapter_id || "—")) +
+  return scene + " · " + (nd ? nd.title : "—") +
     (st.map_mode === "terrain_3d" ? " · 桌 B 三维" : " · 桌 A 二维") +
     (st.gouba_revealed ? " · 苟坝已揭示" : "") +
     (st.course_done != null ? " · 阶段 " + st.course_done + "/" + (st.course_total || 7) : "");
@@ -2193,7 +2255,7 @@ function publish() {
   var ps = $("pubState");
   ps.textContent = "正在发布…";
   ps.className = "dirty";
-  fetch("/api/state?token=" + encodeURIComponent(TOKEN), {
+  fetch(api("/api/state"), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(patch)
@@ -2204,7 +2266,7 @@ function publish() {
     if (j.ok) {
       serverState = j.state;
       if (j.gate) gate = j.gate;
-      if (!localReview) preview = mapAccess(serverState);
+      if (!localReview) { preview = mapAccess(serverState); userDraftDirty = false; }
       else teachingDraft = clone(serverState);
       ps.textContent = "已发布（revision " + j.state.revision + "）";
       ps.className = "ok";
@@ -2267,24 +2329,39 @@ function showCopyMsg(text, cls) {
   el.textContent = text || "";
   el.className = cls || "";
 }
+function isStageEdited(n) {
+  if (!n) return false;
+  if (copyEdited[n.id]) return true;
+  if (EDITION === "maoxuan") {
+    var lec = lectureFor(n.id);
+    if (lec && lectureEdited[lec.id]) return true;
+  }
+  return false;
+}
 function updateCopyMeta() {
   var n = preview ? node(preview.chapter_id) : null;
-  var edited = !!(n && copyEdited[n.id]);
+  var edited = isStageEdited(n);
   var el = $("copyMeta");
   if (el) {
-    el.textContent = edited
-      ? "本阶段已自定义（学生端已生效） · 可再次修改或恢复默认。"
-      : "可改标题、问题、背景与史料；保存后学生端即时更新。";
+    if (EDITION === "maoxuan") {
+      el.textContent = edited
+        ? "本讲文案已自定义（学生端已生效） · 可再次修改或恢复默认。"
+        : "可改讲题、今日读本、原文节选、读思题、批注任务与讲读要点；独立保存。";
+    } else {
+      el.textContent = edited
+        ? "本阶段已自定义（学生端已生效） · 可再次修改或恢复默认。"
+        : "可改标题、问题、背景与史料；保存后学生端即时更新。";
+    }
   }
   var btn = $("openCopy");
-  if (btn) btn.textContent = edited ? "编辑本阶段文案（已修改）" : "编辑本阶段文案";
+  if (btn) btn.textContent = edited ? (EDITION === "maoxuan" ? "编辑本讲文案（已修改）" : "编辑本阶段文案（已修改）") : (EDITION === "maoxuan" ? "编辑本讲文案" : "编辑本阶段文案");
 }
 function refreshChapterListLabels() {
   var btns = document.querySelectorAll("#chapterList button");
   for (var i = 0; i < btns.length; i++) {
     var n = node(btns[i].dataset.id);
     if (!n) continue;
-    btns[i].textContent = n.order + ". " + n.title;
+    btns[i].textContent = chapterButtonLabel(n);
     var date = document.createElement("em");
     date.textContent = n.date_label;
     btns[i].appendChild(date);
@@ -2298,10 +2375,12 @@ function renderCopyStages() {
     var b = document.createElement("button");
     b.type = "button";
     b.dataset.id = n.id;
-    b.textContent = n.order + " · " + (n.title || n.id);
+    var lec = EDITION === "maoxuan" ? lectureFor(n.id) : null;
+    b.textContent = lec ? ("第" + lec.order + "讲 · " + (lec.short || lec.title)) : (n.order + " · " + (n.title || n.id));
+    var edited = isStageEdited(n);
     if (n.id === copyStageId) b.className = "active";
-    if (copyEdited[n.id]) b.className = (b.className ? b.className + " " : "") + "edited";
-    b.title = copyEdited[n.id] ? "此阶段文案已修改" : "点击编辑此阶段";
+    if (edited) b.className = (b.className ? b.className + " " : "") + "edited";
+    b.title = edited ? "此阶段文案已修改" : "点击编辑此阶段";
     b.addEventListener("click", function () {
       if (n.id === copyStageId) return;
       selectCopyStage(n.id);
@@ -2329,32 +2408,35 @@ function buildCopyForm(n) {
   tip.className = "hint";
   tip.style.cssText = "font-size:11.5px;color:#8f836e;line-height:1.6";
   tip.textContent = EDITION === "maoxuan"
-    ? "上：史实对照字段（背景/史料/后来）；下：本讲讲读文案（今日读本/原文/读思题/批注任务/讲读要点）。修改后点“保存并生效”才会推送到学生端；切换阶段不会自动保存。列表类字段每行一条。"
+    ? "上：本讲讲读文案（讲题/今日读本/原文/读思题/批注任务/讲读要点）；下：本讲史实对照字段（背景/史料/后来）。修改后点“保存并生效”才会推送到学生端；切换阶段不会自动保存。列表类字段每行一条。"
     : "修改后点“保存并生效”才会推送到学生端；切换阶段不会自动保存。列表类字段每行一条，空行会被忽略。";
   form.appendChild(tip);
-  COPY_FIELD_DEFS.forEach(function (f) {
-    var wrap = document.createElement("div");
-    wrap.className = "copyField";
-    var lab = document.createElement("label");
-    lab.htmlFor = "cf_" + f.key;
-    lab.textContent = f.label;
-    wrap.appendChild(lab);
-    var el = document.createElement(f.tag === "textarea" ? "textarea" : "input");
-    if (f.tag === "textarea") el.rows = f.rows || 3;
-    el.id = "cf_" + f.key;
-    el.dataset.key = f.key;
-    var v = n ? n[f.key] : "";
-    if (f.array) el.value = Array.isArray(v) ? v.join("\n") : (v || "");
-    else el.value = v == null ? "" : String(v);
-    wrap.appendChild(el);
-    form.appendChild(wrap);
-  });
+  function appendStageFields(hideQuestion) {
+    COPY_FIELD_DEFS.forEach(function (f) {
+      if (hideQuestion && f.key === "question") return;
+      var wrap = document.createElement("div");
+      wrap.className = "copyField";
+      var lab = document.createElement("label");
+      lab.htmlFor = "cf_" + f.key;
+      lab.textContent = f.label;
+      wrap.appendChild(lab);
+      var el = document.createElement(f.tag === "textarea" ? "textarea" : "input");
+      if (f.tag === "textarea") el.rows = f.rows || 3;
+      el.id = "cf_" + f.key;
+      el.dataset.key = f.key;
+      var v = n ? n[f.key] : "";
+      if (f.array) el.value = Array.isArray(v) ? v.join("\n") : (v || "");
+      else el.value = v == null ? "" : String(v);
+      wrap.appendChild(el);
+      form.appendChild(wrap);
+    });
+  }
   var lec = EDITION === "maoxuan" && n ? lectureFor(n.id) : null;
   if (lec) {
-    var div = document.createElement("div");
-    div.className = "copyDivider";
-    div.textContent = "毛选讲课版 · 本讲讲读文案（独立于史实对照字段保存）";
-    form.appendChild(div);
+    var divTop = document.createElement("div");
+    divTop.className = "copyDivider";
+    divTop.textContent = "毛选讲课版 · 本讲讲读文案（主线内容，独立保存）";
+    form.appendChild(divTop);
     LECTURE_FIELD_DEFS.forEach(function (f) {
       var wrap = document.createElement("div");
       wrap.className = "copyField";
@@ -2372,6 +2454,13 @@ function buildCopyForm(n) {
       wrap.appendChild(el);
       form.appendChild(wrap);
     });
+    var divBot = document.createElement("div");
+    divBot.className = "copyDivider";
+    divBot.textContent = "本讲史实对照字段（按毛选版独立保存，不影响讲座版）";
+    form.appendChild(divBot);
+    appendStageFields(true);
+  } else {
+    appendStageFields(false);
   }
 }
 function selectCopyStage(id) {
@@ -2657,6 +2746,10 @@ function connectWS() {
     $("conn").textContent = "已连接";
     $("dot").classList.add("on");
     ws.send(JSON.stringify({ type: "hello" }));
+    if (wsConnectedOnce) {
+      refreshEntry();
+    }
+    wsConnectedOnce = true;
   };
   ws.onclose = function () {
     $("conn").textContent = "断开（重试中）";
@@ -2666,23 +2759,27 @@ function connectWS() {
   ws.onmessage = function (ev) {
     var m = JSON.parse(ev.data);
     if (m.type === "state") {
-      var hadDraft = isDirty();
       serverState = m.state;
-      if (!localReview && (!preview || !hadDraft)) preview = mapAccess(m.state);
+      if (!localReview && (!preview || !userDraftDirty)) {
+        preview = mapAccess(m.state);
+        userDraftDirty = false;
+      }
       updateUI();
       render();
     } else if (m.type === "student") {
       student = m.status;
-      if (!localReview) preview = mapAccess(preview);
+      if (!localReview && preview) preview = mapAccess(preview);
       updateUI(); render();
+      refreshEntry();
     } else if (m.type === "hosts") {
       hosts = m.hosts || [];
       renderHosts();
     } else if (m.type === "gate") {
-      /* 门禁汇总变化（某台主机揭示、某个学生提交）：按新的揭示情况刷新预览与时间上限 */
+      /* 门禁汇总变化（某台主机揭示、某个学生提交）：只同步派生门禁，绝不置为“未发布草稿” */
       gate = m.gate || null;
-      if (!localReview) preview = mapAccess(preview);
+      if (!localReview && preview) preview = mapAccess(preview);
       updateUI(); render();
+      refreshEntry();
     }
   };
 }

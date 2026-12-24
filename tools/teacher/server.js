@@ -36,17 +36,78 @@ const os = require("os");
 const crypto = require("crypto");
 
 const args = process.argv.slice(2);
-function arg(name, def) {
-  const i = args.indexOf(name);
-  return i >= 0 && args[i + 1] ? args[i + 1] : def;
+function parseCliArgs(argv) {
+  const out = { port: 8765, lan: false, edition: null, token: "", help: false };
+  const validEditions = ["lecture", "maoxuan"];
+  const requireVal = (flag, val) => {
+    if (val === undefined || val === "" || val.startsWith("-")) {
+      console.error("[X] 参数错误：" + flag + " 缺少取值。");
+      process.exit(2);
+    }
+    return val;
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = String(argv[i] || "");
+    if (a === "--help" || a === "-h") { out.help = true; continue; }
+    if (a === "--lan") { out.lan = true; continue; }
+    let key = a, val, hasEq = false;
+    const eq = a.indexOf("=");
+    if (a.startsWith("--") && eq > 2) { key = a.slice(0, eq); val = a.slice(eq + 1); hasEq = true; }
+    if (key === "--port") {
+      const raw = hasEq ? requireVal("--port", val) : requireVal("--port", argv[++i]);
+      if (!/^\d+$/.test(raw)) {
+        console.error("[X] 参数错误：--port 必须是 1—65535 之间的整数，收到：" + raw);
+        process.exit(2);
+      }
+      const n = parseInt(raw, 10);
+      if (n < 1 || n > 65535) {
+        console.error("[X] 参数错误：--port 必须在 1—65535 之间，收到：" + raw);
+        process.exit(2);
+      }
+      out.port = n;
+      continue;
+    }
+    if (key === "--edition") {
+      const raw = (hasEq ? requireVal("--edition", val) : requireVal("--edition", argv[++i])).trim().toLowerCase();
+      if (!validEditions.includes(raw)) {
+        console.error("[X] 参数错误：--edition 只支持 lecture（正常讲座版）或 maoxuan（毛选讲课版），收到：" + raw);
+        process.exit(2);
+      }
+      out.edition = raw;
+      continue;
+    }
+    if (key === "--token") {
+      out.token = hasEq ? requireVal("--token", val) : requireVal("--token", argv[++i]);
+      continue;
+    }
+    console.error("[X] 未知参数：" + a);
+    console.error("    用法：node tools/teacher/server.js [--edition lecture|maoxuan] [--port 8765] [--lan] [--token 配对码]");
+    process.exit(2);
+  }
+  return out;
 }
-const PORT = parseInt(arg("--port", "8765"), 10);
-const LAN = args.includes("--lan");
+const CLI = parseCliArgs(args);
+if (CLI.help) {
+  console.log("用法：node tools/teacher/server.js [--edition lecture|maoxuan] [--port 8765] [--lan] [--token 配对码]");
+  process.exit(0);
+}
+const PORT = CLI.port;
+const LAN = CLI.lan;
 // 双版本：lecture=正常讲座版（默认）；maoxuan=毛选讲课版。可由启动参数、环境变量或页面 ?edition= 预览覆盖。
 function normalizeEdition(v) {
   return String(v || "").trim().toLowerCase() === "maoxuan" ? "maoxuan" : "lecture";
 }
-const EDITION = normalizeEdition(process.env.SHANHE_EDITION || arg("--edition", "lecture"));
+function parseEditionParam(v) {
+  const s = String(v || "").trim().toLowerCase();
+  return (s === "lecture" || s === "maoxuan") ? s : null;
+}
+const ENV_EDITION = parseEditionParam(process.env.SHANHE_EDITION);
+const EDITION = CLI.edition || ENV_EDITION || "lecture";
+function resolveEdition(u, body) {
+  const fromQuery = u && u.searchParams ? parseEditionParam(u.searchParams.get("edition")) : null;
+  const fromBody = body && typeof body === "object" ? parseEditionParam(body.edition) : null;
+  return fromQuery || fromBody || EDITION;
+}
 function applyEditionAttr(html, ed) {
   const e = normalizeEdition(ed);
   return html.replace(/<html([^>]*)>/i, function (m, attrs) {
@@ -54,13 +115,14 @@ function applyEditionAttr(html, ed) {
   });
 }
 // 每次启动生成随机配对码；也可由环境变量提供（不写入源码）
-const TOKEN = process.env.SHANHE_TEACHER_TOKEN || arg("--token", "") || crypto.randomBytes(12).toString("base64url");
+const TOKEN = process.env.SHANHE_TEACHER_TOKEN || CLI.token || crypto.randomBytes(12).toString("base64url");
 const ROOT = path.resolve(__dirname, "../..");
 
 // 固定文件字面量（不接受请求路径拼接）
 const P_LOC = path.join(ROOT, "data", "prototype", "locations_v09.json");
 const P_OPS = path.join(ROOT, "data", "prototype", "ops_v09.json");
 const P_NODES = path.join(ROOT, "data", "experience", "timeline_nodes.json");
+const P_LECTURE_NODES = path.join(ROOT, "data", "editions", "lecture", "timeline_nodes.json");
 const P_SOURCES = path.join(ROOT, "data", "history", "sources.json");
 const P_VIEW = path.join(ROOT, "data", "experience", "map_view.json");
 const P_RIVER = path.join(ROOT, "data", "terrain_real", "chishui_river_layer.json");
@@ -83,7 +145,8 @@ const MAOXUAN = EDITION === "maoxuan";
 const locRoot = JSON.parse(fs.readFileSync(P_LOC, "utf8"));
 const locations = locRoot.locations || [];
 const ops = JSON.parse(fs.readFileSync(P_OPS, "utf8"));
-const nodes = JSON.parse(fs.readFileSync(P_NODES, "utf8")).nodes || [];
+const nodesPath = fs.existsSync(P_LECTURE_NODES) ? P_LECTURE_NODES : P_NODES;
+const nodes = JSON.parse(fs.readFileSync(nodesPath, "utf8")).nodes || [];
 let sources = [];
 try { sources = JSON.parse(fs.readFileSync(P_SOURCES, "utf8")).sources || []; } catch (e) { /* 来源表可选 */ }
 const mapView = JSON.parse(fs.readFileSync(P_VIEW, "utf8"));
@@ -114,20 +177,25 @@ try {
   }
 } catch (e) { /* 省界层可选；缺失时退回地形晕渲范围 */ }
 
-/* ---------- 教师端文案编辑：按版本落盘覆盖，不改原始 timeline_nodes.json ---------- */
+/* ---------- 教师端文案编辑：按版本独立加载并落盘覆盖，不改原始默认稿 ---------- */
 const P_COPY_DIR = path.join(ROOT, "data", "copy_overrides");
-const P_COPY_FILE = path.join(P_COPY_DIR, EDITION + ".json");
+function copyFileFor(ed) {
+  return path.join(P_COPY_DIR, normalizeEdition(ed) + ".json");
+}
 const COPY_STRING_FIELDS = { title: 80, date_label: 80, summary: 600, question: 400, next_hint: 400, note: 600 };
 const COPY_ARRAY_FIELDS = ["background", "known", "unknown", "observe", "later"];
 const COPY_ALL_FIELDS = Object.keys(COPY_STRING_FIELDS).concat(COPY_ARRAY_FIELDS);
 const copyDefaults = JSON.parse(JSON.stringify(nodes));
-let copyOverrides = {};
-try {
-  if (fs.existsSync(P_COPY_FILE)) {
-    const j = JSON.parse(fs.readFileSync(P_COPY_FILE, "utf8"));
-    if (j && typeof j === "object" && !Array.isArray(j)) copyOverrides = j;
-  }
-} catch (e) { console.log("[teacher] 文案覆盖文件无效，已忽略:", e.message); }
+const copyOverridesByEd = { lecture: {}, maoxuan: {} };
+for (const ed of ["lecture", "maoxuan"]) {
+  try {
+    const fp = copyFileFor(ed);
+    if (fs.existsSync(fp)) {
+      const j = JSON.parse(fs.readFileSync(fp, "utf8"));
+      if (j && typeof j === "object" && !Array.isArray(j)) copyOverridesByEd[ed] = j;
+    }
+  } catch (e) { console.log("[teacher] 文案覆盖文件无效（" + ed + "），已忽略:", e.message); }
+}
 
 function copyFieldsOf(n) {
   const out = {};
@@ -146,16 +214,40 @@ function applyNodeCopy(n, ov) {
     if (Array.isArray(ov[k])) n[k] = ov[k].slice();
   }
 }
-function applyAllCopy() {
-  for (const n of nodes) {
+const nodesByEd = {
+  lecture: JSON.parse(JSON.stringify(copyDefaults)),
+  maoxuan: JSON.parse(JSON.stringify(copyDefaults)),
+};
+function applyAllCopy(ed) {
+  const targetEd = normalizeEdition(ed || EDITION);
+  const list = nodesByEd[targetEd];
+  const ovMap = copyOverridesByEd[targetEd] || {};
+  for (const n of list) {
     const base = copyDefaults.find(x => x.id === n.id);
     if (base) for (const k of COPY_ALL_FIELDS) n[k] = Array.isArray(base[k]) ? base[k].slice() : base[k];
-    if (copyOverrides[n.id]) applyNodeCopy(n, copyOverrides[n.id]);
+    if (ovMap[n.id]) applyNodeCopy(n, ovMap[n.id]);
+  }
+  if (targetEd === EDITION) {
+    for (let i = 0; i < nodes.length; i++) {
+      const src = list[i];
+      if (!src) continue;
+      for (const k of COPY_ALL_FIELDS) nodes[i][k] = Array.isArray(src[k]) ? src[k].slice() : src[k];
+    }
   }
 }
-function saveCopyOverrides() {
-  fs.mkdirSync(P_COPY_DIR, { recursive: true });
-  fs.writeFileSync(P_COPY_FILE, JSON.stringify(copyOverrides, null, 2) + "\n", "utf8");
+function nodesForEdition(ed) {
+  return nodesByEd[normalizeEdition(ed || EDITION)];
+}
+function saveCopyOverrides(ed) {
+  const targetEd = normalizeEdition(ed || EDITION);
+  const ovMap = copyOverridesByEd[targetEd] || {};
+  const fp = copyFileFor(targetEd);
+  if (Object.keys(ovMap).length) {
+    fs.mkdirSync(P_COPY_DIR, { recursive: true });
+    fs.writeFileSync(fp, JSON.stringify(ovMap, null, 2) + "\n", "utf8");
+  } else {
+    try { fs.unlinkSync(fp); } catch (e) {}
+  }
 }
 function sanitizeCopyPatch(src) {
   const patch = {};
@@ -181,7 +273,8 @@ function sanitizeCopyPatch(src) {
   if (!Object.keys(patch).length) throw new Error("没有可保存的字段");
   return patch;
 }
-applyAllCopy();
+applyAllCopy("lecture");
+applyAllCopy("maoxuan");
 
 /* ---------- 毛选讲课版：七讲讲读数据（独立于讲座版；可被教师讲读文案编辑覆盖） ---------- */
 let lectureDefaults = [], lectures = [];
@@ -410,11 +503,12 @@ function parseFrames(sock, chunk) {
           if (!studentClients.has(sock) && (msg.app === "shanhe" || msg.host) && !hostClients.has(sock)) {
             const name = String(msg.host || "").trim().slice(0, 40) || "godot-host";
             const ip = sock._ip || "";
-            // 同名同 IP 的旧连接已经不可写（休眠/断电后没来得及 close）：先摘掉，避免主机表出现重复条目
+            // 同名同 IP 的旧连接（如主机闪断重连、旧半开连接尚未到 75s 超时）：统一替换为新连接，避免主机表重复计数
             for (const [oldSock, old] of hostClients) {
-              if (oldSock !== sock && old.name === name && old.ip === ip && !oldSock.writable) {
+              if (oldSock !== sock && old.name === name && old.ip === ip) {
                 hostClients.delete(oldSock);
                 clients.delete(oldSock);
+                try { oldSock.destroy(); } catch (e) {}
               }
             }
             hostClients.set(sock, {
@@ -423,6 +517,7 @@ function parseFrames(sock, chunk) {
             });
             console.log("[teacher] godot host connected:", name, ip, "(online=" + hostList().length + ")");
             broadcastHosts();
+            broadcastGate();
           }
           sendState(sock);
         }
@@ -636,8 +731,9 @@ function chapterDoneFor(rec, n) {
   return n.id === state.chapter_id && studentRevealed(n.id);
 }
 
-function publicLecture(n, rec) {
-  const l = MAOXUAN ? lectureByNode(n.id) : null;
+function publicLecture(n, rec, ed) {
+  const isMaoxuan = normalizeEdition(ed || EDITION) === "maoxuan";
+  const l = isMaoxuan ? lectureByNode(n.id) : null;
   if (!l) return null;
   const revealed = Array.isArray(state.revealed_lectures) && state.revealed_lectures.indexOf(n.id) >= 0;
   const mine = rec && rec.annotations && rec.annotations[n.id];
@@ -653,7 +749,8 @@ function publicLecture(n, rec) {
   return out;
 }
 
-function studentChapter(n, rec, focusId) {
+function studentChapter(n, rec, focusId, ed) {
+  const isMaoxuan = normalizeEdition(ed || EDITION) === "maoxuan";
   const cur = classNode();
   const locked = n.order > cur.order;
   const done = chapterDoneFor(rec, n);
@@ -662,18 +759,18 @@ function studentChapter(n, rec, focusId) {
     id: n.id, order: n.order, locked, done,
   };
   if (locked) return base;
-  const lec = MAOXUAN ? lectureByNode(n.id) : null;
+  const lec = isMaoxuan ? lectureByNode(n.id) : null;
   const out = Object.assign({}, base, {
     title: lec ? lec.title : n.title, date_label: n.date_label,
     location_id: n.location_id,
     mode: n.mode, summary: n.summary, background: n.background || [],
-    question: n.question || "", known: n.known || [], unknown: n.unknown || [],
+    question: isMaoxuan ? "" : (n.question || ""), known: n.known || [], unknown: n.unknown || [],
     observe: n.observe || [], refs: n.refs || [], next_hint: n.next_hint || "",
     source_quotes: n.source_quotes || [],
   });
   if (lec) {
     out.stage_title = n.title;
-    out.lecture = publicLecture(n, rec);
+    out.lecture = publicLecture(n, rec, ed);
     out.lecture_submitted = !!(rec && ((rec.annotations && rec.annotations[n.id]) || (rec.answered && rec.answered[n.id])));
     out.lecture_revealed = !!(out.lecture && out.lecture.revealed);
   }
@@ -688,18 +785,25 @@ function studentChapter(n, rec, focusId) {
   return out;
 }
 
-function buildStudentPayload(focusId, sid) {
-  const cur = classNode();
-  let focus = chapterById(focusId) || cur;
+function buildStudentPayload(focusId, sid, ed) {
+  const effectiveEd = normalizeEdition(ed || EDITION);
+  const edNodes = nodesForEdition(effectiveEd);
+  const cur = edNodes.find((n) => n.id === state.chapter_id) || edNodes[0];
+  let focus = edNodes.find((n) => n.id === focusId) || cur;
   if (focus.order > cur.order) focus = cur;
   const rec = recOf(sid);
   const cutoff = (focus.order < cur.order ? mapView.chapter_cutoffs[focus.id] : state.historical_cutoff);
-  const routes = campaign
-    .filter((r) => String(r.available_from || "") <= String(cutoff))
-    .map((r) => ({ id: r.id, order: r.order, title: r.title, date_label: r.date_label, points: r.points }));
+  // 所有章节常显全部四渡路线（包含 C2 分段 segments），不按阶段隐藏
+  const routes = campaign.map((r) => ({
+    id: r.id, order: r.order, title: r.title, date_label: r.date_label,
+    direction_label: r.direction_label || "",
+    crossings: Array.isArray(r.crossings) ? r.crossings.slice() : [],
+    points: Array.isArray(r.points) ? r.points : [],
+    segments: Array.isArray(r.segments) ? r.segments : [],
+  }));
   const done = chapterDoneFor(rec, focus);
   return {
-    edition: EDITION,
+    edition: effectiveEd,
     state: {
       chapter_id: state.chapter_id, revision: state.revision,
       historical_cutoff: cutoff, map_scope: state.map_scope,
@@ -707,7 +811,7 @@ function buildStudentPayload(focusId, sid) {
     },
     focus_id: focus.id,
     revealed: done,
-    chapters: nodes.map((n) => studentChapter(n, rec, focus.id)),
+    chapters: edNodes.map((n) => studentChapter(n, rec, focus.id, effectiveEd)),
     locations: locations.map((l) => ({
       location_id: l.location_id, historical_name: l.historical_name,
       modern_name: l.modern_name, longitude: l.longitude, latitude: l.latitude,
@@ -761,7 +865,8 @@ function upsertStudent(sid, patch, announce) {
   return rec;
 }
 
-function studentOverview() {
+function studentOverview(ed) {
+  const isMaoxuan = normalizeEdition(ed || EDITION) === "maoxuan";
   const list = [];
   for (const rec of roster.values()) {
     list.push({
@@ -771,7 +876,7 @@ function studentOverview() {
   }
   list.sort((a, b) => b.last - a.last);
   const lecSummary = {};
-  if (MAOXUAN) {
+  if (isMaoxuan) {
     for (const l of lectures) {
       lecSummary[l.node_id] = {
         id: l.id, order: l.order, title: l.title, short: l.short,
@@ -840,6 +945,11 @@ const server = http.createServer((req, res) => {
 });
 
 function handle(req, res, u) {
+  if (u.pathname === "/favicon.ico") {
+    res.writeHead(204, { "cache-control": "public, max-age=86400" });
+    res.end();
+    return;
+  }
   /* ---------- 使用说明图解（静态图片，教师端弹层引用） ---------- */
   if (u.pathname.startsWith("/guide/")) {
     const name = decodeURIComponent(u.pathname.slice(7));
@@ -878,16 +988,18 @@ function handle(req, res, u) {
     return;
   }
   if (u.pathname === "/api/st/data") {
+    const ed = resolveEdition(u);
     const sid = String(u.searchParams.get("sid") || "").slice(0, 40);
     const focus = String(u.searchParams.get("chapter") || "");
     if (sid) upsertStudent(sid, { focus_id: focus || null }, false);
-    json(res, 200, buildStudentPayload(focus, sid));
+    json(res, 200, buildStudentPayload(focus, sid, ed));
     return;
   }
   if (u.pathname === "/api/st/status" && req.method === "POST") {
     readBody(req, (body) => {
       try {
         const p = parseJsonBody(body);
+        const ed = resolveEdition(u, p);
         const sid = String(p.sid || "").slice(0, 40);
         if (!sid) throw new Error("no sid");
         const chapter = chapterById(String(p.chapter_id || ""));
@@ -903,7 +1015,7 @@ function handle(req, res, u) {
         rec.focus_id = focusSafe(p.focus_id, chapter.id);
         broadcast({ type: "student", status: studentStatus });
         broadcastGate();
-        json(res, 200, buildStudentPayload(rec.focus_id || chapter.id, sid));
+        json(res, 200, buildStudentPayload(rec.focus_id || chapter.id, sid, ed));
       } catch (e) {
         json(res, 400, { ok: false, error: e.message });
       }
@@ -913,8 +1025,9 @@ function handle(req, res, u) {
   if (u.pathname === "/api/st/lecture" && req.method === "POST") {
     readBody(req, (body) => {
       try {
-        if (!MAOXUAN) throw new Error("当前不是毛选讲课版");
         const p = parseJsonBody(body);
+        const ed = resolveEdition(u, p);
+        if (ed !== "maoxuan") throw new Error("当前不是毛选讲课版");
         const sid = String(p.sid || "").slice(0, 40);
         if (!sid) throw new Error("no sid");
         const chapter = chapterById(String(p.chapter_id || ""));
@@ -929,7 +1042,7 @@ function handle(req, res, u) {
         const rec = upsertStudent(sid, { name: p.name, annotation: { chapter: chapter.id, text } });
         rec.focus_id = focusSafe(chapter.id, chapter.id);
         broadcast({ type: "gate", gate: gateInfo() });
-        json(res, 200, buildStudentPayload(chapter.id, sid));
+        json(res, 200, buildStudentPayload(chapter.id, sid, ed));
       } catch (e) {
         json(res, 400, { ok: false, error: e.message || "提交失败" });
       }
@@ -940,26 +1053,28 @@ function handle(req, res, u) {
     readBody(req, (body) => {
       let p = {};
       try { p = parseJsonBody(body); } catch (e) { /* 空正文按 {} 处理 */ }
+      const ed = resolveEdition(u, p);
       const sid = String(p.sid || "").slice(0, 40);
       const id = focusSafe(p.chapter_id, state.chapter_id);
       if (sid) upsertStudent(sid, { focus_id: id }, false);
-      json(res, 200, buildStudentPayload(id, sid));
+      json(res, 200, buildStudentPayload(id, sid, ed));
     });
     return;
   }
   if (u.pathname === "/api/st/overview") {
     if (!authorized(req, u)) { res.writeHead(403); res.end("pairing"); return; }
-    json(res, 200, studentOverview());
+    json(res, 200, studentOverview(resolveEdition(u)));
     return;
   }
 
   if (u.pathname === "/api/copy") {
     if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
     if (req.method === "GET") {
+      const ed = resolveEdition(u);
       json(res, 200, {
-        ok: true, edition: EDITION,
-        edited: Object.keys(copyOverrides),
-        lectureEdited: Object.keys(lectureOverrides),
+        ok: true, edition: ed,
+        edited: Object.keys(copyOverridesByEd[ed] || {}),
+        lectureEdited: ed === "maoxuan" ? Object.keys(lectureOverrides) : [],
         stringFields: Object.keys(COPY_STRING_FIELDS), arrayFields: COPY_ARRAY_FIELDS,
       });
       return;
@@ -968,11 +1083,14 @@ function handle(req, res, u) {
       readBody(req, (body) => {
         try {
           const p = parseJsonBody(body);
+          const ed = resolveEdition(u, p);
+          const edNodes = nodesForEdition(ed);
+          const ovMap = copyOverridesByEd[ed];
           const id = String(p.chapter_id || "");
-          const n = nodes.find(x => x.id === id);
+          const n = edNodes.find(x => x.id === id);
           if (!n) throw new Error("阶段不存在：" + id);
           const patch = sanitizeCopyPatch(p.fields && typeof p.fields === "object" ? p.fields : p);
-          const ov = Object.assign({}, copyOverrides[id] || {}, patch);
+          const ov = Object.assign({}, ovMap[id] || {}, patch);
           // 只保存与默认稿不同的字段，便于以后判断哪些阶段被改过
           const base = copyDefaults.find(x => x.id === id);
           if (base) {
@@ -983,12 +1101,12 @@ function handle(req, res, u) {
               if (same) delete ov[k];
             }
           }
-          if (Object.keys(ov).length) copyOverrides[id] = ov; else delete copyOverrides[id];
-          saveCopyOverrides();
-          applyAllCopy();
+          if (Object.keys(ov).length) ovMap[id] = ov; else delete ovMap[id];
+          saveCopyOverrides(ed);
+          applyAllCopy(ed);
           state.revision++;
           broadcast({ type: "state", state });
-          json(res, 200, { ok: true, node: copyFieldsOf(n), edited: Object.keys(copyOverrides), revision: state.revision });
+          json(res, 200, { ok: true, edition: ed, node: copyFieldsOf(n), edited: Object.keys(ovMap), revision: state.revision });
         } catch (e) {
           json(res, 400, { ok: false, error: e.message || "保存失败" });
         }
@@ -1004,20 +1122,21 @@ function handle(req, res, u) {
     readBody(req, (body) => {
       try {
         const p = parseJsonBody(body);
+        const ed = resolveEdition(u, p);
+        const edNodes = nodesForEdition(ed);
         const id = String(p.chapter_id || "");
         if (p.all === true) {
-          copyOverrides = {};
+          copyOverridesByEd[ed] = {};
         } else {
-          if (!nodes.find(x => x.id === id)) throw new Error("阶段不存在：" + id);
-          delete copyOverrides[id];
+          if (!edNodes.find(x => x.id === id)) throw new Error("阶段不存在：" + id);
+          delete copyOverridesByEd[ed][id];
         }
-        if (Object.keys(copyOverrides).length) saveCopyOverrides();
-        else { try { fs.unlinkSync(P_COPY_FILE); } catch (e) {} }
-        applyAllCopy();
+        saveCopyOverrides(ed);
+        applyAllCopy(ed);
         state.revision++;
         broadcast({ type: "state", state });
-        const n = nodes.find(x => x.id === id);
-        json(res, 200, { ok: true, node: n ? copyFieldsOf(n) : null, edited: Object.keys(copyOverrides), revision: state.revision });
+        const n = edNodes.find(x => x.id === id);
+        json(res, 200, { ok: true, edition: ed, node: n ? copyFieldsOf(n) : null, edited: Object.keys(copyOverridesByEd[ed]), revision: state.revision });
       } catch (e) {
         json(res, 400, { ok: false, error: e.message || "恢复失败" });
       }
@@ -1028,8 +1147,9 @@ function handle(req, res, u) {
     if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
     readBody(req, (body) => {
       try {
-        if (!MAOXUAN) throw new Error("当前不是毛选讲课版");
         const p = parseJsonBody(body);
+        const ed = resolveEdition(u, p);
+        if (ed !== "maoxuan") throw new Error("当前不是毛选讲课版");
         const chapter = chapterById(String(p.chapter_id || ""));
         if (!chapter) throw new Error("unknown chapter");
         if (!lectureByNode(chapter.id)) throw new Error("这一阶段没有讲读要点");
@@ -1050,14 +1170,16 @@ function handle(req, res, u) {
   if (u.pathname === "/api/lecture/copy") {
     if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
     if (req.method === "GET") {
-      json(res, 200, { ok: true, edition: EDITION, edited: Object.keys(lectureOverrides), lectures });
+      const ed = resolveEdition(u);
+      json(res, 200, { ok: true, edition: ed, edited: ed === "maoxuan" ? Object.keys(lectureOverrides) : [], lectures: ed === "maoxuan" ? lectures : [] });
       return;
     }
     if (req.method === "POST") {
       readBody(req, (body) => {
         try {
-          if (!MAOXUAN) throw new Error("当前不是毛选讲课版");
           const p = parseJsonBody(body);
+          const ed = resolveEdition(u, p);
+          if (ed !== "maoxuan") throw new Error("当前不是毛选讲课版");
           const chapter = chapterById(String(p.chapter_id || ""));
           const l = chapter ? lectureByNode(chapter.id) : null;
           if (!l) throw new Error("这一阶段没有讲读文案");
@@ -1078,7 +1200,7 @@ function handle(req, res, u) {
           applyLectureCopy();
           state.revision++;
           broadcast({ type: "state", state });
-          json(res, 200, { ok: true, lecture: lectureFieldsOf(lectureByNode(chapter.id)), edited: Object.keys(lectureOverrides), revision: state.revision });
+          json(res, 200, { ok: true, edition: ed, lecture: lectureFieldsOf(lectureByNode(chapter.id)), edited: Object.keys(lectureOverrides), revision: state.revision });
         } catch (e) {
           json(res, 400, { ok: false, error: e.message || "保存失败" });
         }
@@ -1092,8 +1214,9 @@ function handle(req, res, u) {
     if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
     readBody(req, (body) => {
       try {
-        if (!MAOXUAN) throw new Error("当前不是毛选讲课版");
         const p = parseJsonBody(body);
+        const ed = resolveEdition(u, p);
+        if (ed !== "maoxuan") throw new Error("当前不是毛选讲课版");
         const chapter = chapterById(String(p.chapter_id || ""));
         const l = chapter ? lectureByNode(chapter.id) : null;
         if (!l) throw new Error("这一阶段没有讲读文案");
@@ -1103,7 +1226,7 @@ function handle(req, res, u) {
         applyLectureCopy();
         state.revision++;
         broadcast({ type: "state", state });
-        json(res, 200, { ok: true, lecture: lectureFieldsOf(lectureByNode(chapter.id)), edited: Object.keys(lectureOverrides), revision: state.revision });
+        json(res, 200, { ok: true, edition: ed, lecture: lectureFieldsOf(lectureByNode(chapter.id)), edited: Object.keys(lectureOverrides), revision: state.revision });
       } catch (e) {
         json(res, 400, { ok: false, error: e.message || "恢复失败" });
       }
@@ -1113,18 +1236,20 @@ function handle(req, res, u) {
   if (u.pathname === "/api/pairing") {
     /* 教师端（回环或已带 token）读取主机配对所需信息；不带 token 的局域网请求拿不到 */
     if (!authorized(req, u)) { res.writeHead(403); res.end("pairing"); return; }
-    json(res, 200, { token: TOKEN, port: PORT, ips: lanIps() });
+    json(res, 200, { token: TOKEN, port: PORT, ips: lanIps(), edition: EDITION });
     return;
   }
   if (u.pathname === "/api/data") {
     // 含全部阶段正文与“后来”，和教师控制台一样受配对保护；学生浏览器端走 /api/st/data
     if (!authorized(req, u)) { json(res, 403, { ok: false, error: "pairing" }); return; }
+    const ed = resolveEdition(u);
     json(res, 200, {
+      edition: ed,
       locations,
       actions: ops.actions || [],
       routes: ops.schematic_routes || [],
-      nodes,
-      lectures: MAOXUAN ? lectures : [],
+      nodes: nodesForEdition(ed),
+      lectures: ed === "maoxuan" ? lectures : [],
       sources,
       node_times: nodeTimes,
       rivers: riverRoot.segments || [],
@@ -1191,7 +1316,7 @@ function handle(req, res, u) {
   }
   if (u.pathname === "/api/student" && req.method === "GET") {
     if (!authorized(req, u)) { res.writeHead(403); res.end("pairing"); return; }
-    json(res, 200, { status: studentStatus, overview: studentOverview(), gate: gateInfo() });
+    json(res, 200, { status: studentStatus, overview: studentOverview(resolveEdition(u)), gate: gateInfo() });
     return;
   }
   if (u.pathname === "/assets/global_relief.jpg") {
@@ -1361,10 +1486,16 @@ function lanIps() {
 }
 
 /* 启动时用“学生真正该输入的那个 IP”重画二维码。
- * 只有重画成功才把二维码提供给学生入口卡；没有 Python / qrcode 时退化为文字网址，并在服务窗口说明。 */
+ * 先清理可能残留的旧图，只有本次重画成功才把二维码提供给学生入口卡；没有 Python / qrcode 时退化为文字网址，并在服务窗口说明。 */
 function refreshQr() {
+  qrReady = false;
+  try { fs.unlinkSync(P_QR); } catch (e) {}
   const ip = lanIps()[0];
   if (!ip) return;
+  if (!fs.existsSync(P_QR_PY)) {
+    console.log("  二维码未生成（缺少 tools/teacher/make_qr.py）：请把上面的文字网址投给学生。");
+    return;
+  }
   try {
     require("child_process").execFile(
       "python",
@@ -1390,7 +1521,7 @@ function refreshQr() {
   }
 }
 
-server.listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
+server.listen({ port: PORT, host: LAN ? "0.0.0.0" : "127.0.0.1", exclusive: true }, () => {
   const base = `http://127.0.0.1:${PORT}/?token=${encodeURIComponent(TOKEN)}`;
   console.log("");
   console.log("  折叠的山河 · 课堂服务");

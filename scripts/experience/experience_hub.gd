@@ -63,7 +63,10 @@ func _ready() -> void:
 			return
 
 func _load_nodes() -> void:
-	var f := FileAccess.open(NODES_JSON, FileAccess.READ)
+	var path := Edition.nodes_path()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null and path != NODES_JSON:
+		f = FileAccess.open(NODES_JSON, FileAccess.READ)
 	if f == null:
 		return
 	var v: Variant = JSON.parse_string(f.get_as_text())
@@ -257,7 +260,7 @@ func _on_node_requested(nid: String) -> void:
 	if node.is_empty():
 		return
 	if _locked(node):
-		room.call("set_status", "该节点锁定：完成苟坝判断并点“揭示 3/11 之后”后解锁。")
+		room.call("set_status", "该节点锁定：完成苟坝判断并点「揭示历史后来」后解锁。")
 		if mode == "observe":
 			_update_info(node, true)
 		return

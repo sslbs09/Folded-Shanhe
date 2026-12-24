@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,">
-<title>折叠的山河 · 学生端</title>
+<title>折叠的山河 · 学生端（正常讲座版）</title>
 <style>
 :root{
   --paper:#F3EFE4; --paper2:#E8E0CF; --ink:#141B1E; --ink2:#3D4548;
@@ -203,7 +203,7 @@ html[data-edition="maoxuan"] .sheet{background-image:linear-gradient(rgba(156,49
 </head>
 <body>
 <div class="bar">
-  <div class="brand">折叠的山河<span>学生端 · 1935</span></div>
+  <div class="brand">折叠的山河<span>学生端 · 正常讲座版</span></div>
   <div class="conn" id="conn"><i></i><span id="connTxt">连接中</span></div>
 </div>
 
@@ -221,8 +221,10 @@ html[data-edition="maoxuan"] .sheet{background-image:linear-gradient(rgba(156,49
       <button class="tbtn" id="fitBtn">复位</button>
     </div>
     <div class="legend">
-      <div><b style="background:#A32B22"></b>红军行动</div>
-      <div><b style="background:#2B6B8F"></b>赤水河</div>
+      <div><b style="background:#A32B22"></b>红军路线（一渡—四渡）</div>
+      <div><b style="background:#2B6B8F"></b>赤水河干流</div>
+      <div><b style="background:#7C2118;height:7px;width:7px;vertical-align:0"></b>会议地点（小房子）</div>
+      <div><b style="border-top:2px dashed #847054;background:transparent"></b>省界（今省界示意）</div>
     </div>
     <div class="tip" id="tip">拖动旋转 · 双指缩放 · 点地名看今名</div>
   </section>
@@ -231,8 +233,8 @@ html[data-edition="maoxuan"] .sheet{background-image:linear-gradient(rgba(156,49
     <div class="rail" id="rail"></div>
     <div class="body" id="body"></div>
     <footer class="note">
-      地形：真实 DEM（AWS Terrain Tiles / Copernicus DEM·SRTM 混合源，z10）建模的三维网格，垂直夸大 ×8（教学展示级，非真实坡度）；
-      山体阴影底图同源；河道：© OpenStreetMap contributors（ODbL）。路线为教学示意，非逐日 GPS 轨迹。
+      地形：真实 DEM（AWS Terrain Tiles / Copernicus DEM·SRTM 混合源，z10）象牙白模三维网格，垂直夸大 ×8（教学展示级，非真实坡度）；
+      省界为今省界示意，与教师端、桌 A/B 同源；河道：© OpenStreetMap contributors（ODbL，赤水河完整干流 802 点）。路线为教学示意，非逐日 GPS 轨迹。
     </footer>
   </section>
 </main>
@@ -248,13 +250,27 @@ html[data-edition="maoxuan"] .sheet{background-image:linear-gradient(rgba(156,49
  * 单一文件，无外部依赖；数据由 /api/st/data 提供，状态经 /api/st/status 回传。
  * ============================================================ */
 var $=function(id){return document.getElementById(id)};
-var EDITION=document.documentElement.getAttribute("data-edition")||"lecture";
-(function(){
-  if(EDITION!=="maoxuan") return;
-  document.title="折叠的山河 · 学生端（毛选讲课版）";
-  var sub=document.querySelector(".bar .brand span");
-  if(sub) sub.textContent="学生端 · 毛选讲课版";
+var PREVIEW_EDITION=(function(){
+  var raw=String(new URLSearchParams(location.search).get("edition")||"").trim().toLowerCase();
+  return (raw==="lecture"||raw==="maoxuan")?raw:"";
 })();
+var EDITION=document.documentElement.getAttribute("data-edition")||"lecture";
+function stApi(u){
+  if(!PREVIEW_EDITION) return u;
+  return u+(u.indexOf("?")>=0?"&":"?")+"edition="+encodeURIComponent(PREVIEW_EDITION);
+}
+(function(){
+  var sub=document.querySelector(".bar .brand span");
+  if(EDITION==="maoxuan"){
+    document.title="折叠的山河 · 学生端（毛选讲课版）";
+    if(sub) sub.textContent="学生端 · 毛选讲课版";
+  }else{
+    document.title="折叠的山河 · 学生端（正常讲座版）";
+    if(sub) sub.textContent="学生端 · 正常讲座版";
+  }
+})();
+var MEETING_HOUSES={zunyi_site:"遵义会议",gouba:"苟坝会议",zhaxi:"扎西会议"};
+var PROV_LABEL_OVERRIDE={"四川":[105.12,28.80],"重庆":[106.70,28.86],"贵州":[107.30,27.30],"云南":[104.45,27.42]};
 var glc=$("map"), ovl=$("ovl"), ctx=ovl.getContext("2d");
 var D=null;                 // student payload
 var ST=null;                // teaching state
@@ -396,6 +412,7 @@ function initGL(){
     "uniform float uW;",
     "varying vec3 vNrm;",
     "varying vec2 vUV;",
+    "varying float vElev;",
     "void main(){",
     "  float u=aUV.x;",
     "  float ct=cos(uTheta), st=sin(uTheta);",
@@ -408,24 +425,37 @@ function initGL(){
     "  float ang=(odd<0.5)? uTheta : -uTheta;",
     "  float ca=cos(ang), sa=sin(ang);",
     "  vec3 n=vec3(aNrm.x*ca-aNrm.y*sa, aNrm.x*sa+aNrm.y*ca, aNrm.z);",
-    "  vNrm=n; vUV=aUV;",
+    "  vNrm=n; vUV=aUV; vElev=aPos.y;",
     "  gl_Position=uP*uMV*vec4(x, yf+aPos.y, aPos.z, 1.0);",
     "}"
   ].join("\n");
+  /* 象牙白模着色器（与 Godot 桌 B terrain_overlay.gdshader 同口径，不再渲染旧棕色晕渲贴图） */
   var fs=[
     "precision mediump float;",
     "varying vec3 vNrm;",
     "varying vec2 vUV;",
+    "varying float vElev;",
     "uniform sampler2D uTex;",
     "uniform vec3 uPaper;",
     "void main(){",
-    "  vec3 tc=texture2D(uTex, vUV).rgb;",
-    "  vec3 base=mix(tc, uPaper, 0.10);",
+    "  float hn=clamp((vElev - 1.5) / 21.0, 0.0, 1.0);",
+    "  vec3 cLow=vec3(0.76, 0.74, 0.70);",
+    "  vec3 cMid=vec3(0.84, 0.82, 0.78);",
+    "  vec3 cHigh=vec3(0.91, 0.89, 0.85);",
+    "  vec3 cPeak=vec3(0.96, 0.94, 0.90);",
+    "  vec3 base=mix(cLow, cMid, smoothstep(0.05, 0.42, hn));",
+    "  base=mix(base, cHigh, smoothstep(0.42, 0.78, hn));",
+    "  base=mix(base, cPeak, smoothstep(0.78, 0.99, hn));",
     "  vec3 n=normalize(vNrm);",
-    "  vec3 L=normalize(vec3(-0.45, 0.78, -0.50));",
-    "  float d=max(dot(n,L), 0.0);",
-    "  float shade=0.62+0.52*d;",
-    "  gl_FragColor=vec4(base*shade, 1.0);",
+    "  vec3 lMain=normalize(vec3(-0.55, 0.78, -0.42));",
+    "  vec3 lFill=normalize(vec3(0.45, 0.30, 0.55));",
+    "  float shade=0.52 + 0.40*max(dot(n,lMain), 0.0) + 0.14*max(dot(n,lFill), 0.0);",
+    "  float slope=clamp(1.0 - n.y, 0.0, 1.0);",
+    "  shade*=(1.0 - 0.22*slope);",
+    "  float band=abs(fract(vElev/4.0 + 0.5) - 0.5);",
+    "  float cLine=1.0 - smoothstep(0.0, 0.055, band);",
+    "  vec3 col=mix(base*shade, vec3(0.55, 0.49, 0.41), cLine*0.10);",
+    "  gl_FragColor=vec4(col, 1.0);",
     "}"
   ].join("\n");
   var prog=gl.createProgram();
@@ -622,6 +652,45 @@ function arrowHead(c,tip,dx,dy,col,size){
   c.lineTo(tip.x-nx*Wd*0.5+ux*L*0.2,tip.y-ny*Wd*0.5+uy*L*0.2);
   c.closePath(); c.fill(); c.restore();
 }
+function drawHouse(c,x,y,s){
+  var sc=s||1, w=13*sc, wh=6*sc, rh=7*sc;
+  var top=y-(wh+rh)*0.5, xl=x-w*0.5, xr=x+w*0.5, wt=top+rh, wb=wt+wh;
+  c.save();
+  c.fillStyle="rgba(252,250,244,.95)";
+  c.beginPath(); c.moveTo(x,top-2*sc); c.lineTo(xr+2.5*sc,wt+1); c.lineTo(xl-2.5*sc,wt+1); c.closePath(); c.fill();
+  c.fillRect(xl-1.5*sc,wt,w+3*sc,wh+1.5*sc);
+  c.fillStyle="#7c2118";
+  c.beginPath(); c.moveTo(x,top); c.lineTo(xr+1.2*sc,wt); c.lineTo(xl-1.2*sc,wt); c.closePath(); c.fill();
+  c.fillStyle="#fcfaf4"; c.fillRect(xl,wt,w,wh);
+  c.strokeStyle="#7c2118"; c.lineWidth=1.4*sc; c.strokeRect(xl,wt,w,wh);
+  c.fillStyle="#7c2118"; c.fillRect(x-w*0.15,wb-wh*0.65,w*0.3,wh*0.65);
+  c.restore();
+}
+function routeSegList(r){
+  if(r&&Array.isArray(r.segments)&&r.segments.length){
+    return r.segments.map(function(s){return (s&&Array.isArray(s.points))?s.points:[]}).filter(function(a){return a.length>=2});
+  }
+  if(r&&Array.isArray(r.points)&&r.points.length>=2) return [r.points];
+  return [];
+}
+function drawProvinces3D(theta){
+  if(!D||!D.provinces||!D.provinces.length) return;
+  ctx.save(); ctx.strokeStyle="rgba(122,102,76,.56)"; ctx.lineWidth=1.2; ctx.setLineDash([5,4]);
+  for(var i=0;i<D.provinces.length;i++){
+    var pls=D.provinces[i].polylines||[];
+    for(var j=0;j<pls.length;j++){
+      var line=pls[j]||[]; if(line.length<2) continue;
+      ctx.beginPath(); var started=false;
+      for(var k=0;k<line.length;k++){
+        var p=ptLonLat(Number(line[k][0]),Number(line[k][1]),theta,0.22);
+        if(!p){ started=false; continue; }
+        if(!started){ ctx.moveTo(p.x,p.y); started=true; } else ctx.lineTo(p.x,p.y);
+      }
+      if(started) ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function drawRivers3D(theta){
   if(!D||!D.rivers) return;
   ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
@@ -644,60 +713,106 @@ function drawRoutes3D(theta){
   var rs=(D&&D.routes)||[]; if(!rs.length) return;
   ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
   for(var i=0;i<rs.length;i++){
-    var pts=rs[i].points||[]; if(pts.length<2) continue;
-    ctx.beginPath(); var started=false, last=null, prev=null;
-    for(var k=0;k<pts.length;k++){
-      var p=ptLonLat(pts[k][0],pts[k][1],theta,0.45);
-      if(!p){ started=false; continue; }
-      if(!started){ ctx.moveTo(p.x,p.y); started=true; } else ctx.lineTo(p.x,p.y);
-      prev=last; last=p;
+    var segs=routeSegList(rs[i]);
+    var last=null, prev=null;
+    for(var si=0;si<segs.length;si++){
+      var pts=segs[si];
+      ctx.beginPath(); var started=false;
+      for(var k=0;k<pts.length;k++){
+        var p=ptLonLat(pts[k][0],pts[k][1],theta,0.45);
+        if(!p){ started=false; continue; }
+        if(!started){ ctx.moveTo(p.x,p.y); started=true; } else ctx.lineTo(p.x,p.y);
+        prev=last; last=p;
+      }
+      if(!started) continue;
+      ctx.strokeStyle="rgba(252,250,244,.82)"; ctx.lineWidth=6.2; ctx.stroke();
+      ctx.strokeStyle=COL.red; ctx.lineWidth=3.2; ctx.stroke();
     }
-    if(!started) continue;
-    ctx.strokeStyle="rgba(26,18,10,.28)"; ctx.lineWidth=6.5; ctx.stroke();
-    ctx.strokeStyle=COL.red; ctx.lineWidth=3.2; ctx.stroke();
-    if(prev&&last) arrowHead(ctx,last,last.x-prev.x,last.y-prev.y,COL.red,8);
+    if(prev&&last) arrowHead(ctx,last,last.x-prev.x,last.y-prev.y,COL.red,7);
   }
   ctx.restore();
   ctx.save(); ctx.font="600 11px 'Noto Sans SC',sans-serif";
   for(var m=0;m<rs.length;m++){
-    var ps=rs[m].points||[];
-    if(ps.length<3) continue;
+    var segs2=routeSegList(rs[m]);
+    if(!segs2.length) continue;
+    var ps=segs2[segs2.length-1];
+    if(ps.length<2) continue;
     var mid=ps[Math.floor(ps.length*0.55)];
     var mp=ptLonLat(mid[0],mid[1],theta,0.6);
     if(!mp||mp.x<40||mp.x>VW-40||mp.y<40||mp.y>VH-40) continue;
     var txt=rs[m].title||"";
-    ctx.lineWidth=3.4; ctx.strokeStyle="rgba(243,239,228,.9)"; ctx.strokeText(txt,mp.x+8,mp.y-8);
+    ctx.lineWidth=3.4; ctx.strokeStyle="rgba(252,250,244,.94)"; ctx.strokeText(txt,mp.x+8,mp.y-8);
     ctx.fillStyle=COL.red; ctx.fillText(txt,mp.x+8,mp.y-8);
   }
   ctx.restore();
 }
 function drawPlaces3D(theta,tms){
   var ls=(D&&D.locations)||[];
+  var houseBoxes=[];
   for(var i=0;i<ls.length;i++){
     var l=ls[i];
     var p=ptLonLat(l.longitude,l.latitude,theta,0.5);
     if(!p) continue;
     if(p.x<-30||p.x>VW+30||p.y<-30||p.y>VH+30) continue;
     var focus=(CH&&CH.location_id===l.location_id);
-    var r=focus?4.2:2.4;
-    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
-    ctx.fillStyle=focus?COL.red:COL.ink; ctx.fill();
-    if(focus){
-      ctx.beginPath(); ctx.arc(p.x,p.y,9+3*Math.sin(tms/600),0,Math.PI*2);
-      ctx.strokeStyle=hexA(COL.red,.35); ctx.lineWidth=1.4; ctx.stroke();
+    var houseName=MEETING_HOUSES[l.location_id];
+    if(houseName){
+      drawHouse(ctx,p.x,p.y,focus?1.05:0.9);
+      houseBoxes.push({x:p.x-9,y:p.y-10,w:18,h:18});
+    }else{
+      var r=focus?4.2:2.4;
+      ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
+      ctx.fillStyle=focus?COL.red:COL.ink; ctx.fill();
     }
-    labels.push({x:p.x,y:p.y,name:l.historical_name.replace(/（.*?）/,""),focus:focus,id:l.location_id});
+    if(focus){
+      ctx.beginPath(); ctx.arc(p.x,p.y,11+3*Math.sin(tms/600),0,Math.PI*2);
+      ctx.strokeStyle=hexA(COL.red,.38); ctx.lineWidth=1.5; ctx.stroke();
+    }
+    labels.push({x:p.x,y:p.y,name:houseName||l.historical_name.replace(/（.*?）/,""),focus:focus,id:l.location_id});
   }
+  if(D&&D.provinces){
+    for(var pi=0;pi<D.provinces.length;pi++){
+      var pr=D.provinces[pi], at=PROV_LABEL_OVERRIDE[pr.name]||pr.label_at;
+      if(!at||at.length<2) continue;
+      var u=(Number(at[0])-LON0)/(LON1-LON0), v=(LAT1-Number(at[1]))/(LAT1-LAT0);
+      if(u<0.08||u>0.92||v<0.12||v>0.88) continue;
+      var pp=ptLonLat(Number(at[0]),Number(at[1]),theta,0.4);
+      if(!pp||pp.x<36||pp.x>VW-36||pp.y<40||pp.y>VH-40) continue;
+      labels.push({x:pp.x,y:pp.y,name:String(pr.name||"").split("").join(" "),focus:false,province:true,id:"prov_"+pr.name});
+    }
+  }
+  return houseBoxes;
 }
-function placeLabels(c,W,Hh){
-  labels.sort(function(a,b){return (b.focus?1:0)-(a.focus?1:0)});
-  var fs=Math.max(0.92,Math.min(1.55,W/620));
-  var boxes=[{x:0,y:0,w:Math.min(300,W*0.72),h:92},{x:W-160,y:0,w:160,h:118},{x:W-150,y:Hh-118,w:150,h:118}];
+function placeLabels(c,W,Hh,extraBoxes){
+  labels.sort(function(a,b){
+    var pa=a.province?-1:(a.focus?2:1), pb=b.province?-1:(b.focus?2:1);
+    return pb-pa;
+  });
+  var fs=Math.max(0.92,Math.min(1.45,W/620));
+  var boxes=[{x:0,y:0,w:Math.min(310,W*0.72),h:96},{x:W-170,y:0,w:170,h:60},{x:W-185,y:Hh-170,w:185,h:170}].concat(extraBoxes||[]);
   for(var i=0;i<labels.length;i++){
     var L=labels[i];
+    if(L.province){
+      c.font="700 "+(18*fs).toFixed(1)+"px 'Noto Serif SC','Songti SC',serif";
+      var pw=c.measureText(L.name).width, ph=20*fs;
+      var prect={x:L.x-pw/2-4,y:L.y-ph/2-2,w:pw+8,h:ph+4};
+      if(prect.x<6||prect.x+prect.w>W-6||prect.y<12||prect.y+prect.h>Hh-8) continue;
+      var phit=false;
+      for(var pj=0;pj<boxes.length;pj++){
+        var pb2=boxes[pj];
+        if(prect.x<pb2.x+pb2.w&&prect.x+prect.w>pb2.x&&prect.y<pb2.y+pb2.h&&prect.y+prect.h>pb2.y){phit=true;break}
+      }
+      if(phit) continue;
+      boxes.push(prect);
+      c.save(); c.textAlign="center"; c.textBaseline="middle";
+      c.fillStyle="rgba(126,104,74,.38)";
+      c.fillText(L.name,L.x,L.y);
+      c.restore();
+      continue;
+    }
     c.font=(L.focus?"600 "+(13*fs).toFixed(1)+"px":"500 "+(11*fs).toFixed(1)+"px")+" 'Noto Serif SC','Songti SC',serif";
     var w=c.measureText(L.name).width, h=L.focus?16*fs:13*fs;
-    var cands=[[8,-9],[8,14],[-w-8,-9],[-w-8,14],[-w/2,-14],[-w/2,16]];
+    var cands=[[10,-9],[10,14],[-w-10,-9],[-w-10,14],[-w/2,-16],[-w/2,18]];
     var put=null;
     for(var k=0;k<cands.length;k++){
       var x=L.x+cands[k][0], y=L.y+cands[k][1];
@@ -724,18 +839,18 @@ function drawHud3D(theta){
   ctx.save();
   ctx.font="10px 'Noto Sans SC',sans-serif";
   ctx.fillStyle="rgba(20,27,30,.72)";
-  ctx.fillText("视野 ≈ "+Math.round(spanW/10)*10+" km · 垂直夸大 ×8",16,VH-14);
-  /* 指北针：把北向（-z）投影到屏幕，取方向 */
+  ctx.fillText("视野 ≈ "+Math.round(spanW/10)*10+" km · 白模垂直夸大 ×8",16,VH-14);
+  /* 指北针：置于右下角图例上方，绝不压盖图例 */
   var pA=projectPoint(CAMX.tx,CAMX.ty,CAMX.tz);
   var pB=projectPoint(CAMX.tx,CAMX.ty,CAMX.tz-40);
   if(pA&&pB){
     var ang=Math.atan2(pB.y-pA.y,pB.x-pA.x)+Math.PI/2;
-    ctx.save(); ctx.translate(VW-30,VH-134); ctx.rotate(ang);
+    ctx.save(); ctx.translate(VW-30,VH-152); ctx.rotate(ang);
     ctx.strokeStyle="rgba(20,27,30,.6)"; ctx.fillStyle="rgba(20,27,30,.75)";
     ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(4,4); ctx.lineTo(0,1.5); ctx.lineTo(-4,4); ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.fillStyle="rgba(20,27,30,.75)";
-    ctx.fillText("北",VW-34,VH-104);
+    ctx.fillText("北",VW-34,VH-128);
   }
   ctx.restore();
 }
@@ -748,15 +863,16 @@ function drawOverlay(tms){
   if(!TERRAIN||!H){
     ctx.fillStyle="rgba(20,27,30,.55)";
     ctx.font="12px 'Noto Sans SC',sans-serif";
-    ctx.fillText("三维地形载入中…",16,VH/2);
+    ctx.fillText("三维白模载入中…",16,VH/2);
     return;
   }
   labels.length=0;
   var theta=fold*FOLD_MAX;
+  drawProvinces3D(theta);
   drawRivers3D(theta);
   drawRoutes3D(theta);
-  drawPlaces3D(theta,tms);
-  placeLabels(ctx,VW,VH);
+  var hb=drawPlaces3D(theta,tms);
+  placeLabels(ctx,VW,VH,hb);
   drawHud3D(theta);
 }
 
@@ -806,41 +922,52 @@ function drawFlat(tms){
   }
   var rs=D.routes||[];
   for(i=0;i<rs.length;i++){
-    var pts=rs[i].points||[]; if(pts.length<2) continue;
-    ctx.beginPath();
-    for(k=0;k<pts.length;k++){ p=flatProject(pts[k][0],pts[k][1],bb); if(k===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y); }
-    ctx.strokeStyle=COL.red; ctx.lineWidth=3; ctx.stroke();
+    var segs=routeSegList(rs[i]), last=null, prev=null;
+    for(var si=0;si<segs.length;si++){
+      var pts=segs[si];
+      ctx.beginPath();
+      for(k=0;k<pts.length;k++){ p=flatProject(pts[k][0],pts[k][1],bb); if(k===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y); prev=last; last=p; }
+      ctx.strokeStyle="rgba(252,250,244,.86)"; ctx.lineWidth=5.6; ctx.stroke();
+      ctx.strokeStyle=COL.red; ctx.lineWidth=3; ctx.stroke();
+    }
+    if(prev&&last) arrowHead(ctx,last,last.x-prev.x,last.y-prev.y,COL.red,7);
   }
   ctx.restore();
-  /* 省名大字（淡棕） */
-  if(D.provinces&&D.provinces.length){
-    var pov={"四川":[105.12,28.80],"重庆":[106.70,28.86],"贵州":[107.30,27.30],"云南":[104.45,27.42]};
-    ctx.save(); ctx.textAlign="center"; ctx.textBaseline="middle";
-    ctx.font="700 24px 'Noto Serif SC','Songti SC',serif"; ctx.fillStyle="rgba(126,104,74,.30)";
-    for(i=0;i<D.provinces.length;i++){
-      var pr=D.provinces[i], at=pov[pr.name]||pr.label_at; if(!at) continue;
-      p=flatProject(Number(at[0]),Number(at[1]),bb);
-      if(p.x<30||p.x>VW-30||p.y<30||p.y>VH-30) continue;
-      ctx.fillText(String(pr.name||"").split("").join(" "),p.x,p.y);
-    }
-    ctx.restore();
-  }
   labels.length=0;
+  var hb=[];
   var ls=D.locations||[];
   for(i=0;i<ls.length;i++){
     var l=ls[i]; p=flatProject(l.longitude,l.latitude,bb);
     if(p.x<0||p.x>VW||p.y<0||p.y>VH) continue;
     var focus=(CH.location_id===l.location_id);
-    ctx.beginPath(); ctx.arc(p.x,p.y,focus?4.2:2.4,0,Math.PI*2);
-    ctx.fillStyle=focus?COL.red:COL.ink; ctx.fill();
-    labels.push({x:p.x,y:p.y,name:l.historical_name.replace(/（.*?）/,""),focus:focus,id:l.location_id});
+    var houseName=MEETING_HOUSES[l.location_id];
+    if(houseName){
+      drawHouse(ctx,p.x,p.y,focus?1.05:0.9);
+      hb.push({x:p.x-9,y:p.y-10,w:18,h:18});
+    }else{
+      ctx.beginPath(); ctx.arc(p.x,p.y,focus?4.2:2.4,0,Math.PI*2);
+      ctx.fillStyle=focus?COL.red:COL.ink; ctx.fill();
+    }
+    labels.push({x:p.x,y:p.y,name:houseName||l.historical_name.replace(/（.*?）/,""),focus:focus,id:l.location_id});
   }
-  placeLabels(ctx,VW,VH);
+  if(D.provinces&&D.provinces.length){
+    for(i=0;i<D.provinces.length;i++){
+      var pr=D.provinces[i], at=PROV_LABEL_OVERRIDE[pr.name]||pr.label_at; if(!at) continue;
+      p=flatProject(Number(at[0]),Number(at[1]),bb);
+      if(p.x<36||p.x>VW-36||p.y<36||p.y>VH-36) continue;
+      labels.push({x:p.x,y:p.y,name:String(pr.name||"").split("").join(" "),focus:false,province:true,id:"prov_"+pr.name});
+    }
+  }
+  placeLabels(ctx,VW,VH,hb);
+  /* 平面兜底指北针 */
+  ctx.save(); ctx.fillStyle="rgba(20,27,30,.75)"; ctx.font="700 11px 'Noto Sans SC',sans-serif";
+  ctx.beginPath(); ctx.moveTo(VW-30,VH-162); ctx.lineTo(VW-26,VH-147); ctx.lineTo(VW-30,VH-150); ctx.lineTo(VW-34,VH-147); ctx.closePath(); ctx.fill();
+  ctx.fillText("北",VW-34,VH-134); ctx.restore();
 }
 
 /* ---------------- 数据 ---------------- */
 function fetchData(){
-  return fetch("/api/st/data?sid="+encodeURIComponent(sid),{cache:"no-store"}).then(function(r){return r.json()});
+  return fetch(stApi("/api/st/data?sid="+encodeURIComponent(sid)),{cache:"no-store"}).then(function(r){return r.json()});
 }
 function applyPayload(p, followClass){
   D=p; ST=p.state; revealed=!!p.revealed;
@@ -853,6 +980,7 @@ function applyPayload(p, followClass){
   CH=(p.chapters||[]).filter(function(c){return c.id===wantId})[0]||null;
   if(!CH) return;
   revealed=!!CH.done;
+  answered=!!CH.done&&!CH.ask;
   lecture=CH.lecture||null;
   noteSubmitted=!!CH.lecture_submitted;
   if(noteSubmitted) noteDraft=null;
@@ -893,7 +1021,7 @@ function renderRail(){
 }
 function gotoChapter(id){
   animateFold(1,function(){
-    fetch("/api/st/goto",{method:"POST",headers:{"content-type":"application/json"},
+    fetch(stApi("/api/st/goto"),{method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({sid:sid,chapter_id:id})})
     .then(function(r){return r.json()})
     .then(function(p){ applyPayload(p,false); animateFold(0); })
@@ -941,7 +1069,7 @@ function renderBody(){
     h+='<button class="submit" id="submitBtn">提交判断</button></div>';
   }
   if(revealed&&CH.later&&CH.later.length){
-    h+='<div class="later"><div class="t">后来</div><ul class="pts">';
+    h+='<div class="later"><div class="t">历史后来</div><ul class="pts">';
     CH.later.forEach(function(t){h+='<li>'+esc(t)+'</li>'});
     h+='</ul></div>';
     if(CH.later_quotes&&CH.later_quotes.length){
@@ -985,7 +1113,7 @@ function renderLectureBody(){
       h+='<button class="submit" id="submitBtn">提交判断</button></div></div>';
     }else{
       h+='<div class="lecDone"><div class="t">我的判断已提交</div><div class="my">'+esc(lec.my_note||"老师已收到你的判断。")+'</div></div>';
-      if(!lec.revealed) h+='<div class="lecWait">先和同桌对一对：你依据的是电报、电令引述的敌情，还是会上判断？等老师揭示讲读要点。</div>';
+      if(!lec.revealed) h+='<div class="lecWait">先对照核实：你依据的是电报、电令引述的敌情，还是会上判断？等老师揭示讲读要点。</div>';
     }
   }else{
     if(!noteSubmitted){
@@ -1027,7 +1155,7 @@ function renderLectureBody(){
     CH.source_quotes.forEach(function(q){ hist+='<blockquote>'+esc(q.text)+'<em>'+esc(q.ref)+'</em></blockquote>'; });
   }
   if(lec.revealed&&revealed&&CH.later&&CH.later.length){
-    hist+='<div class="later"><div class="t">后来</div><ul class="pts">';
+    hist+='<div class="later"><div class="t">历史后来</div><ul class="pts">';
     CH.later.forEach(function(t){ hist+='<li>'+esc(t)+'</li>'; });
     hist+='</ul></div>';
   }
@@ -1048,7 +1176,7 @@ function bindLectureNote(){
     var minLen=Number((lecture&&lecture.annotation&&lecture.annotation.min_len)||12);
     if(text.length<minLen){ flash("批注至少 "+minLen+" 个字，再写两句。"); return; }
     btn.disabled=true; btn.textContent="提交中…";
-    fetch("/api/st/lecture",{method:"POST",headers:{"content-type":"application/json"},
+    fetch(stApi("/api/st/lecture"),{method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({sid:sid,chapter_id:CH.id,text:text,name:myName})})
     .then(function(r){return r.json()})
     .then(function(p){
@@ -1081,7 +1209,7 @@ function bindAsk(){
     if(picked<0){ flash("先选一个：打，还是不打。"); return; }
     if(reason.length<8){ flash("理由至少 8 个字——写给自己看。"); return; }
     btn.disabled=true; btn.textContent="提交中…";
-    fetch("/api/st/status",{method:"POST",headers:{"content-type":"application/json"},
+    fetch(stApi("/api/st/status"),{method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({sid:sid,chapter_id:CH.id,choice:CH.ask.options[picked],reason:reason,name:myName})})
     .then(function(r){return r.json()})
     .then(function(p){

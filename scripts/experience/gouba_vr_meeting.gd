@@ -765,7 +765,7 @@ func _build_panels() -> void:
 	ct_judge_btn.custom_minimum_size = Vector2(110, 36)
 	ct_judge_btn.add_theme_font_size_override("font_size", 19)
 	ops.add_child(ct_judge_btn)
-	ct_reveal_btn = _btn("揭示 3/11 之后", 18, _reveal)
+	ct_reveal_btn = _btn("揭示历史后来", 18, _reveal)
 	ct_reveal_btn.custom_minimum_size = Vector2(150, 36)
 	ct_reveal_btn.add_theme_font_size_override("font_size", 19)
 	ct_reveal_btn.visible = false
@@ -864,8 +864,8 @@ func _next_beat() -> void:
 	# B5 是表决门禁：不提交判断时 set_beat 会原地 clamp 到 4，
 	# 旧版只表现为“点了没反应”，学生以为卡死/等老师。这里明确说清下一步。
 	if current_beat == 4 and not revealed and judgments.is_empty():
-		_show_toast("先在右侧选立场、写理由并提交判断；提交后才能揭示 3/11 之后。")
-		set_status("先提交判断，再进入 3/11 之后。")
+		_show_toast("先在右侧选立场、写理由并提交判断；提交后才能揭示历史后来。")
+		set_status("先提交判断，再揭示历史后来。")
 		return
 	set_beat(current_beat + 1, true)
 
@@ -1026,7 +1026,7 @@ func _build_desktop_notes() -> void:
 	var actions_row := HBoxContainer.new()
 	actions_row.add_theme_constant_override("separation", 5)
 	actions_row.add_child(_btn("提交判断", 16, _submit_judgment))
-	desktop_reveal_btn = _btn("主动揭示 3/11 之后", 16, _reveal)
+	desktop_reveal_btn = _btn("揭示历史后来", 16, _reveal)
 	actions_row.add_child(desktop_reveal_btn)
 	actions_row.add_child(_btn("结束并返室", 16, func() -> void: exit_requested.emit()))
 	right.add_child(actions_row)
@@ -1323,7 +1323,7 @@ func _on_meta(url: Variant) -> void:
 func _show_evidence(gx: String) -> void:
 	if not _evidence_unlocked(gx):
 		ev_title.text = "史料卡尚未解锁"
-		ev_body.text = "先完成第 5 段（表决）的判断，再主动揭示 3/11 之后的材料。"
+		ev_body.text = "先完成第 5 段（表决）的判断，再点击「揭示历史后来」查看后续材料。"
 		_sync_desktop_evidence()
 		return
 	var ev := _evidence(gx)
@@ -1494,7 +1494,7 @@ func _submit_judgment() -> void:
 		"text": reason, "stance": pending_stance, "missing": rec["missing"],
 		"beat": bid, "source": "v12_vr_meeting"})
 	var stance_names := {"support": "支持进攻", "oppose": "反对进攻", "insufficient": "信息不足"}
-	ct_status.text = "已记录判断（%s）。可点“揭示 3/11 之后”查看后续。" % str(stance_names.get(str(rec["stance"]), str(rec["stance"])))
+	ct_status.text = "已记录判断（%s）。可点「揭示历史后来」查看后续。" % str(stance_names.get(str(rec["stance"]), str(rec["stance"])))
 	ct_reveal_btn.visible = true
 	if desktop_reveal_btn != null:
 		desktop_reveal_btn.visible = true
@@ -1506,7 +1506,7 @@ func _reveal() -> void:
 	if revealed:
 		return
 	if judgments.is_empty():
-		ct_status.text = "请先在第 5 段（表决）提交立场与理由，再主动揭示 3/11 之后。"
+		ct_status.text = "请先在第 5 段（表决）提交立场与理由，再点击「揭示历史后来」。"
 		if desktop_status != null:
 			desktop_status.text = ct_status.text
 		return

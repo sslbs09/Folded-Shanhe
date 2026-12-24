@@ -171,35 +171,66 @@ func _render() -> void:
 	var n := _node(current_id)
 	if n.is_empty():
 		return
-	_title.text = "%d. %s" % [int(n.get("order", 0)), str(n.get("title", ""))]
+	var lec := GeoData.lecture(current_id) if Edition.is_maoxuan() else {}
+	if not lec.is_empty():
+		_title.text = "第%d讲 · %s（%s）" % [int(lec.get("order", n.get("order", 0))), str(lec.get("short", "")), str(n.get("title", ""))]
+	else:
+		_title.text = "%d. %s" % [int(n.get("order", 0)), str(n.get("title", ""))]
 	var done := 0
 	for x in nodes:
 		if answered.has(str((x as Dictionary).get("id", ""))):
 			done += 1
 	_progress.text = "已完成 %d / %d" % [done, nodes.size()]
-	_meta.text = "%s ｜ %s ｜ %s" % [str(n.get("date_label", "")),
-		_place(str(n.get("location_id", ""))), str(n.get("next_hint", ""))]
+	if not lec.is_empty():
+		_meta.text = "今日读本：%s ｜ %s ｜ %s" % [str(lec.get("work", "")), str(n.get("date_label", "")), _place(str(n.get("location_id", "")))]
+	else:
+		_meta.text = "%s ｜ %s ｜ %s" % [str(n.get("date_label", "")),
+			_place(str(n.get("location_id", ""))), str(n.get("next_hint", ""))]
 	for c in _body_box.get_children():
 		c.queue_free()
-	_add_head("背景")
-	for p in n.get("background", []):
-		_add(str(p))
-	_add_head("本阶段问题")
-	_add(str(n.get("answer_prompt", n.get("question", ""))), UITheme.ACCENT)
-	_add_head("当时可知")
-	for x in n.get("known", []):
-		_add("· " + str(x))
-	_add_head("可查阅史料")
-	for q in n.get("source_quotes", []):
-		_add("[%s] “%s”" % [str((q as Dictionary).get("ref", "")), str((q as Dictionary).get("text", ""))])
-	_add_head("历史后来")
-	if revealed.has(current_id):
-		for x in n.get("later", []):
-			_add("· " + str(x))
-		for q in n.get("later_quotes", []):
+	if not lec.is_empty():
+		_add_head("今日读本与原文节选")
+		if str(lec.get("work_note", "")) != "":
+			_add(str(lec.get("work_note", "")), UITheme.INK_SOFT)
+		for raw in lec.get("excerpts", []):
+			var ex := raw as Dictionary
+			_add("“%s” —— %s" % [str(ex.get("text", "")), str(ex.get("source", ""))])
+		_add_head("读思题与批注任务")
+		_add(str(lec.get("think_question", "")), UITheme.ACCENT)
+		var ann: Dictionary = lec.get("annotation", {}) as Dictionary
+		if str(ann.get("prompt", "")) != "":
+			_add("批注任务：" + str(ann.get("prompt", "")))
+		_add_head("讲读要点与历史后来")
+		if revealed.has(current_id):
+			for pt in lec.get("points", []):
+				_add("· " + str(pt))
+			for x in n.get("later", []):
+				_add("· " + str(x))
+		else:
+			_add("（先提交本讲批注/回答，再揭示讲读要点与历史后来）", UITheme.INK_SOFT)
+		_add_head("对应史料")
+		for q in n.get("source_quotes", []):
 			_add("[%s] “%s”" % [str((q as Dictionary).get("ref", "")), str((q as Dictionary).get("text", ""))])
 	else:
-		_add("（先在「完整课程」里提交回答，回到这里再看）", UITheme.INK_SOFT)
+		_add_head("背景")
+		for p in n.get("background", []):
+			_add(str(p))
+		_add_head("本阶段问题")
+		_add(str(n.get("answer_prompt", n.get("question", ""))), UITheme.ACCENT)
+		_add_head("当时可知")
+		for x in n.get("known", []):
+			_add("· " + str(x))
+		_add_head("可查阅史料")
+		for q in n.get("source_quotes", []):
+			_add("[%s] “%s”" % [str((q as Dictionary).get("ref", "")), str((q as Dictionary).get("text", ""))])
+		_add_head("历史后来")
+		if revealed.has(current_id):
+			for x in n.get("later", []):
+				_add("· " + str(x))
+			for q in n.get("later_quotes", []):
+				_add("[%s] “%s”" % [str((q as Dictionary).get("ref", "")), str((q as Dictionary).get("text", ""))])
+		else:
+			_add("（先在「完整课程」里提交回答，回到这里再看）", UITheme.INK_SOFT)
 	var idx := _index()
 	_prev.disabled = idx <= 0
 	_next.disabled = idx < 0 or idx >= nodes.size() - 1 or not _unlocked(nodes[idx + 1] as Dictionary)

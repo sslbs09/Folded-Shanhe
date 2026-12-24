@@ -424,6 +424,8 @@ func _draw_plan() -> void:
 	_placed.clear()
 	_label_bounds = mr.grow(-2.0)
 	draw_rect(mr, PAPER)
+	# 预留图例、指北针、比例尺、关注标签与会议小房子占位，避免路线标签/省名/地名压盖
+	_reserve_plan_chrome(mr)
 	_draw_plan_province_lines(mr)
 	_draw_plan_rivers(mr)
 	_draw_plan_enemy(mr)
@@ -434,6 +436,33 @@ func _draw_plan() -> void:
 	_draw_plan_frame(mr)
 	_draw_plan_legend(mr)
 	_draw_footer(mr)
+
+func _reserve_plan_chrome(mr: Rect2) -> void:
+	# 指北针（右上角）
+	_placed.append(Rect2(mr.end.x - 62.0, mr.position.y + 2.0, 60.0, 72.0))
+	# 图例（左下角，7 行）
+	var leg_h := 7.0 * 25.0 + 20.0
+	_placed.append(Rect2(mr.position.x + 10.0, mr.end.y - 18.0 - leg_h, 282.0, leg_h + 8.0))
+	# 比例尺（右下角）
+	_placed.append(Rect2(mr.end.x - 230.0, mr.end.y - 46.0, 224.0, 42.0))
+	# 当前关注芯片（左上角）
+	if focus_id != "":
+		var note := "当前关注 · %s" % str(PLAN_MEETING.get(focus_id, PLAN_PLACE_NAME.get(focus_id, GeoData.focus_name(focus_id))))
+		var sz := _chip_size(note, 15)
+		_placed.append(Rect2(mr.position + Vector2(12.0, 12.0), sz + Vector2(6.0, 6.0)))
+	# 会议地点小房子图元
+	for raw in GeoData.locations:
+		var d: Dictionary = raw
+		var lid := str(d.get("location_id", ""))
+		if not PLAN_MEETING.has(lid):
+			continue
+		var lon := float(d.get("lon", 0.0))
+		var lat := float(d.get("lat", 0.0))
+		if not GeoData.bbox_contains(bbox, lon, lat, 0.02):
+			continue
+		var hp := _p(lon, lat, mr)
+		if mr.grow(4.0).has_point(hp):
+			_placed.append(Rect2(hp - Vector2(14.0, 14.0), Vector2(28.0, 28.0)))
 
 func plan_rect() -> Rect2:
 	var left := 22.0
@@ -567,12 +596,26 @@ func _draw_plan_province_labels(mr: Rect2) -> void:
 		var size_px := 26
 		var p := _p(float(at[0]), float(at[1]), mr)
 		var w := _text_width(spaced, size_px)
-		var top_left := Vector2(p.x - w * 0.5, p.y - size_px * 0.5)
 		if not mr.grow(-8.0).has_point(p):
 			continue
-		draw_string_outline(_font, top_left + Vector2(0, size_px - 2), spaced, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 4, Color(PAPER.r, PAPER.g, PAPER.b, 0.9))
-		draw_string(_font, top_left + Vector2(0, size_px - 2), spaced, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, PROV_TEXT)
-		_placed.append(Rect2(top_left, Vector2(w, float(size_px) + 2.0)))
+		var chosen := Vector2(p.x - w * 0.5, p.y - size_px * 0.5)
+		var box := Rect2(chosen, Vector2(w, float(size_px) + 2.0))
+		var offsets := [Vector2.ZERO, Vector2(0, -32), Vector2(0, 32), Vector2(44, 0), Vector2(-44, 0), Vector2(36, -30), Vector2(-36, 30)]
+		for off in offsets:
+			var cand := Rect2(chosen + off, Vector2(w, float(size_px) + 2.0))
+			if not _label_bounds.encloses(cand):
+				continue
+			var clash := false
+			for other in _placed:
+				if (other as Rect2).grow(2.0).intersects(cand):
+					clash = true
+					break
+			if not clash:
+				box = cand
+				break
+		draw_string_outline(_font, box.position + Vector2(0, size_px - 2), spaced, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 4, Color(PAPER.r, PAPER.g, PAPER.b, 0.9))
+		draw_string(_font, box.position + Vector2(0, size_px - 2), spaced, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, PROV_TEXT)
+		_placed.append(box)
 
 func _draw_plan_rivers(mr: Rect2) -> void:
 	var clip_rect := mr.grow(-1.0)
@@ -922,11 +965,10 @@ func _draw_legacy() -> void:
 	var mr := map_rect()
 	_placed.clear()
 	_label_bounds = mr.grow(-2.0)
-	_draw_relief(mr)
+	# 统一白底省界图（不再绘制旧棕色晕渲底图）
+	draw_rect(mr, PAPER)
+	_draw_plan_province_lines(mr)
 	_draw_graticule(mr)
-	if overview:
-		# 借参考片的“地形退后、路线在前”：只压一层薄纸色，不抹掉地形。
-		draw_rect(mr, Color(0.95, 0.92, 0.84, 0.14))
 	_draw_rivers(mr)
 	if overview:
 		_draw_focus(mr)

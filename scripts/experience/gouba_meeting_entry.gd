@@ -19,7 +19,9 @@ var _layer: CanvasLayer
 
 func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	get_window().title = "折叠的山河 · 苟坝会议"
+	LearningRecord.activate_session()
+	var ed := get_node_or_null("/root/Edition")
+	get_window().title = str(ed.call("window_title", "苟坝会议")) if (ed != null and ed.has_method("window_title")) else "折叠的山河 · 苟坝会议"
 	var ps: PackedScene = load(DIALOGUE_SCENE)
 	if ps == null:
 		push_error("[GOUBA] 找不到 gouba_dialogue.tscn，返回入口")

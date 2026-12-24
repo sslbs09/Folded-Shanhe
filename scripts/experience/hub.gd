@@ -27,6 +27,16 @@ const C_MUTED := Color("#9e9484")
 const C_GOLD := Color("#d2aa63")
 const C_LINE := Color("#2c3b42")
 
+var _c_bg := C_BG
+var _c_panel := C_PANEL
+var _c_panel_2 := C_PANEL_2
+var _c_ink := C_INK
+var _c_muted := C_MUTED
+var _c_gold := C_GOLD
+var _c_line := C_LINE
+var _c_primary_fg := C_BG
+var _is_maoxuan := false
+
 var _main_root: VBoxContainer
 var _reader_layer: Control
 var _reader_text: RichTextLabel
@@ -42,8 +52,33 @@ var _route := ""
 var _entering := false
 
 
+func _apply_edition_palette() -> void:
+	var ed := get_node_or_null("/root/Edition")
+	_is_maoxuan = ed != null and bool(ed.call("is_maoxuan"))
+	if _is_maoxuan:
+		_c_bg = Color("#efe5d1")
+		_c_panel = Color("#fbf5e8")
+		_c_panel_2 = Color("#f6efdf")
+		_c_ink = Color("#201a14")
+		_c_muted = Color("#594b3d")
+		_c_gold = Color("#9c3125")
+		_c_line = Color("#c4b095")
+		_c_primary_fg = Color("#fff5e8")
+	else:
+		_c_bg = C_BG
+		_c_panel = C_PANEL
+		_c_panel_2 = C_PANEL_2
+		_c_ink = C_INK
+		_c_muted = C_MUTED
+		_c_gold = C_GOLD
+		_c_line = C_LINE
+		_c_primary_fg = C_BG
+
+
 func _ready() -> void:
-	get_window().title = "折叠的山河 · 入口"
+	_apply_edition_palette()
+	var ed := get_node_or_null("/root/Edition")
+	get_window().title = str(ed.call("window_title", "入口")) if (ed != null and ed.has_method("window_title")) else "折叠的山河 · 入口"
 	# 从研究室/堂屋按 F10 返回时，3D 环视可能把鼠标锁在 CAPTURED，入口页必须恢复可见鼠标。
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	var came_back := false
@@ -151,12 +186,12 @@ func _run_route() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = C_BG
+	bg.color = _c_bg
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
 	var top_wash := ColorRect.new()
-	top_wash.color = Color(0.10, 0.16, 0.18, 0.32)
+	top_wash.color = Color(0.61, 0.19, 0.15, 0.08) if _is_maoxuan else Color(0.10, 0.16, 0.18, 0.32)
 	top_wash.anchor_right = 1.0
 	top_wash.anchor_bottom = 0.30
 	top_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -179,19 +214,22 @@ func _build_ui() -> void:
 	_main_root.alignment = BoxContainer.ALIGNMENT_CENTER
 	margin.add_child(_main_root)
 
-	var kicker := _label("长征胜利九十周年  ·  纪念切片", 14, C_GOLD)
+	var kicker_txt := "毛选讲课版  ·  七讲原文讲读与历史对照" if _is_maoxuan else "正常讲座版  ·  长征胜利九十周年纪念"
+	var kicker := _label(kicker_txt, 14, _c_gold)
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_root.add_child(kicker)
 
-	var title := _label("折叠的山河", 72, C_INK, TITLE_FONT)
+	var title := _label("折叠的山河", 72, _c_ink, TITLE_FONT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_root.add_child(title)
 
-	var subtitle := _label("一封电报与一条河", 27, C_GOLD, TITLE_FONT)
+	var sub_txt := "七讲原文讲读 · 四渡赤水历史对照" if _is_maoxuan else "一封电报与一条河"
+	var subtitle := _label(sub_txt, 27, _c_gold, TITLE_FONT)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_root.add_child(subtitle)
 
-	var desc := _label("同一部作品，四种走法：完整课程、25 分钟切片、苟坝会议推演（发言记录），或者先读纪念稿；也可以整部作品进 VR。", 16, C_MUTED)
+	var desc_txt := "毛选讲课版：进入七讲原文讲读与史实对照，也可以看 25 分钟切片、苟坝会议发言记录、纪念稿，或整部作品进 VR。" if _is_maoxuan else "正常讲座版：同一部作品，四种走法——完整课程、25 分钟切片、苟坝会议推演（发言记录），或者先读纪念稿；也可以整部作品进 VR。"
+	var desc := _label(desc_txt, 16, _c_muted)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(820, 0)
@@ -204,23 +242,37 @@ func _build_ui() -> void:
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	_main_root.add_child(cards)
 
-	cards.add_child(_card(
-		"完整课程",
-		"历史研究室",
-		"在历史研究室里走完七个阶段：读图、看地形、读史料、写判断、揭示历史后来。",
-		"进入完整课程  →",
-		false,
-		_on_full_course,
-		true,
-	))
+	if _is_maoxuan:
+		cards.add_child(_card(
+			"七讲讲读",
+			"毛选讲读室",
+			"七讲原文讲读、读思题、批注任务与四渡赤水史实对照；结合地图、白模地形与苟坝会议理解实事求是。",
+			"进入讲读室  →",
+			true,
+			_on_full_course,
+			true,
+			"full",
+		))
+	else:
+		cards.add_child(_card(
+			"完整课程",
+			"历史研究室",
+			"在历史研究室里走完七个阶段：读图、看地形、读史料、写判断、揭示历史后来。",
+			"进入完整课程  →",
+			false,
+			_on_full_course,
+			true,
+			"full",
+		))
 	cards.add_child(_card(
 		"90 周年",
 		"25 分钟切片",
 		"8 章，从湘江到皎平渡。片头进入，适合一节课或自主观看。",
 		"进入纪念切片  →",
-		true,
+		not _is_maoxuan,
 		_on_slice,
 		false,
+		"slice",
 	))
 	cards.add_child(_card(
 		"苟坝会议",
@@ -230,6 +282,7 @@ func _build_ui() -> void:
 		false,
 		_on_meeting,
 		false,
+		"meeting",
 	))
 	cards.add_child(_card(
 		"自主阅读",
@@ -239,6 +292,7 @@ func _build_ui() -> void:
 		false,
 		_on_reader,
 		true,
+		"reader",
 	))
 
 	_main_root.add_child(_spacer(6))
@@ -249,7 +303,7 @@ func _build_ui() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 12)
 	_main_root.add_child(footer)
-	var foot_left := _label("桌面键鼠  ·  F11 全屏  ·  进入后按 F10 返回入口  ·  VR 全作品：有 OpenXR 头显直连，无头显时是单眼模拟演示视野（不是真立体 VR）", 12, C_MUTED)
+	var foot_left := _label("桌面键鼠  ·  F11 全屏  ·  进入后按 F10 返回入口  ·  VR 全作品：有 OpenXR 头显直连，无头显时是单眼模拟演示视野（不是真立体 VR）", 12, _c_muted)
 	foot_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(foot_left)
 	var quit_btn := _small_button("退出")
@@ -264,7 +318,7 @@ func _build_vr_strip() -> PanelContainer:
 	var strip := PanelContainer.new()
 	strip.name = "VRWholeStrip"
 	strip.custom_minimum_size = Vector2(1000, 0)
-	strip.add_theme_stylebox_override("panel", _panel_style(C_PANEL_2, C_GOLD))
+	strip.add_theme_stylebox_override("panel", _panel_style(_c_panel_2, _c_gold))
 
 	var pad := MarginContainer.new()
 	pad.add_theme_constant_override("margin_left", 18)
@@ -281,8 +335,8 @@ func _build_vr_strip() -> PanelContainer:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 2)
 	row.add_child(col)
-	col.add_child(_label("VR  ·  整部作品（不是单个场景）", 12, C_GOLD))
-	var body := _label("整间研究室进入 VR：世界空间课程板可逐阶段翻看、查桌 A 地图、展开桌 B 三维山河、进入苟坝会议。有 OpenXR 头显时双眼立体；无头显时进入单眼模拟演示视野，不是真立体 VR（鼠标转头 · 准星对准后左键/空格点击 · Tab/K 开合课程板 · Q/E 转 30° · W/S 走动 · Esc 退出）。", 13, C_MUTED)
+	col.add_child(_label("VR  ·  整部作品（不是单个场景）", 12, _c_gold))
+	var body := _label("整间研究室进入 VR：世界空间课程板可逐阶段翻看、查桌 A 地图、展开桌 B 三维山河、进入苟坝会议。有 OpenXR 头显时双眼立体；无头显时进入单眼模拟演示视野，不是真立体 VR（鼠标转头 · 准星对准后左键/空格点击 · Tab/K 开合课程板 · Q/E 转 30° · W/S 走动 · Esc 退出）。", 13, _c_muted)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(body)
@@ -303,7 +357,7 @@ func _build_reader() -> void:
 	add_child(_reader_layer)
 
 	var bg := ColorRect.new()
-	bg.color = Color("#070b0e")
+	bg.color = Color("#efe5d1") if _is_maoxuan else Color("#070b0e")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_reader_layer.add_child(bg)
 
@@ -316,7 +370,7 @@ func _build_reader() -> void:
 	_reader_layer.add_child(margin)
 
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _panel_style(C_PANEL, C_LINE))
+	panel.add_theme_stylebox_override("panel", _panel_style(_c_panel, _c_line))
 	margin.add_child(panel)
 
 	var pad := MarginContainer.new()
@@ -338,10 +392,10 @@ func _build_reader() -> void:
 	back.pressed.connect(_close_reader)
 	bar.add_child(back)
 
-	var heading := _label("纪念稿  ·  四渡赤水", 20, C_INK, TITLE_FONT)
+	var heading := _label("纪念稿  ·  四渡赤水", 20, _c_ink, TITLE_FONT)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(heading)
-	var hint := _label("滚轮阅读  ·  Esc 返回", 12, C_MUTED)
+	var hint := _label("滚轮阅读  ·  Esc 返回", 12, _c_muted)
 	bar.add_child(hint)
 
 	var scroll := RichTextLabel.new()
@@ -357,6 +411,7 @@ func _build_reader() -> void:
 	scroll.add_theme_font_override("bold_font", TITLE_FONT)
 	scroll.add_theme_font_override("italics_font", TITLE_FONT)
 	scroll.add_theme_font_size_override("normal_font_size", 17)
+	scroll.add_theme_color_override("default_color", _c_ink)
 	scroll.add_theme_constant_override("line_separation", 6)
 	box.add_child(scroll)
 
@@ -364,11 +419,11 @@ func _build_reader() -> void:
 
 
 func _card(kicker_text: String, title_text: String, body_text: String, button_text: String,
-		primary: bool, callback: Callable, outlined: bool) -> PanelContainer:
+		primary: bool, callback: Callable, outlined: bool, slot: String = "") -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(280, 270)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", _panel_style(C_PANEL_2, C_LINE))
+	panel.add_theme_stylebox_override("panel", _panel_style(_c_panel_2, _c_line))
 
 	var pad := MarginContainer.new()
 	pad.add_theme_constant_override("margin_left", 20)
@@ -381,12 +436,12 @@ func _card(kicker_text: String, title_text: String, body_text: String, button_te
 	box.add_theme_constant_override("separation", 8)
 	pad.add_child(box)
 
-	var kicker := _label(kicker_text, 12, C_GOLD)
+	var kicker := _label(kicker_text, 12, _c_gold)
 	box.add_child(kicker)
-	var title := _label(title_text, 25, C_INK, TITLE_FONT)
+	var title := _label(title_text, 25, _c_ink, TITLE_FONT)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title)
-	var desc := _label(body_text, 14, C_MUTED)
+	var desc := _label(body_text, 14, _c_muted)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(desc)
@@ -394,13 +449,13 @@ func _card(kicker_text: String, title_text: String, body_text: String, button_te
 	var btn := _button(button_text, primary)
 	btn.pressed.connect(callback)
 	box.add_child(btn)
-	if title_text == "历史研究室":
+	if slot == "full" or title_text == "历史研究室" or title_text == "毛选讲读室":
 		_full_button = btn
-	elif title_text == "25 分钟切片":
+	elif slot == "slice" or title_text == "25 分钟切片":
 		_slice_button = btn
-	elif title_text == "发言记录与推演":
+	elif slot == "meeting" or title_text == "发言记录与推演":
 		_meeting_button = btn
-	elif title_text == "四渡赤水纪念稿":
+	elif slot == "reader" or title_text == "四渡赤水纪念稿":
 		_reader_button = btn
 	if outlined:
 		# 标记式参数只为保留三种入口的扩展位；按钮样式由 primary 决定。
@@ -455,19 +510,22 @@ func _button(text: String, primary: bool) -> Button:
 	b.custom_minimum_size = Vector2(0, 44)
 	b.add_theme_font_override("font", BODY_FONT)
 	b.add_theme_font_size_override("font_size", 15)
-	var fg := C_BG if primary else C_INK
+	var fg := _c_primary_fg if primary else _c_ink
 	b.add_theme_color_override("font_color", fg)
-	b.add_theme_color_override("font_hover_color", C_BG if primary else C_GOLD)
+	b.add_theme_color_override("font_hover_color", _c_primary_fg if primary else _c_gold)
 	b.add_theme_color_override("font_pressed_color", fg)
 	b.add_theme_color_override("font_focus_color", fg)
 	if primary:
-		b.add_theme_stylebox_override("normal", _button_style(C_GOLD, C_GOLD, C_BG))
-		b.add_theme_stylebox_override("hover", _button_style(Color("#e0bd7a"), Color("#e0bd7a"), C_BG))
-		b.add_theme_stylebox_override("pressed", _button_style(Color("#b99350"), Color("#b99350"), C_BG))
+		var hover_bg := Color("#b03a2c") if _is_maoxuan else Color("#e0bd7a")
+		var press_bg := Color("#83251b") if _is_maoxuan else Color("#b99350")
+		b.add_theme_stylebox_override("normal", _button_style(_c_gold, _c_gold, _c_primary_fg))
+		b.add_theme_stylebox_override("hover", _button_style(hover_bg, hover_bg, _c_primary_fg))
+		b.add_theme_stylebox_override("pressed", _button_style(press_bg, press_bg, _c_primary_fg))
 	else:
-		b.add_theme_stylebox_override("normal", _button_style(C_PANEL, C_LINE, C_INK))
-		b.add_theme_stylebox_override("hover", _button_style(C_PANEL_2, C_GOLD, C_GOLD))
-		b.add_theme_stylebox_override("pressed", _button_style(Color("#0c1317"), C_GOLD, C_GOLD))
+		var press_bg2 := Color("#ecdfc8") if _is_maoxuan else Color("#0c1317")
+		b.add_theme_stylebox_override("normal", _button_style(_c_panel, _c_line, _c_ink))
+		b.add_theme_stylebox_override("hover", _button_style(_c_panel_2, _c_gold, _c_gold))
+		b.add_theme_stylebox_override("pressed", _button_style(press_bg2, _c_gold, _c_gold))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return b
 
@@ -477,11 +535,11 @@ func _small_button(text: String) -> Button:
 	b.text = text
 	b.add_theme_font_override("font", BODY_FONT)
 	b.add_theme_font_size_override("font_size", 12)
-	b.add_theme_color_override("font_color", C_MUTED)
-	b.add_theme_color_override("font_hover_color", C_GOLD)
-	b.add_theme_stylebox_override("normal", _button_style(Color(0, 0, 0, 0), C_LINE, C_MUTED))
-	b.add_theme_stylebox_override("hover", _button_style(C_PANEL_2, C_GOLD, C_GOLD))
-	b.add_theme_stylebox_override("pressed", _button_style(C_PANEL, C_GOLD, C_GOLD))
+	b.add_theme_color_override("font_color", _c_muted)
+	b.add_theme_color_override("font_hover_color", _c_gold)
+	b.add_theme_stylebox_override("normal", _button_style(Color(0, 0, 0, 0), _c_line, _c_muted))
+	b.add_theme_stylebox_override("hover", _button_style(_c_panel_2, _c_gold, _c_gold))
+	b.add_theme_stylebox_override("pressed", _button_style(_c_panel, _c_gold, _c_gold))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.custom_minimum_size = Vector2(86, 30)
 	return b

@@ -23,6 +23,7 @@ var _shade: ColorRect
 var _paper: PanelContainer
 var _title: Label
 var _meta: Label
+var _q_section: Label
 var _question: Label
 var _steps_box: VBoxContainer
 var _steps_title: Label
@@ -168,7 +169,8 @@ func _build() -> void:
 
 	_meta = UITheme.body_label("", 12, UITheme.INK_SOFT, true)
 	v.add_child(_meta)
-	v.add_child(UITheme.section_label("本阶段问题", 12, UITheme.INK_SOFT))
+	_q_section = UITheme.section_label("今日读本与批注任务" if Edition.is_maoxuan() else "本阶段问题", 12, UITheme.INK_SOFT)
+	v.add_child(_q_section)
 	_question = UITheme.body_label("", 16, UITheme.ACCENT, true)
 	_question.custom_minimum_size = Vector2(560, 0)
 	v.add_child(_question)
@@ -317,9 +319,15 @@ func _toggle_expanded() -> void:
 
 
 func _render(n: Dictionary) -> void:
-	_title.text = "阶段任务卡 · %d. %s" % [int(n.get("order", 0)), str(n.get("title", ""))]
-	_meta.text = "%s ｜ 地点：%s ｜ 桌 A 读图 → 桌 B 观察 → 写判断" % [
-		str(n.get("date_label", "")), _place_name(str(n.get("location_id", "")))]
+	var lec := GeoData.lecture(current_id) if Edition.is_maoxuan() else {}
+	if not lec.is_empty():
+		_title.text = "本讲讲读卡 · 第%d讲 %s" % [int(lec.get("order", n.get("order", 0))), str(lec.get("short", n.get("title", "")))]
+		_meta.text = "今日读本：%s ｜ %s ｜ 地点：%s" % [
+			str(lec.get("work", "")), str(n.get("date_label", "")), _place_name(str(n.get("location_id", "")))]
+	else:
+		_title.text = "阶段任务卡 · %d. %s" % [int(n.get("order", 0)), str(n.get("title", ""))]
+		_meta.text = "%s ｜ 地点：%s ｜ 桌 A 读图 → 桌 B 观察 → 写判断" % [
+			str(n.get("date_label", "")), _place_name(str(n.get("location_id", "")))]
 	var time_note := str(n.get("time_axis_note", ""))
 	if time_note != "":
 		_meta.text += "\n" + time_note
@@ -327,7 +335,14 @@ func _render(n: Dictionary) -> void:
 	if route_note != "":
 		_meta.text += "\n" + route_note
 	var task: Dictionary = n.get("space_task", {})
-	_question.text = _with_cjk_breaks(str(task.get("prompt", n.get("question", ""))))
+	if not lec.is_empty():
+		var ann: Dictionary = lec.get("annotation", {}) as Dictionary
+		var qtxt := str(lec.get("think_question", ""))
+		var ap := str(ann.get("prompt", ""))
+		var combined := qtxt if ap == "" else ("%s\n批注任务：%s" % [qtxt, ap])
+		_question.text = _with_cjk_breaks(combined)
+	else:
+		_question.text = _with_cjk_breaks(str(task.get("prompt", n.get("question", ""))))
 	_reason.placeholder_text = _with_cjk_breaks(_build_placeholder(n))
 	_build_evidence(n)
 	_build_places(n)
@@ -529,6 +544,13 @@ func _build_later(n: Dictionary) -> void:
 	if not LearningRecord.stage_revealed(current_id):
 		return
 	_later_box.visible = true
+	var lec := GeoData.lecture(current_id) if Edition.is_maoxuan() else {}
+	if not lec.is_empty() and not (lec.get("points", []) as Array).is_empty():
+		_later_box.add_child(UITheme.body_label("本讲讲读要点", 17, UITheme.ACCENT))
+		for pt in lec.get("points", []):
+			var lp := UITheme.body_label("· " + str(pt), 14, UITheme.INK, true)
+			lp.custom_minimum_size = Vector2(770, 0)
+			_later_box.add_child(lp)
 	_later_box.add_child(UITheme.body_label("历史后来", 17, UITheme.OK))
 	for x in n.get("later", []):
 		var lb := UITheme.body_label("· " + str(x), 14, UITheme.INK, true)
