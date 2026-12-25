@@ -28,9 +28,10 @@ echo [X] 未知参数：%~1（仅支持 --port 端口号 / --dry-run）
 exit /b 2
 
 :done
+if exist "%~dp0Teacher\runtime\node.exe" set "PATH=%~dp0Teacher\runtime;!PATH!"
 for /f "delims=" %%t in ('node -e "process.stdout.write(require('crypto').randomBytes(12).toString('base64url'))"') do set "TK=%%t"
 if "!TK!"=="" (
-  echo [X] 无法调用 Node.js 生成配对码，请确认已安装 Node.js 18+。
+  echo [X] 无法调用 Node.js 生成配对码，请确认已安装 Node.js 18+ 或使用发布包内 Teacher\runtime\node.exe。
   exit /b 1
 )
 if "!DRYRUN!"=="1" (

@@ -1,79 +1,87 @@
-# GitHub 上传说明（2026-12-21）
+# GitHub 上传说明（2026-12-25）
 
-本仓库已经整理为可上传状态。上传前请先确认本文档中的边界：**仓库只放源码、数据与教学资产，不包含录屏成片和本机导出包。**
+本仓库已经整理为可上传状态。上传前请先核对本文档中的边界：**仓库只放源码、数据与教学资产；录屏成片、Windows 可执行发布包、离线压缩包等大体积产物通过 GitHub Releases 分发，不进入 Git 历史。**
 
-## 1. 仓库内容边界
+## 1. 当前仓库实测状态（2026-12-25）
 
-**会进入仓库**
-- `tools/teacher/`：双版本教师端、浏览器学生端、Node 教学服务与页面内图解（`guide/`）。
-- `scripts/`、`scenes/`、`project.godot`：Godot 工程（含 `scripts/core/edition.gd` 双版本判定）。
-- `data/`：历史、教学、地图示意数据（`timeline_nodes.json` 为默认文案）。
-- `assets/`：三维地形模型、字体、人物/场景资产。
-- `docs/`、`README.md`：说明与审计文档。
+- **当前分支**：`fix/audit-20261220`（`main` 为其祖先分支，可无冲突快进合并 `git merge --ff-only`）
+- **远程仓库**：尚未绑定 `origin`（`git remote -v` 为空；上传前由项目负责人填入实际 GitHub 仓库地址，禁止在本机自动 push）
+- **已有标签**：`v18.1-stable`、`v19.0-quality-overhaul`、`v20.0-dual-edition-ui`（按需可在推送前另建最终版本标签，如 `v20.0-final-20261225`，不覆盖旧标签）
+- **跟踪文件规模**：约 1039 个受跟踪文件，工作区受跟踪内容约 188 MB；最大单文件为 `assets/fonts/NotoSerifSC-VF.ttf`（约 23.97 MB，远小于 GitHub 单文件 100 MB 硬限制），**无需启用 Git LFS**。
 
-**不会进入仓库（已写入 `.gitignore`）**
-- `builds/`：本机导出的演示包。
-- `data/copy_overrides/`：教师端文案编辑的运行时覆盖稿（两版各自独立保存）。
-- `tools/teacher/student-qr.png`：运行时生成的课堂二维码。
-- `*.mp4` / `*.webm` / `*.mov`：审看视频与录屏原件（在交付目录单独交付，需要的话作为 GitHub Release 附件上传）。
-- `.godot/`、日志与系统文件。
+## 2. 仓库内容边界
 
-## 2. 上传前自检
+**进入 Git 仓库的内容**
+- `tools/teacher/`：双版本教师端（`index.html`）、浏览器学生端（`student.html`）、纪念切片页（`anniversary.html`）、Node 教学服务（`server.js`）、二维码脚本（`make_qr.py`）与页面内图解（`guide/*.png`）。
+- `Start-Host.cmd`、`启动-正常讲座版.cmd`、`启动-毛选讲课版.cmd`：双版本课堂启动脚本（源码仓与发布包共用）。
+- `tools/export_windows.ps1`、`export_presets.cfg`：Windows 双版本统一发布包导出脚本与 Godot 预设。
+- `scripts/`、`scenes/`、`project.godot`：Godot 4.7.2 工程（含 `scripts/core/edition.gd` 双版本判定）。
+- `data/`：历史基线、教学流程、双版本默认文案（`data/editions/lecture/timeline_nodes.json`、`data/editions/maoxuan/lectures.json`）、省界（`provinces_plan.json`）与赤水河 802 点干流等教学示意数据。
+- `assets/`：三维地形白模（`assets/terrain/shanhe_terrain.glb`）、开源字体（SIL OFL 1.1）、人物与场景资产。
+- `docs/`、`README.md`：使用说明、史实审查报告（`FACT_AUDIT_REPORT_20261225.md`）、打包前修复报告（`BUGFIX_REPORT_20261224.md`）、地理审查与肖像授权档案（注：`docs/evidence/`、`docs/accept*` 内保留既有里程碑验收留痕日志）。
+
+**不进入 Git 仓库（已写入 `.gitignore` 并通过 `git ls-files` 核验）**
+- `builds/` 与 `releases/`：本机导出的 Windows 可执行包与压缩包。
+- `data/copy_overrides/`：教师端文案编辑运行时覆盖稿（两版独立保存）。
+- `tools/teacher/student-qr.png`：每次重启生成的动态二维码。
+- `*.mp4` / `*.webm` / `*.mov`：课堂实录成片与录屏原件。
+- `.godot/`、本机学习记录（位于用户目录 `%APPDATA%\Godot\app_userdata\`）、临时运行日志与任何个人凭据/Token。
+
+## 3. 上传前自检命令
 
 ```powershell
 cd E:\PROJECTS\FOLDED-SHANHE\development\reading-room
 
-# 1) 工作区应当干净
+# 1) 工作区必须干净
 git status --short
 
-# 2) 确认没有录屏或运行期文件被跟踪
-git ls-files | Select-String -Pattern '\.(mp4|webm|mov)$|copy_overrides|student-qr\.png'
+# 2) 确认无视频/构建/覆盖稿/二维码/学习记录被跟踪
+git -c core.quotepath=false ls-files | Select-String -Pattern '\.(mp4|webm|mov)$|^builds/|^data/copy_overrides/|student-qr\.png|^\.godot/|learning_records'
 
-# 3) 查看基线提交与标签
+# 3) 查看当前 HEAD、分支与标签
 git log -1 --oneline
-git tag --list | Select-Object -Last 5
+git branch -a
+git tag --list
 ```
 
-仓库当前约 190 MB（最大单文件为 `assets/fonts/NotoSerifSC-VF.ttf` 约 24 MB，小于 GitHub 单文件 100 MB 硬限制；不需要 Git LFS 即可上传）。如果后续加入更大的地形缓存，再考虑 Git LFS。
+## 4. 绑定远程与推送到 GitHub（人工执行）
 
-## 3. 上传到 GitHub
-
-先在 GitHub 网页创建一个**空仓库**（不要勾选自动生成 README / .gitignore / License），然后在本机仓库执行：
+先在 GitHub 网页创建一个**空仓库**（不要勾选自动生成 README / `.gitignore` / License），将下方 `<你的GitHub用户名>` 和 `<仓库名>` 替换为实际值后执行：
 
 ```powershell
 cd E:\PROJECTS\FOLDED-SHANHE\development\reading-room
 
-# 绑定远程（只需执行一次；<你的用户名> 和 <仓库名> 换成实际地址）
-git remote add origin https://github.com/<你的用户名>/<仓库名>.git
+# 1) 绑定远程仓库（仅需执行一次）
+git remote add origin https://github.com/<你的GitHub用户名>/<仓库名>.git
 
-# 上传当前整理分支和标签
+# 2) 推送当前发布分支
 git push -u origin fix/audit-20261220
-git push origin --tags
-```
 
-如果希望 GitHub 默认分支 `main` 直接显示当前版本（本地 `main` 是当前分支的祖先，可快进）：
-
-```powershell
+# 3) 如需将 main 作为默认展示分支（可快进合并）
 git checkout main
 git merge --ff-only fix/audit-20261220
 git push -u origin main
 git checkout fix/audit-20261220
+
+# 4) 如确认新建最终版本标签（不覆盖旧标签）
+git tag -a v20.0-final-20261225 -m "折叠的山河 2026-12-25 双版本最终交付基线"
+git push origin --tags
 ```
 
-完成后到 GitHub 仓库的 **Settings → Branches** 把默认分支设为实际展示的分支（建议 `main`）。
+推送完成后，在 GitHub 仓库 **Settings → Branches** 将默认分支设为 `main`。
 
-## 4. 视频与 Release
+## 5. GitHub Releases 附件分工
 
-两个审看视频不放进 Git 历史（避免仓库膨胀）：
+以下大文件不进入 Git 历史，请在 GitHub **Releases → Draft a new release** 作为附件上传（可参考总交付目录 `04_GitHub上传准备\GitHub-Release-草稿.md`）：
 
-- `折叠的山河-本体演示视频-20261221.mp4`
-- `四渡赤水-课堂重做版-PPT审看视频-20261221.mp4`
+- **正常讲座版课堂实录成片**（`01_讲课视频\折叠的山河-正常讲座版-课堂实录-短VR演示版-20261225.mp4`）
+- **Windows 双版本统一发布包**（`02_折叠的山河本体\Spatial-Atlas-20261225-dual-edition.zip` 或解压目录，含 `ShanheUnified.exe`、`Teacher\`、`Notices\`、`RELEASE_INFO.json`）
+- **终版 PPT 与资料包**（`03_PPT与资料来源文档\`）
+- **校验清单**（`SHA256SUMS.txt`）
 
-需要公开时，在 GitHub 仓库 **Releases → Draft a new release** 里作为附件上传，并关联标签 `v20.0-dual-edition-ui`（本次已打标签）。
+## 6. 人工待办与已知边界（发布页须如实声明）
 
-## 5. 上传后建议检查
-
-1. README 在 GitHub 上能正常显示（表格、命令块、路径）。
-2. 仓库首页文件数与体积正常，没有 `builds/`、`data/copy_overrides/`、`*.mp4`。
-3. `assets/terrain/shanhe_terrain.glb`、`tools/teacher/guide/*.png` 均已入库。
-4. 在干净目录重新 clone 后，按 README 第 1 节启动两版服务验证 `/` 与 `/s` 可打开。
+1. **真 OpenXR 头显未实测**：本机无头显，VR 入口按单眼模拟演示视野验证，真实头显透视与手柄交互需在实机上补测。
+2. **真实教室 Wi-Fi 多机压测未实测**：服务端 32 项自动化回归与双版本浏览器联调均已通过，但大班真实局域网多学生机并发需在教室现场抽测。
+3. **真实桌面 GUI 鼠标手点抽查**：核心链路已由自动化覆盖，正式开课前建议教师真机手点一遍「学生提交苟坝判断 → 揭示历史后来 → 发布 N5 → 导出 7/7」。
+4. **地图审图状态为 `unapproved`**：省界、DEM 地形、OSM 赤水河干流与天地图路线派生图仅限校内教学与赛事评审使用，公开上线或出版前须按《地图管理条例》完成送审或替换合规底图。

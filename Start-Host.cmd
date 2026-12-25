@@ -210,6 +210,8 @@ if "!MODE!"=="auto" (
     set "MODE=host"
   ) else if exist "%~dp0tools\teacher\server.js" (
     set "MODE=server"
+  ) else if exist "%~dp0Teacher\tools\teacher\server.js" (
+    set "MODE=server"
   ) else (
     set "MODE=host"
   )
@@ -219,19 +221,24 @@ if "!MODE!"=="server" goto :run_server
 goto :run_host
 
 :run_server
-if not exist "%~dp0tools\teacher\server.js" (
-  echo [X] 找不到 tools\teacher\server.js，无法启动课堂服务。
+set "SRV_JS="
+if exist "%~dp0tools\teacher\server.js" set "SRV_JS=%~dp0tools\teacher\server.js"
+if "!SRV_JS!"=="" if exist "%~dp0Teacher\tools\teacher\server.js" set "SRV_JS=%~dp0Teacher\tools\teacher\server.js"
+if "!SRV_JS!"=="" (
+  echo [X] 找不到 tools\teacher\server.js 或 Teacher\tools\teacher\server.js，无法启动课堂服务。
   exit /b 1
 )
+set "NODE_BIN=node"
+if exist "%~dp0Teacher\runtime\node.exe" set "NODE_BIN=%~dp0Teacher\runtime\node.exe"
 set "SRV_ARGS=--edition !EDITION! --port !PORT!"
 if "!LAN!"=="1" set "SRV_ARGS=!SRV_ARGS! --lan"
 if not "!TK!"=="" set "SRV_ARGS=!SRV_ARGS! --token !TK!"
 if "!DRYRUN!"=="1" (
-  echo [DRY-RUN] mode=server edition=!EDITION! port=!PORT! lan=!LAN! cmd=node tools\teacher\server.js !SRV_ARGS!
+  echo [DRY-RUN] mode=server edition=!EDITION! port=!PORT! lan=!LAN! cmd="!NODE_BIN!" "!SRV_JS!" !SRV_ARGS!
   exit /b 0
 )
 echo 正在启动课堂服务（版本：!EDITION!，端口：!PORT!，局域网：!LAN!）…
-node "%~dp0tools\teacher\server.js" !SRV_ARGS!
+"!NODE_BIN!" "!SRV_JS!" !SRV_ARGS!
 exit /b !ERRORLEVEL!
 
 :run_host
