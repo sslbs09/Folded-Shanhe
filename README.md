@@ -2,7 +2,8 @@
 
 > **纪念中国工农红军长征胜利 90 周年（1936—2026）**  
 > 广东生态工程职业学院 2026 年“数智新技艺”作品遴选活动 参赛作品  
-> 当前基线：`v20.0.0`（双版本统一工程 · Godot 4.7.2 + Node.js 18+）
+> 当前基线：`v20.0.0`（双版本统一工程 · Godot 4.7.2 + Node.js 18+）  
+> **专门数据来源与授权文档**：[DATA_SOURCES.md](DATA_SOURCES.md)（含全部 27 条权威党史文献、DEM/OSM 地理数据、肖像与开源许可）
 
 ---
 
@@ -136,8 +137,9 @@ Godot_v4.7.2-stable_win64_console.exe --headless --path . res://scenes/experienc
 Godot_v4.7.2-stable_win64_console.exe --headless --path . res://scenes/experience/hub.tscn -- --hubtest --edition=maoxuan
 ```
 
-### 核心文档
+### 核心文档与数据来源
 
+- **数据来源、史料索引与授权说明（专门总表）**：[DATA_SOURCES.md](DATA_SOURCES.md)
 - 课堂部署与双版本使用说明：[docs/Spatial-Atlas.md](docs/Spatial-Atlas.md)
 - 打包前 P0/P1 修复与回归报告：[docs/BUGFIX_REPORT_20261224.md](docs/BUGFIX_REPORT_20261224.md)
 - 全量文案史实审查与修正报告：[docs/FACT_AUDIT_REPORT_20261225.md](docs/FACT_AUDIT_REPORT_20261225.md)
