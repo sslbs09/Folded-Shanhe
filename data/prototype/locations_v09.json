@@ -208,10 +208,10 @@
   {
    "location_id": "jiuxikou",
    "historical_name": "九溪口",
-   "modern_name": "古蔺县二郎镇境（沿河）",
+   "modern_name": "习水县隆兴镇滨江村（对岸古蔺县太平镇境）",
    "longitude": 106.0905,
    "latitude": 28.1658,
-   "source": "V08 推定（沿河道二郎滩下游≈2km，无独立核准）",
+   "source": "S04 纪念馆记载；坐标沿 OSM 河道线在二郎滩下游、太平渡上游附近推定（未独立核准）",
    "precision": "推定",
    "verification_status": "推定待核",
    "related_event_ids": [

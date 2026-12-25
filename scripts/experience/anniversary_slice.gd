@@ -415,7 +415,7 @@ func _show_intro() -> void:
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(subtitle)
 
-	var meta := _label("1934.10 — 1935.10   ·   约 25 分钟   ·   可独立观看", 13, C_MUTED)
+	var meta := _label("1934.10 — 1936.10   ·   约 25 分钟   ·   可独立观看", 13, C_MUTED)
 	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(meta)
 
