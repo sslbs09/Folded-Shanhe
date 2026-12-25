@@ -1,7 +1,6 @@
 # 折叠的山河 · 四渡赤水互动教学系统
 
 > **纪念中国工农红军长征胜利 90 周年（1936—2026）**  
-> 广东生态工程职业学院 2026 年“数智新技艺”作品遴选活动 参赛作品  
 > 当前基线：`v20.0.0`（双版本统一工程 · Godot 4.7.2 + Node.js 18+）  
 > **专门数据来源与授权文档**：[DATA_SOURCES.md](DATA_SOURCES.md)（含全部 27 条权威党史文献、DEM/OSM 地理数据、肖像与开源许可）
 
@@ -171,7 +170,7 @@ Godot_v4.7.2-stable_win64_console.exe --headless --path . res://scenes/experienc
 
 ## 八、许可与致谢
 
-- **项目代码与原创教学资产**：参赛作品，限校内教学与赛事评审交流使用。
+- **项目代码与原创教学资产**：面向高校思政教学与学习交流使用。
 - **开源字体（`assets/fonts/`）**：思源宋体 / 思源黑体（Noto Serif SC / Noto Sans SC），采用 [SIL Open Font License 1.1](https://scripts.sil.org/OFL)。
 - **矢量河道数据**：赤水河干流源自 OpenStreetMap 贡献者，采用 ODbL 1.0（详见 `data/terrain_real/chishui_river_layer.json`）。
 - **引擎与运行时**：基于 Godot Engine 4.7.2（MIT License）与 Node.js（MIT License，随 Windows 发布包 `Notices/` 附完整许可文本）。
